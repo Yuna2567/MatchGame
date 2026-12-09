@@ -292,6 +292,7 @@ export default function MatchGame() {
   const [muted, setMuted] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [ready, setReady] = useState(false);
+  const [gameStarted, setGameStarted] = useState(false);
 
   // Board shuffling uses Math.random(), so it must only run on the client
   // after mount rather than during the initial (prerenderable) render.
@@ -438,6 +439,16 @@ export default function MatchGame() {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-slate-100">
         <p className="text-lg font-bold text-slate-700">功德對對碰載入中...</p>
+      </div>
+    );
+  }
+
+  if (!gameStarted) {
+    return (
+      <div className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
+        <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6">
+          <StartScreen onStart={() => setGameStarted(true)} />
+        </div>
       </div>
     );
   }
@@ -604,6 +615,47 @@ export default function MatchGame() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function StartScreen({ onStart }: { onStart: () => void }) {
+  return (
+    <div
+      className="relative flex w-full max-w-sm flex-col items-center overflow-hidden rounded-3xl bg-white p-8 text-center shadow-xl ring-1 ring-slate-200"
+      style={{
+        marginTop: "max(0.75rem, env(safe-area-inset-top))",
+        marginBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+      }}
+    >
+      {/* soft glow + scattered tile icons for a playful first impression */}
+      <div className="absolute top-8 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-sky-100" />
+      <span className="absolute top-6 -left-3 h-10 w-10 rotate-[-12deg] opacity-80">
+        <ICONS.heart className="h-full w-full" />
+      </span>
+      <span className="absolute top-16 -right-2 h-9 w-9 rotate-[14deg] opacity-80">
+        <ICONS.coin className="h-full w-full" />
+      </span>
+      <span className="absolute bottom-28 left-1 h-8 w-8 rotate-[10deg] opacity-70">
+        <ICONS.lotus_flower className="h-full w-full" />
+      </span>
+      <span className="absolute right-3 bottom-36 h-8 w-8 rotate-[-10deg] opacity-70">
+        <ICONS.zongzi className="h-full w-full" />
+      </span>
+
+      <span className="relative z-10 mt-2 h-28 w-28 animate-bounce">
+        <ICONS.goat className="h-full w-full" />
+      </span>
+
+      <h1 className="relative z-10 mt-4 text-3xl font-extrabold text-slate-800">功德對對碰</h1>
+      <p className="relative z-10 mt-2 text-sm font-semibold text-slate-500">消消看，集滿功德過關！</p>
+
+      <button
+        onClick={onStart}
+        className="relative z-10 mt-8 w-full rounded-full bg-amber-500 py-3.5 text-lg font-extrabold text-white shadow-md transition active:scale-95"
+      >
+        開始遊戲
+      </button>
     </div>
   );
 }
