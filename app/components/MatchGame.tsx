@@ -477,46 +477,49 @@ export default function MatchGame() {
           </div>
         </header>
 
-        {/* board card, with score/level/help badges docked on its edges instead of a separate row */}
-        <div className="relative mt-7 flex-1">
-          <div className="absolute -top-5 left-1/2 z-20 -translate-x-1/2 rounded-full border-b-4 border-amber-600 bg-gradient-to-b from-amber-400 to-yellow-500 px-6 py-1.5 shadow-md">
-            <p className="text-base font-extrabold whitespace-nowrap text-amber-900">第 {level} 關</p>
+        {/* status bar: score, level, help/mute all in one conventional row */}
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 rounded-full bg-white/90 py-1.5 pr-3 pl-1.5 shadow">
+            <span className="h-6 w-6">
+              <ICONS.coin className="h-full w-full" />
+            </span>
+            <span className="text-sm font-extrabold text-fuchsia-900">{score}</span>
           </div>
-
-          <div className="rounded-[2rem] border-4 border-pink-300/80 bg-white/90 p-3 pt-6 shadow-inner sm:p-4 sm:pt-7">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-1.5 rounded-full bg-fuchsia-50 py-1 pr-3 pl-1.5 shadow-sm">
-                <span className="h-6 w-6">
-                  <ICONS.coin className="h-full w-full" />
-                </span>
-                <span className="text-sm font-extrabold text-fuchsia-900">{score}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setShowHelp(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-fuchsia-50 text-fuchsia-600 shadow-sm active:scale-95"
-                  aria-label="玩法"
-                >
-                  <QuestionIcon className="h-4 w-4" />
-                </button>
-                <button
-                  onClick={() => setMuted((m) => !m)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-fuchsia-50 text-fuchsia-600 shadow-sm active:scale-95"
-                  aria-label="音效開關"
-                >
-                  {muted ? <SpeakerOffIcon className="h-4 w-4" /> : <SpeakerOnIcon className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <p className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-fuchsia-800">
-              <span className="text-pink-400">◈</span> 剩餘方塊 {remainingCount}
-            </p>
-            <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
+          <div className="rounded-2xl border-b-4 border-amber-600 bg-gradient-to-b from-amber-400 to-yellow-500 px-6 py-2 shadow-md">
+            <p className="text-lg font-extrabold whitespace-nowrap text-amber-900">第 {level} 關</p>
           </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowHelp(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow active:scale-95"
+              aria-label="玩法"
+            >
+              <QuestionIcon className="h-5 w-5" />
+            </button>
+            <button
+              onClick={() => setMuted((m) => !m)}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow active:scale-95"
+              aria-label="音效開關"
+            >
+              {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
 
-          {/* storage pouch docked on the board card's edge instead of its own full-width bar */}
-          <div className="absolute -right-2 bottom-6 z-20 flex flex-col items-center gap-1.5 rounded-2xl border-2 border-amber-400/70 bg-white/95 p-1.5 shadow-md">
-            <StorageIcon className="h-4 w-4 text-amber-600" />
+        {/* board */}
+        <div className="mt-4 flex-1 rounded-[2rem] border-4 border-pink-300/80 bg-white/90 p-3 shadow-inner sm:p-4">
+          <p className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-fuchsia-800">
+            <span className="text-pink-400">◈</span> 剩餘方塊 {remainingCount}
+          </p>
+          <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
+        </div>
+
+        {/* storage row */}
+        <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-400/70 bg-white/70 px-3 py-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+            <StorageIcon className="h-5 w-5" />
+          </span>
+          <div className="flex gap-2">
             {Array.from({ length: STORAGE_SLOTS }).map((_, i) => {
               const tile = storage[i];
               const Icon = tile ? ICONS[tile.type] : null;
@@ -526,9 +529,9 @@ export default function MatchGame() {
                   key={i}
                   onClick={() => tile && handleStorageRetrieve(tile.uid)}
                   disabled={!clickable}
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg border-2 p-1 transition active:scale-95 ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-lg border-2 p-1 transition active:scale-95 ${
                     tile
-                      ? "border-amber-500 bg-gradient-to-b from-[#fffaf0] to-[#f3deb8] shadow disabled:opacity-60"
+                      ? "border-amber-500 bg-gradient-to-b from-[#fffaf0] to-[#f3deb8] shadow-md disabled:opacity-60"
                       : "border-dashed border-amber-300/60 bg-amber-50/40"
                   }`}
                   aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
@@ -540,40 +543,57 @@ export default function MatchGame() {
           </div>
         </div>
 
-        {/* tray — fanned out like a hand of cards instead of a flat row */}
-        <div className="relative mt-6 h-24 sm:h-28">
-          {Array.from({ length: TRAY_SIZE }).map((_, i) => {
-            const tile = tray[i];
-            const Icon = tile ? ICONS[tile.type] : null;
-            const t = (i - (TRAY_SIZE - 1) / 2) / ((TRAY_SIZE - 1) / 2);
-            const leftPct = 50 + t * 42;
-            const topPct = 30 + t * t * 55;
-            const rotateDeg = t * 14;
-            return (
-              <div
-                key={i}
-                style={{
-                  left: `${leftPct}%`,
-                  top: `${topPct}%`,
-                  transform: `translate(-50%, -50%) rotate(${rotateDeg}deg)`,
-                  zIndex: 10 - Math.abs(i - (TRAY_SIZE - 1) / 2),
-                }}
-                className="absolute flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border-2 border-purple-800/80 bg-white p-1.5 shadow-lg sm:h-16 sm:w-16"
-              >
-                {Icon ? (
-                  <Icon className="h-full w-full" />
-                ) : (
-                  <svg viewBox="0 0 100 100" className="h-1/2 w-1/2 opacity-20">
-                    <circle cx="50" cy="58" r="11" fill="#86198f" />
-                  </svg>
-                )}
-              </div>
-            );
-          })}
+        {/* tray */}
+        <div className="mt-3 rounded-3xl border-4 border-purple-900/90 bg-gradient-to-b from-fuchsia-500 to-purple-600 p-2.5 shadow-xl sm:p-3">
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+            {Array.from({ length: TRAY_SIZE }).map((_, i) => {
+              const tile = tray[i];
+              const Icon = tile ? ICONS[tile.type] : null;
+              return (
+                <div
+                  key={i}
+                  className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-inner"
+                >
+                  {Icon ? (
+                    <Icon className="h-full w-full" />
+                  ) : (
+                    <svg viewBox="0 0 100 100" className="h-1/2 w-1/2 opacity-20">
+                      <circle cx="50" cy="58" r="11" fill="#86198f" />
+                    </svg>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
-        {/* spacer so the floating action buttons never sit on top of the tray */}
-        <div className="h-56" />
+        {/* power-ups */}
+        <div className="mt-3 grid grid-cols-3 gap-3 pb-2">
+          <PowerButton
+            label="取消"
+            count={usesLeft.undo}
+            gradientClass="bg-gradient-to-b from-orange-400 to-orange-500 border-orange-700"
+            icon={<UndoIcon className="h-6 w-6" />}
+            onClick={handleUndo}
+            disabled={usesLeft.undo <= 0 || history.length === 0}
+          />
+          <PowerButton
+            label="洗牌"
+            count={usesLeft.shuffle}
+            gradientClass="bg-gradient-to-b from-pink-400 to-fuchsia-500 border-fuchsia-700"
+            icon={<ShuffleIcon className="h-6 w-6" />}
+            onClick={handleShuffle}
+            disabled={usesLeft.shuffle <= 0 || gameStatus !== "playing"}
+          />
+          <PowerButton
+            label="保管"
+            count={usesLeft.storage}
+            gradientClass="bg-gradient-to-b from-amber-400 to-yellow-500 border-yellow-700"
+            icon={<StorageIcon className="h-6 w-6" />}
+            onClick={handleStorageButton}
+            disabled={gameStatus !== "playing" || usesLeft.storage <= 0 || tray.length === 0 || storage.length >= STORAGE_SLOTS}
+          />
+        </div>
 
         {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
         {gameStatus !== "playing" && (
@@ -583,37 +603,6 @@ export default function MatchGame() {
             onRestart={() => (gameStatus === "won" ? startLevel(level + 1, false) : startLevel(1, true))}
           />
         )}
-      </div>
-
-      {/* floating power-up cluster, pinned to a corner instead of a fixed bottom row */}
-      <div
-        className="fixed right-4 z-30 flex flex-col gap-3"
-        style={{ bottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
-      >
-        <PowerButton
-          label="取消"
-          count={usesLeft.undo}
-          gradientClass="bg-gradient-to-b from-orange-400 to-orange-500 border-orange-700"
-          icon={<UndoIcon className="h-5 w-5" />}
-          onClick={handleUndo}
-          disabled={usesLeft.undo <= 0 || history.length === 0}
-        />
-        <PowerButton
-          label="洗牌"
-          count={usesLeft.shuffle}
-          gradientClass="bg-gradient-to-b from-pink-400 to-fuchsia-500 border-fuchsia-700"
-          icon={<ShuffleIcon className="h-5 w-5" />}
-          onClick={handleShuffle}
-          disabled={usesLeft.shuffle <= 0 || gameStatus !== "playing"}
-        />
-        <PowerButton
-          label="保管"
-          count={usesLeft.storage}
-          gradientClass="bg-gradient-to-b from-amber-400 to-yellow-500 border-yellow-700"
-          icon={<StorageIcon className="h-5 w-5" />}
-          onClick={handleStorageButton}
-          disabled={gameStatus !== "playing" || usesLeft.storage <= 0 || tray.length === 0 || storage.length >= STORAGE_SLOTS}
-        />
       </div>
     </div>
   );
@@ -694,12 +683,10 @@ function PowerButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`relative flex h-14 w-14 items-center justify-center rounded-full border-b-4 shadow-lg transition active:translate-y-0.5 active:border-b-2 disabled:opacity-50 ${gradientClass}`}
+      className={`relative flex flex-col items-center gap-1 rounded-2xl border-b-4 py-2.5 shadow-md transition active:translate-y-0.5 active:border-b-2 disabled:opacity-50 ${gradientClass}`}
     >
-      <span className="absolute right-full mr-2 whitespace-nowrap rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-gray-700 shadow">
-        {label}
-      </span>
-      <span className="flex h-6 w-6 items-center justify-center text-white">{icon}</span>
+      <span className="flex h-8 w-8 items-center justify-center text-white">{icon}</span>
+      <span className="text-xs font-bold text-white drop-shadow">{label}</span>
       {count > 0 && (
         <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-white">
           {count}
