@@ -436,173 +436,173 @@ export default function MatchGame() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-b from-blue-950 via-blue-900 to-blue-700">
-        <p className="text-lg font-bold text-white">功德對對碰載入中...</p>
+      <div className="flex min-h-screen w-full items-center justify-center bg-slate-100">
+        <p className="text-lg font-bold text-slate-700">功德對對碰載入中...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full touch-manipulation select-none bg-gradient-to-b from-blue-950 via-blue-900 to-blue-700">
-      <div
-        className="mx-auto flex min-h-screen w-full max-w-md flex-col px-3 sm:px-4"
-        style={{
-          paddingTop: "max(1rem, env(safe-area-inset-top))",
-          paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
-        }}
-      >
-        {/* top bar */}
-        <header className="flex items-center justify-between">
-          <button
-            onClick={handleReset}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
-            aria-label="返回"
-          >
-            <ChevronLeftIcon className="h-5 w-5" />
-          </button>
-          <div className="flex items-center gap-2">
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm" aria-label="關卡選單">
-              <GridIcon className="h-[18px] w-[18px]" />
-            </button>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm" aria-label="更多">
-              <DotsIcon className="h-5 w-5" />
-            </button>
+    <div className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
+      <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6">
+        <div
+          className="flex w-full max-w-sm flex-col rounded-3xl bg-white p-4 shadow-xl ring-1 ring-slate-200 sm:p-6"
+          style={{
+            marginTop: "max(0.75rem, env(safe-area-inset-top))",
+            marginBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+          }}
+        >
+          {/* top bar */}
+          <header className="flex items-center justify-between">
             <button
               onClick={handleReset}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
-              aria-label="重新開始"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+              aria-label="返回"
             >
-              <CloseIcon className="h-[18px] w-[18px]" />
+              <ChevronLeftIcon className="h-5 w-5" />
             </button>
-          </div>
-        </header>
+            <div className="flex items-center gap-2">
+              <button className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600" aria-label="關卡選單">
+                <GridIcon className="h-[18px] w-[18px]" />
+              </button>
+              <button className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600" aria-label="更多">
+                <DotsIcon className="h-5 w-5" />
+              </button>
+              <button
+                onClick={handleReset}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+                aria-label="重新開始"
+              >
+                <CloseIcon className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          </header>
 
-        {/* status bar: score, level, help/mute all in one conventional row */}
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 rounded-full bg-white py-1.5 pr-3 pl-1.5 shadow-sm">
-            <span className="h-6 w-6">
-              <ICONS.coin className="h-full w-full" />
+          {/* status bar: score, level, help/mute all in one conventional row */}
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 rounded-full bg-slate-100 py-1.5 pr-3 pl-1.5">
+              <span className="h-6 w-6">
+                <ICONS.coin className="h-full w-full" />
+              </span>
+              <span className="text-sm font-bold text-slate-800">{score}</span>
+            </div>
+            <div className="rounded-full bg-amber-500 px-6 py-2">
+              <p className="text-base font-bold whitespace-nowrap text-white">第 {level} 關</p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowHelp(true)}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+                aria-label="玩法"
+              >
+                <QuestionIcon className="h-5 w-5" />
+              </button>
+              <button
+                onClick={() => setMuted((m) => !m)}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+                aria-label="音效開關"
+              >
+                {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* board */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
+            <p className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-slate-600">
+              <span className="text-amber-500">◈</span> 剩餘方塊 {remainingCount}
+            </p>
+            <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
+          </div>
+
+          {/* storage row */}
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
+              <StorageIcon className="h-5 w-5" />
             </span>
-            <span className="text-sm font-bold text-blue-900">{score}</span>
+            <div className="flex gap-2">
+              {Array.from({ length: STORAGE_SLOTS }).map((_, i) => {
+                const tile = storage[i];
+                const Icon = tile ? ICONS[tile.type] : null;
+                const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
+                return (
+                  <button
+                    key={i}
+                    onClick={() => tile && handleStorageRetrieve(tile.uid)}
+                    disabled={!clickable}
+                    className={`flex h-11 w-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
+                      tile ? "border-amber-400 bg-amber-50 disabled:opacity-60" : "border-dashed border-slate-300 bg-white"
+                    }`}
+                    aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
+                  >
+                    {Icon && <Icon className="h-full w-full" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="rounded-full bg-amber-500 px-6 py-2 shadow-sm">
-            <p className="text-base font-bold whitespace-nowrap text-white">第 {level} 關</p>
+
+          {/* tray */}
+          <div className="mt-3 rounded-2xl bg-sky-600 p-2.5 sm:p-3">
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {Array.from({ length: TRAY_SIZE }).map((_, i) => {
+                const tile = tray[i];
+                const Icon = tile ? ICONS[tile.type] : null;
+                return (
+                  <div
+                    key={i}
+                    className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-white p-1"
+                  >
+                    {Icon ? (
+                      <Icon className="h-full w-full" />
+                    ) : (
+                      <svg viewBox="0 0 100 100" className="h-1/2 w-1/2 opacity-20">
+                        <circle cx="50" cy="58" r="11" fill="#0369a1" />
+                      </svg>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setShowHelp(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
-              aria-label="玩法"
-            >
-              <QuestionIcon className="h-5 w-5" />
-            </button>
-            <button
-              onClick={() => setMuted((m) => !m)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
-              aria-label="音效開關"
-            >
-              {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-            </button>
+
+          {/* power-ups */}
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            <PowerButton
+              label="取消"
+              count={usesLeft.undo}
+              gradientClass="bg-slate-500 border-slate-600"
+              icon={<UndoIcon className="h-6 w-6" />}
+              onClick={handleUndo}
+              disabled={usesLeft.undo <= 0 || history.length === 0}
+            />
+            <PowerButton
+              label="洗牌"
+              count={usesLeft.shuffle}
+              gradientClass="bg-sky-500 border-sky-600"
+              icon={<ShuffleIcon className="h-6 w-6" />}
+              onClick={handleShuffle}
+              disabled={usesLeft.shuffle <= 0 || gameStatus !== "playing"}
+            />
+            <PowerButton
+              label="保管"
+              count={usesLeft.storage}
+              gradientClass="bg-amber-500 border-amber-600"
+              icon={<StorageIcon className="h-6 w-6" />}
+              onClick={handleStorageButton}
+              disabled={gameStatus !== "playing" || usesLeft.storage <= 0 || tray.length === 0 || storage.length >= STORAGE_SLOTS}
+            />
           </div>
-        </div>
 
-        {/* board */}
-        <div className="mt-4 flex-1 rounded-2xl border border-blue-100 bg-white p-3 shadow-md sm:p-4">
-          <p className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-blue-800">
-            <span className="text-amber-500">◈</span> 剩餘方塊 {remainingCount}
-          </p>
-          <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
+          {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
+          {gameStatus !== "playing" && (
+            <ResultModal
+              status={gameStatus}
+              score={score}
+              onRestart={() => (gameStatus === "won" ? startLevel(level + 1, false) : startLevel(1, true))}
+            />
+          )}
         </div>
-
-        {/* storage row */}
-        <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-blue-200 bg-white/90 px-3 py-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
-            <StorageIcon className="h-5 w-5" />
-          </span>
-          <div className="flex gap-2">
-            {Array.from({ length: STORAGE_SLOTS }).map((_, i) => {
-              const tile = storage[i];
-              const Icon = tile ? ICONS[tile.type] : null;
-              const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
-              return (
-                <button
-                  key={i}
-                  onClick={() => tile && handleStorageRetrieve(tile.uid)}
-                  disabled={!clickable}
-                  className={`flex h-11 w-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
-                    tile
-                      ? "border-amber-400 bg-amber-50 shadow-sm disabled:opacity-60"
-                      : "border-dashed border-blue-200 bg-blue-50/40"
-                  }`}
-                  aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
-                >
-                  {Icon && <Icon className="h-full w-full" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* tray */}
-        <div className="mt-3 rounded-2xl border border-blue-900 bg-blue-800 p-2.5 shadow-md sm:p-3">
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-            {Array.from({ length: TRAY_SIZE }).map((_, i) => {
-              const tile = tray[i];
-              const Icon = tile ? ICONS[tile.type] : null;
-              return (
-                <div
-                  key={i}
-                  className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-inner"
-                >
-                  {Icon ? (
-                    <Icon className="h-full w-full" />
-                  ) : (
-                    <svg viewBox="0 0 100 100" className="h-1/2 w-1/2 opacity-20">
-                      <circle cx="50" cy="58" r="11" fill="#1e3a8a" />
-                    </svg>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* power-ups */}
-        <div className="mt-3 grid grid-cols-3 gap-3 pb-2">
-          <PowerButton
-            label="取消"
-            count={usesLeft.undo}
-            gradientClass="bg-slate-500 border-slate-600"
-            icon={<UndoIcon className="h-6 w-6" />}
-            onClick={handleUndo}
-            disabled={usesLeft.undo <= 0 || history.length === 0}
-          />
-          <PowerButton
-            label="洗牌"
-            count={usesLeft.shuffle}
-            gradientClass="bg-sky-600 border-sky-700"
-            icon={<ShuffleIcon className="h-6 w-6" />}
-            onClick={handleShuffle}
-            disabled={usesLeft.shuffle <= 0 || gameStatus !== "playing"}
-          />
-          <PowerButton
-            label="保管"
-            count={usesLeft.storage}
-            gradientClass="bg-amber-500 border-amber-600"
-            icon={<StorageIcon className="h-6 w-6" />}
-            onClick={handleStorageButton}
-            disabled={gameStatus !== "playing" || usesLeft.storage <= 0 || tray.length === 0 || storage.length >= STORAGE_SLOTS}
-          />
-        </div>
-
-        {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
-        {gameStatus !== "playing" && (
-          <ResultModal
-            status={gameStatus}
-            score={score}
-            onRestart={() => (gameStatus === "won" ? startLevel(level + 1, false) : startLevel(1, true))}
-          />
-        )}
       </div>
     </div>
   );
@@ -649,13 +649,10 @@ function PyramidBoard({
               height: `${sizeY}%`,
               zIndex: tile.layer + 1,
             }}
-            className={`absolute flex items-center justify-center rounded-lg border-2 p-[2%] shadow-md transition ${
-              covered
-                ? "border-amber-300/70 bg-[#f6e8c8]"
-                : "border-amber-700/70 bg-gradient-to-b from-[#fffaf0] to-[#f3deb8] active:scale-95 disabled:opacity-60"
+            className={`absolute flex items-center justify-center rounded-lg border p-[2%] shadow-sm transition ${
+              covered ? "border-slate-200 bg-slate-100" : "border-slate-200 bg-white active:scale-95 disabled:opacity-60"
             }`}
           >
-            {!covered && <span className="absolute left-[8%] top-[8%] h-[8%] w-[8%] rounded-full bg-white/80" />}
             <Icon className={`h-full w-full drop-shadow-sm ${covered ? "grayscale opacity-60" : ""}`} />
           </button>
         );
@@ -701,7 +698,7 @@ function HelpModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-blue-100 bg-white p-5 shadow-lg"
+        className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
       >
         <h2 className="mb-3 text-center text-xl font-extrabold text-blue-900">玩法說明</h2>
         <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-blue-800">
@@ -727,7 +724,7 @@ function HelpModal({ onClose }: { onClose: () => void }) {
             );
           })}
         </div>
-        <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-blue-700 py-2 font-bold text-white active:scale-95">
+        <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-sky-600 py-2 font-bold text-white active:scale-95">
           關閉
         </button>
       </div>
@@ -740,7 +737,7 @@ function ResultModal({ status, score, onRestart }: { status: "won" | "lost"; sco
   const Icon = won ? ICONS.lotus_flower : ICONS.ripple;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-      <div className="w-full max-w-xs rounded-2xl border border-blue-100 bg-white p-6 text-center shadow-lg">
+      <div className="w-full max-w-xs rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl">
         <div className="mx-auto mb-3 h-16 w-16">
           <Icon className="h-full w-full" />
         </div>
