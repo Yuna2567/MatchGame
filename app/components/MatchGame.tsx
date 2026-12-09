@@ -443,8 +443,14 @@ export default function MatchGame() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-b from-sky-200 via-blue-300 to-indigo-400">
-      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-3 py-4 sm:px-4">
+    <div className="min-h-screen w-full touch-manipulation select-none bg-gradient-to-b from-sky-200 via-blue-300 to-indigo-400">
+      <div
+        className="mx-auto flex min-h-screen w-full max-w-md flex-col px-3 sm:px-4"
+        style={{
+          paddingTop: "max(1rem, env(safe-area-inset-top))",
+          paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
+        }}
+      >
         {/* top bar */}
         <header className="flex items-center justify-between">
           <button
