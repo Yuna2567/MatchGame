@@ -5,23 +5,23 @@
       .cls-1 {
         stroke-width: 16px;
         fill: none;
-        stroke: #fff;
+        stroke: #ea580c;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
 
       .cls-2 {
         stroke-width: 32px;
-        fill: #ec4899;
-        stroke: #be185d;
+        fill: #ea580c;
+        stroke: #ea580c;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
 
       .cls-3 {
         stroke-width: 32px;
-        fill: #fbbf24;
-        stroke: #c2410c;
+        fill: #ea580c;
+        stroke: #ea580c;
         stroke-linecap: round;
         stroke-linejoin: round;
       }

@@ -11,7 +11,11 @@ export type TileType =
   | "goat"
   | "zongzi"
   | "ripple"
-  | "heart";
+  | "heart"
+  | "scroll"
+  | "gift"
+  | "book"
+  | "sunrise";
 
 export interface TileDef {
   id: TileType;
@@ -40,6 +44,10 @@ export const TILE_DEFS: TileDef[] = [
   { id: "zongzi", name: "滿載而歸" },
   { id: "ripple", name: "平安健康" },
   { id: "heart", name: "喜訊傳揚" },
+  { id: "scroll", name: "留住美好" },
+  { id: "gift", name: "璀璨奪目" },
+  { id: "book", name: "好運連年" },
+  { id: "sunrise", name: "花團錦簇" },
 ];
 
 export const ICONS: Record<TileType, FC<IconProps>> = {
@@ -54,4 +62,8 @@ export const ICONS: Record<TileType, FC<IconProps>> = {
   zongzi: makeImgIcon("/icons/zongzi.svg"),
   ripple: makeImgIcon("/icons/ripple.svg"),
   heart: makeImgIcon("/icons/heart.svg"),
+  scroll: makeImgIcon("/icons/scroll.svg"),
+  gift: makeImgIcon("/icons/gift.svg"),
+  book: makeImgIcon("/icons/book.svg"),
+  sunrise: makeImgIcon("/icons/sunrise.svg"),
 };

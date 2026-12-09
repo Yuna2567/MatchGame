@@ -12,7 +12,7 @@
       }
 
       .cls-2, .cls-3 {
-        stroke: #c2410c;
+        stroke: #65a30d;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
@@ -23,14 +23,14 @@
 
       .cls-4 {
         stroke-width: 32px;
-        stroke: #c2410c;
+        stroke: #65a30d;
         stroke-linecap: round;
         stroke-linejoin: round;
-        fill: #fbbf24;
+        fill: #65a30d;
       }
 
       .cls-5 {
-        fill: #dc2626;
+        fill: #65a30d;
       }
     </style>
   </defs>

@@ -212,7 +212,7 @@ function buildLevelBoard(level: number): { tiles: BoardTile[]; shape: BoardShape
   const allPositions = generatePositions(cols0, rows0, layers);
   const totalSlots = allPositions.length;
   const maxTypes = TILE_DEFS.length;
-  const desiredTypes = Math.min(maxTypes, 4 + Math.floor((level - 1) / 2));
+  const desiredTypes = Math.min(maxTypes, 7 + Math.floor((level - 1) / 2));
 
   let numTypes = desiredTypes;
   let perType = 0;

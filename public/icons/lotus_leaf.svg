@@ -6,7 +6,7 @@
         fill-rule: evenodd;
         stroke-width: 16px;
         fill: none;
-        stroke: #dc2626;
+        stroke: #16a34a;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
@@ -14,7 +14,7 @@
       .cls-2 {
         stroke-width: 10px;
         fill: none;
-        stroke: #92400e;
+        stroke: #16a34a;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
@@ -22,7 +22,7 @@
       .cls-3 {
         stroke-width: 32px;
         fill: none;
-        stroke: #eab308;
+        stroke: #16a34a;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
@@ -30,7 +30,7 @@
       .cls-4 {
         stroke-width: 60px;
         fill: none;
-        stroke: #ec4899;
+        stroke: #16a34a;
         stroke-linecap: round;
         stroke-linejoin: round;
       }
