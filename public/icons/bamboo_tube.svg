@@ -24,11 +24,11 @@
       }
 
       .cls-4 {
-        fill: #dc2626;
+        fill: #fff;
       }
 
       .cls-2 {
-        stroke: #dc2626;
+        stroke: #fff;
         stroke-miterlimit: 10;
         stroke-width: 21px;
       }

@@ -26,7 +26,7 @@
         stroke: #65a30d;
         stroke-linecap: round;
         stroke-linejoin: round;
-        fill: #65a30d;
+        fill: none;
       }
 
       .cls-5 {
