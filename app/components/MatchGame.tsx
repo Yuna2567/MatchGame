@@ -118,13 +118,11 @@ const BOARD_ROWS_CAP = 11;
 function levelShape(level: number) {
   // Grows every single level (not every other level) so two consecutive
   // levels are never the same size/difficulty, until the cap is reached.
-  const baseCols = Math.min(BOARD_COLS_CAP, 4 + (level - 1));
-  const baseRows = Math.min(BOARD_ROWS_CAP, 3 + (level - 1));
-  // Alternate the footprint's orientation (wide vs tall) every other level
-  // purely for visual variety — same difficulty, different silhouette.
-  const swap = level % 2 === 0;
-  const cols0 = swap ? baseRows : baseCols;
-  const rows0 = swap ? baseCols : baseRows;
+  // Orientation stays fixed (wide landscape) the whole way through — only
+  // the internal arrangement (see randomBlobMulti) varies, not the overall
+  // container shape, so the board doesn't keep flipping proportions.
+  const cols0 = Math.min(BOARD_COLS_CAP, 4 + (level - 1));
+  const rows0 = Math.min(BOARD_ROWS_CAP, 3 + (level - 1));
   const layers = Math.min(cols0, rows0, 2 + (level - 1));
   return { cols0, rows0, layers: Math.max(2, layers) };
 }
@@ -189,8 +187,12 @@ function randomBlobMulti(cols: number, rows: number, count: number, seeds: numbe
   return all;
 }
 
-function generatePositions(cols0: number, rows0: number, layers: number) {
+function generatePositions(cols0: number, rows0: number, layers: number, level: number) {
   const positions: { layer: number; x: number; y: number }[] = [];
+  // Higher levels allow more fragmented layers (more separate mounds per
+  // layer instead of one blob) — a distinct, harder-to-read pattern on top
+  // of the size/type difficulty, without changing the board's silhouette.
+  const maxSeeds = Math.min(4, 1 + Math.floor((level - 1) / 3));
   for (let k = 0; k < layers; k++) {
     const cols = cols0 - k;
     const rows = rows0 - k;
@@ -200,7 +202,8 @@ function generatePositions(cols0: number, rows0: number, layers: number) {
     // randomized starting point, so the overall silhouette varies a lot.
     const fillRatio = k === 0 ? 1 : 0.45 + Math.random() * 0.4;
     const targetCount = Math.max(1, Math.round(cols * rows * fillRatio));
-    const seeds = k >= 2 && cols * rows >= 6 && Math.random() < 0.4 ? 2 : 1;
+    const seedCap = Math.min(maxSeeds, Math.max(1, Math.floor((cols * rows) / 6)));
+    const seeds = k >= 2 && seedCap > 1 && Math.random() < 0.55 ? 1 + Math.floor(Math.random() * seedCap) : 1;
     const blob = randomBlobMulti(cols, rows, targetCount, seeds);
     blob.forEach(({ i, j }) => positions.push({ layer: k, x: 2 * i + 1 + k, y: 2 * j + 1 + k }));
   }
@@ -236,7 +239,7 @@ function trimToCount<T extends { layer: number }>(allPositions: T[], usedTotal: 
 
 function buildLevelBoard(level: number): { tiles: BoardTile[]; shape: BoardShape } {
   const { cols0, rows0, layers } = levelShape(level);
-  const allPositions = generatePositions(cols0, rows0, layers);
+  const allPositions = generatePositions(cols0, rows0, layers, level);
   const totalSlots = allPositions.length;
   const maxTypes = TILE_DEFS.length;
   const desiredTypes = Math.min(maxTypes, 7 + Math.floor((level - 1) / 2));
