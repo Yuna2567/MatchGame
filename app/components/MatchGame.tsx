@@ -451,7 +451,7 @@ export default function MatchGame() {
           <div className="mt-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 rounded-full bg-slate-100 py-1.5 pr-3 pl-1.5">
               <span className="h-6 w-6">
-                <ICONS.coin className="h-full w-full" />
+                <ICONS.praying_hands className="h-full w-full" />
               </span>
               <span className="text-sm font-bold text-slate-800">{score}</span>
             </div>
