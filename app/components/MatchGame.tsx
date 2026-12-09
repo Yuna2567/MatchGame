@@ -12,36 +12,6 @@ function ChevronLeftIcon({ className }: { className?: string }) {
   );
 }
 
-function GridIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-      <rect x="3" y="3" width="8" height="8" rx="2" />
-      <rect x="13" y="3" width="8" height="8" rx="2" />
-      <rect x="3" y="13" width="8" height="8" rx="2" />
-      <rect x="13" y="13" width="8" height="8" rx="2" />
-    </svg>
-  );
-}
-
-function DotsIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-      <circle cx="5" cy="12" r="2.2" />
-      <circle cx="12" cy="12" r="2.2" />
-      <circle cx="19" cy="12" r="2.2" />
-    </svg>
-  );
-}
-
-function CloseIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round">
-      <line x1="6" y1="6" x2="18" y2="18" />
-      <line x1="18" y1="6" x2="6" y2="18" />
-    </svg>
-  );
-}
-
 function QuestionIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
@@ -146,9 +116,11 @@ const BOARD_COLS_CAP = 9;
 const BOARD_ROWS_CAP = 8;
 
 function levelShape(level: number) {
-  const cols0 = Math.min(BOARD_COLS_CAP, 4 + Math.floor((level - 1) / 2));
-  const rows0 = Math.min(BOARD_ROWS_CAP, 3 + Math.floor((level - 1) / 2));
-  const layers = Math.min(cols0, rows0, 2 + Math.floor((level - 1) / 2));
+  // Grows every single level (not every other level) so two consecutive
+  // levels are never the same size/difficulty, until the cap is reached.
+  const cols0 = Math.min(BOARD_COLS_CAP, 4 + (level - 1));
+  const rows0 = Math.min(BOARD_ROWS_CAP, 3 + (level - 1));
+  const layers = Math.min(cols0, rows0, 2 + (level - 1));
   return { cols0, rows0, layers: Math.max(2, layers) };
 }
 
@@ -425,14 +397,6 @@ export default function MatchGame() {
     play(sound.click);
   }
 
-  function handleReset() {
-    if (typeof window !== "undefined") {
-      const ok = window.confirm("要重新開始遊戲嗎？將回到第 1 關，分數也會歸零。");
-      if (!ok) return;
-    }
-    startLevel(1, true);
-  }
-
   function handleBackToHome() {
     if (typeof window !== "undefined") {
       const ok = window.confirm("要返回首頁嗎？目前的進度將會重置。");
@@ -473,7 +437,7 @@ export default function MatchGame() {
           }}
         >
           {/* top bar */}
-          <header className="flex items-center justify-between">
+          <header className="flex items-center">
             <button
               onClick={handleBackToHome}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
@@ -481,21 +445,6 @@ export default function MatchGame() {
             >
               <ChevronLeftIcon className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2">
-              <button className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600" aria-label="關卡選單">
-                <GridIcon className="h-[18px] w-[18px]" />
-              </button>
-              <button className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600" aria-label="更多">
-                <DotsIcon className="h-5 w-5" />
-              </button>
-              <button
-                onClick={handleReset}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
-                aria-label="重新開始"
-              >
-                <CloseIcon className="h-[18px] w-[18px]" />
-              </button>
-            </div>
           </header>
 
           {/* status bar: score, level, help/mute all in one conventional row */}
