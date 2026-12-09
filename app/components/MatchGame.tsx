@@ -433,6 +433,15 @@ export default function MatchGame() {
     startLevel(1, true);
   }
 
+  function handleBackToHome() {
+    if (typeof window !== "undefined") {
+      const ok = window.confirm("要返回首頁嗎？目前的進度將會重置。");
+      if (!ok) return;
+    }
+    startLevel(1, true);
+    setGameStarted(false);
+  }
+
   const remainingCount = countRemaining(board, tray, storage);
 
   if (!ready) {
@@ -466,9 +475,9 @@ export default function MatchGame() {
           {/* top bar */}
           <header className="flex items-center justify-between">
             <button
-              onClick={handleReset}
+              onClick={handleBackToHome}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
-              aria-label="返回"
+              aria-label="返回首頁"
             >
               <ChevronLeftIcon className="h-5 w-5" />
             </button>
