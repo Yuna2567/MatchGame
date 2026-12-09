@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "功德對對碰",
+  title: "喜氣對對碰",
   description: "竹筒、祈福的手、蓮花、五毛錢、荷葉、宇宙大覺者、竹子、羊年、粽子、漣漪、愛心主題的三消對對碰小遊戲",
 };
 

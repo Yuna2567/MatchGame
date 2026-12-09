@@ -411,7 +411,7 @@ export default function MatchGame() {
   if (!ready) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-slate-100">
-        <p className="text-lg font-bold text-slate-700">功德對對碰載入中...</p>
+        <p className="text-lg font-bold text-slate-700">喜氣對對碰載入中...</p>
       </div>
     );
   }
@@ -440,7 +440,7 @@ export default function MatchGame() {
           <header className="flex items-center">
             <button
               onClick={handleBackToHome}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95"
               aria-label="返回首頁"
             >
               <ChevronLeftIcon className="h-5 w-5" />
@@ -461,14 +461,14 @@ export default function MatchGame() {
             <div className="flex gap-2">
               <button
                 onClick={() => setShowHelp(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95"
                 aria-label="玩法"
               >
                 <QuestionIcon className="h-5 w-5" />
               </button>
               <button
                 onClick={() => setMuted((m) => !m)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95"
                 aria-label="音效開關"
               >
                 {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
@@ -500,7 +500,9 @@ export default function MatchGame() {
                     onClick={() => tile && handleStorageRetrieve(tile.uid)}
                     disabled={!clickable}
                     className={`flex h-11 w-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
-                      tile ? "border-amber-400 bg-amber-50 disabled:opacity-60" : "border-dashed border-slate-300 bg-white"
+                      tile
+                        ? "border-amber-400 bg-amber-50 hover:bg-amber-100 disabled:opacity-60 disabled:hover:bg-amber-50"
+                        : "border-dashed border-slate-300 bg-white"
                     }`}
                     aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
                   >
@@ -605,12 +607,12 @@ function StartScreen({ onStart }: { onStart: () => void }) {
         <ICONS.goat className="h-full w-full" />
       </span>
 
-      <h1 className="relative z-10 mt-4 text-3xl font-extrabold text-slate-800">功德對對碰</h1>
+      <h1 className="relative z-10 mt-4 text-3xl font-extrabold text-slate-800">喜氣對對碰</h1>
       <p className="relative z-10 mt-2 text-sm font-semibold text-slate-500">消消看，集滿功德過關！</p>
 
       <button
         onClick={onStart}
-        className="relative z-10 mt-8 w-full rounded-full bg-amber-500 py-3.5 text-lg font-extrabold text-white shadow-md transition active:scale-95"
+        className="relative z-10 mt-8 w-full rounded-full bg-amber-500 py-3.5 text-lg font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-amber-600 hover:shadow-lg active:translate-y-0 active:scale-95"
       >
         開始遊戲
       </button>
@@ -660,7 +662,9 @@ function PyramidBoard({
               zIndex: tile.layer + 1,
             }}
             className={`absolute flex items-center justify-center rounded-lg border p-[2%] shadow-sm transition ${
-              covered ? "border-slate-200 bg-slate-100" : "border-slate-200 bg-white active:scale-95 disabled:opacity-60"
+              covered
+                ? "border-slate-200 bg-slate-100"
+                : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md active:translate-y-0 active:scale-95 disabled:opacity-60"
             }`}
           >
             <Icon className={`h-full w-full drop-shadow-sm ${covered ? "grayscale opacity-60" : ""}`} />
@@ -690,7 +694,7 @@ function PowerButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`relative flex flex-col items-center gap-1 rounded-xl border py-2.5 shadow-sm transition active:opacity-80 disabled:opacity-50 ${gradientClass}`}
+      className={`relative flex flex-col items-center gap-1 rounded-xl border py-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:brightness-110 active:translate-y-0 active:opacity-80 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-sm disabled:hover:brightness-100 ${gradientClass}`}
     >
       <span className="flex h-8 w-8 items-center justify-center text-white">{icon}</span>
       <span className="text-xs font-bold text-white drop-shadow">{label}</span>
@@ -734,7 +738,7 @@ function HelpModal({ onClose }: { onClose: () => void }) {
             );
           })}
         </div>
-        <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-sky-600 py-2 font-bold text-white active:scale-95">
+        <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-sky-600 py-2 font-bold text-white transition hover:bg-sky-700 active:scale-95">
           關閉
         </button>
       </div>
@@ -756,7 +760,7 @@ function ResultModal({ status, score, onRestart }: { status: "won" | "lost"; sco
         <p className="mt-3 text-lg font-bold text-blue-800">功德分數：{score}</p>
         <button
           onClick={onRestart}
-          className="mt-5 w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md active:translate-y-0.5"
+          className="mt-5 w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
         >
           {won ? "下一關" : "回到第 1 關再試一次"}
         </button>
