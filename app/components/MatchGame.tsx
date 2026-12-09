@@ -111,15 +111,20 @@ function shuffle<T>(arr: T[]): T[] {
 
 // One single board per level — it just gets bigger/denser (tiles scale down
 // a little to fit) as the level climbs, instead of splitting into separate
-// groups. Capped high enough that it keeps growing for many levels.
-const BOARD_COLS_CAP = 9;
-const BOARD_ROWS_CAP = 8;
+// groups. Capped high enough that it keeps growing for a long run of levels.
+const BOARD_COLS_CAP = 13;
+const BOARD_ROWS_CAP = 11;
 
 function levelShape(level: number) {
   // Grows every single level (not every other level) so two consecutive
   // levels are never the same size/difficulty, until the cap is reached.
-  const cols0 = Math.min(BOARD_COLS_CAP, 4 + (level - 1));
-  const rows0 = Math.min(BOARD_ROWS_CAP, 3 + (level - 1));
+  const baseCols = Math.min(BOARD_COLS_CAP, 4 + (level - 1));
+  const baseRows = Math.min(BOARD_ROWS_CAP, 3 + (level - 1));
+  // Alternate the footprint's orientation (wide vs tall) every other level
+  // purely for visual variety — same difficulty, different silhouette.
+  const swap = level % 2 === 0;
+  const cols0 = swap ? baseRows : baseCols;
+  const rows0 = swap ? baseCols : baseRows;
   const layers = Math.min(cols0, rows0, 2 + (level - 1));
   return { cols0, rows0, layers: Math.max(2, layers) };
 }
@@ -163,6 +168,27 @@ function randomBlob(cols: number, rows: number, count: number): { i: number; j: 
   return cells;
 }
 
+// Occasionally grows two separate blobs instead of one, so a layer can come
+// out as a split/branching shape instead of always a single round mound —
+// more silhouette variety from the same generator.
+function randomBlobMulti(cols: number, rows: number, count: number, seeds: number): { i: number; j: number }[] {
+  if (seeds <= 1) return randomBlob(cols, rows, count);
+  const perSeed = Math.max(1, Math.round(count / seeds));
+  const seen = new Set<number>();
+  const all: { i: number; j: number }[] = [];
+  for (let s = 0; s < seeds; s++) {
+    const want = s === seeds - 1 ? Math.max(1, count - all.length) : perSeed;
+    for (const cell of randomBlob(cols, rows, want)) {
+      const key = cell.i * rows + cell.j;
+      if (!seen.has(key)) {
+        seen.add(key);
+        all.push(cell);
+      }
+    }
+  }
+  return all;
+}
+
 function generatePositions(cols0: number, rows0: number, layers: number) {
   const positions: { layer: number; x: number; y: number }[] = [];
   for (let k = 0; k < layers; k++) {
@@ -174,7 +200,8 @@ function generatePositions(cols0: number, rows0: number, layers: number) {
     // randomized starting point, so the overall silhouette varies a lot.
     const fillRatio = k === 0 ? 1 : 0.45 + Math.random() * 0.4;
     const targetCount = Math.max(1, Math.round(cols * rows * fillRatio));
-    const blob = randomBlob(cols, rows, targetCount);
+    const seeds = k >= 2 && cols * rows >= 6 && Math.random() < 0.4 ? 2 : 1;
+    const blob = randomBlobMulti(cols, rows, targetCount, seeds);
     blob.forEach(({ i, j }) => positions.push({ layer: k, x: 2 * i + 1 + k, y: 2 * j + 1 + k }));
   }
   return positions;
