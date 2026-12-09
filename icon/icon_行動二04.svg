@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_圖層_1" data-name="圖層 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: none;
+        stroke: #1f6fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 32px;
+      }
+    </style>
+  </defs>
+  <g>
+    <path class="cls-1" d="M415.6,256l-159.6-159.6M472.6,187.6L324.4,39.4M369.99,210.39l57-57M301.59,141.99l57-57M96.4,415.6l-57,57"/>
+    <path class="cls-1" d="M290.2,130.6l-182.4,182.4-11.4,102.6,102.6-11.4,182.4-182.4-91.2-91.2Z"/>
+  </g>
+  <line class="cls-1" x1="258.38" y1="239.97" x2="222.75" y2="204.33"/>
+  <line class="cls-1" x1="217.84" y1="276.54" x2="182.21" y2="240.9"/>
+</svg>
