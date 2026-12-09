@@ -667,7 +667,7 @@ function PyramidBoard({
                 : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md active:translate-y-0 active:scale-95 disabled:opacity-60"
             }`}
           >
-            <Icon className={`h-full w-full drop-shadow-sm ${covered ? "grayscale opacity-60" : ""}`} />
+            <Icon className={`h-full w-full ${covered ? "grayscale opacity-60" : ""}`} />
           </button>
         );
       })}
