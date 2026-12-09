@@ -131,7 +131,7 @@ function levelShape(level: number) {
 // window via random flood-fill — gives each layer its own random silhouette
 // instead of a neat centered rectangle, so the stack doesn't look like a
 // uniform pyramid.
-function randomBlob(cols: number, rows: number, count: number): { i: number; j: number }[] {
+function randomBlob(cols: number, rows: number, count: number, style: "round" | "snake" = "round"): { i: number; j: number }[] {
   const target = Math.max(1, Math.min(cols * rows, count));
   const key = (i: number, j: number) => i * rows + j;
   const startI = Math.floor(Math.random() * cols);
@@ -147,7 +147,10 @@ function randomBlob(cols: number, rows: number, count: number): { i: number; j: 
   ];
 
   while (cells.length < target && frontier.length > 0) {
-    const idx = Math.floor(Math.random() * frontier.length);
+    // "round" picks a random growing point each step (compact, blobby mounds);
+    // "snake" always keeps extending the newest point (winding, branch-like
+    // tendrils) — mixing both styles across layers varies the arrangement.
+    const idx = style === "snake" ? frontier.length - 1 : Math.floor(Math.random() * frontier.length);
     const cur = frontier[idx];
     let grew = false;
     for (const [di, dj] of shuffle(dirs)) {
@@ -170,13 +173,17 @@ function randomBlob(cols: number, rows: number, count: number): { i: number; j: 
 // out as a split/branching shape instead of always a single round mound —
 // more silhouette variety from the same generator.
 function randomBlobMulti(cols: number, rows: number, count: number, seeds: number): { i: number; j: number }[] {
-  if (seeds <= 1) return randomBlob(cols, rows, count);
+  const style = Math.random() < 0.5 ? "snake" : "round";
+  if (seeds <= 1) return randomBlob(cols, rows, count, style);
   const perSeed = Math.max(1, Math.round(count / seeds));
   const seen = new Set<number>();
   const all: { i: number; j: number }[] = [];
   for (let s = 0; s < seeds; s++) {
     const want = s === seeds - 1 ? Math.max(1, count - all.length) : perSeed;
-    for (const cell of randomBlob(cols, rows, want)) {
+    // Each seed can pick its own growth style too, so a split layer often
+    // mixes a round mound with a winding tendril rather than two clones.
+    const seedStyle = Math.random() < 0.5 ? "snake" : "round";
+    for (const cell of randomBlob(cols, rows, want, seedStyle)) {
       const key = cell.i * rows + cell.j;
       if (!seen.has(key)) {
         seen.add(key);
@@ -197,10 +204,11 @@ function generatePositions(cols0: number, rows0: number, layers: number, level: 
     const cols = cols0 - k;
     const rows = rows0 - k;
     if (cols < 1 || rows < 1) break;
-    // The base layer stays solid (a full floor to build on); higher layers
-    // only partially fill their window, with a randomized fill amount and a
-    // randomized starting point, so the overall silhouette varies a lot.
-    const fillRatio = k === 0 ? 1 : 0.45 + Math.random() * 0.4;
+    // The base layer stays mostly solid (a floor to build on, with a little
+    // randomized erosion at the edges instead of always a perfect
+    // rectangle); higher layers fill a much wider, more random range so
+    // some come out sparse and others nearly full.
+    const fillRatio = k === 0 ? 0.88 + Math.random() * 0.12 : 0.3 + Math.random() * 0.65;
     const targetCount = Math.max(1, Math.round(cols * rows * fillRatio));
     const seedCap = Math.min(maxSeeds, Math.max(1, Math.floor((cols * rows) / 6)));
     const seeds = k >= 2 && seedCap > 1 && Math.random() < 0.55 ? 1 + Math.floor(Math.random() * seedCap) : 1;
