@@ -436,14 +436,14 @@ export default function MatchGame() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-b from-pink-200 via-fuchsia-200 to-sky-200">
-        <p className="text-lg font-bold text-fuchsia-900">功德對對碰載入中...</p>
+      <div className="flex min-h-screen w-full items-center justify-center bg-gradient-to-b from-blue-950 via-blue-900 to-blue-700">
+        <p className="text-lg font-bold text-white">功德對對碰載入中...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full touch-manipulation select-none bg-gradient-to-b from-pink-200 via-fuchsia-200 to-sky-200">
+    <div className="min-h-screen w-full touch-manipulation select-none bg-gradient-to-b from-blue-950 via-blue-900 to-blue-700">
       <div
         className="mx-auto flex min-h-screen w-full max-w-md flex-col px-3 sm:px-4"
         style={{
@@ -455,21 +455,21 @@ export default function MatchGame() {
         <header className="flex items-center justify-between">
           <button
             onClick={handleReset}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
             aria-label="返回"
           >
             <ChevronLeftIcon className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2">
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow" aria-label="關卡選單">
+            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm" aria-label="關卡選單">
               <GridIcon className="h-[18px] w-[18px]" />
             </button>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow" aria-label="更多">
+            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm" aria-label="更多">
               <DotsIcon className="h-5 w-5" />
             </button>
             <button
               onClick={handleReset}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
               aria-label="重新開始"
             >
               <CloseIcon className="h-[18px] w-[18px]" />
@@ -479,26 +479,26 @@ export default function MatchGame() {
 
         {/* status bar: score, level, help/mute all in one conventional row */}
         <div className="mt-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 rounded-full bg-white/90 py-1.5 pr-3 pl-1.5 shadow">
+          <div className="flex items-center gap-1.5 rounded-full bg-white py-1.5 pr-3 pl-1.5 shadow-sm">
             <span className="h-6 w-6">
               <ICONS.coin className="h-full w-full" />
             </span>
-            <span className="text-sm font-extrabold text-fuchsia-900">{score}</span>
+            <span className="text-sm font-bold text-blue-900">{score}</span>
           </div>
-          <div className="rounded-2xl border-b-4 border-amber-600 bg-gradient-to-b from-amber-400 to-yellow-500 px-6 py-2 shadow-md">
-            <p className="text-lg font-extrabold whitespace-nowrap text-amber-900">第 {level} 關</p>
+          <div className="rounded-full bg-amber-500 px-6 py-2 shadow-sm">
+            <p className="text-base font-bold whitespace-nowrap text-white">第 {level} 關</p>
           </div>
           <div className="flex gap-2">
             <button
               onClick={() => setShowHelp(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
               aria-label="玩法"
             >
               <QuestionIcon className="h-5 w-5" />
             </button>
             <button
               onClick={() => setMuted((m) => !m)}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-fuchsia-600 shadow active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-blue-900 shadow-sm active:scale-95"
               aria-label="音效開關"
             >
               {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
@@ -507,16 +507,16 @@ export default function MatchGame() {
         </div>
 
         {/* board */}
-        <div className="mt-4 flex-1 rounded-[2rem] border-4 border-pink-300/80 bg-white/90 p-3 shadow-inner sm:p-4">
-          <p className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-fuchsia-800">
-            <span className="text-pink-400">◈</span> 剩餘方塊 {remainingCount}
+        <div className="mt-4 flex-1 rounded-2xl border border-blue-100 bg-white p-3 shadow-md sm:p-4">
+          <p className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-blue-800">
+            <span className="text-amber-500">◈</span> 剩餘方塊 {remainingCount}
           </p>
           <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
         </div>
 
         {/* storage row */}
-        <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-400/70 bg-white/70 px-3 py-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+        <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-blue-200 bg-white/90 px-3 py-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
             <StorageIcon className="h-5 w-5" />
           </span>
           <div className="flex gap-2">
@@ -529,10 +529,10 @@ export default function MatchGame() {
                   key={i}
                   onClick={() => tile && handleStorageRetrieve(tile.uid)}
                   disabled={!clickable}
-                  className={`flex h-11 w-11 items-center justify-center rounded-lg border-2 p-1 transition active:scale-95 ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
                     tile
-                      ? "border-amber-500 bg-gradient-to-b from-[#fffaf0] to-[#f3deb8] shadow-md disabled:opacity-60"
-                      : "border-dashed border-amber-300/60 bg-amber-50/40"
+                      ? "border-amber-400 bg-amber-50 shadow-sm disabled:opacity-60"
+                      : "border-dashed border-blue-200 bg-blue-50/40"
                   }`}
                   aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
                 >
@@ -544,7 +544,7 @@ export default function MatchGame() {
         </div>
 
         {/* tray */}
-        <div className="mt-3 rounded-3xl border-4 border-purple-900/90 bg-gradient-to-b from-fuchsia-500 to-purple-600 p-2.5 shadow-xl sm:p-3">
+        <div className="mt-3 rounded-2xl border border-blue-900 bg-blue-800 p-2.5 shadow-md sm:p-3">
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
             {Array.from({ length: TRAY_SIZE }).map((_, i) => {
               const tile = tray[i];
@@ -558,7 +558,7 @@ export default function MatchGame() {
                     <Icon className="h-full w-full" />
                   ) : (
                     <svg viewBox="0 0 100 100" className="h-1/2 w-1/2 opacity-20">
-                      <circle cx="50" cy="58" r="11" fill="#86198f" />
+                      <circle cx="50" cy="58" r="11" fill="#1e3a8a" />
                     </svg>
                   )}
                 </div>
@@ -572,7 +572,7 @@ export default function MatchGame() {
           <PowerButton
             label="取消"
             count={usesLeft.undo}
-            gradientClass="bg-gradient-to-b from-orange-400 to-orange-500 border-orange-700"
+            gradientClass="bg-slate-500 border-slate-600"
             icon={<UndoIcon className="h-6 w-6" />}
             onClick={handleUndo}
             disabled={usesLeft.undo <= 0 || history.length === 0}
@@ -580,7 +580,7 @@ export default function MatchGame() {
           <PowerButton
             label="洗牌"
             count={usesLeft.shuffle}
-            gradientClass="bg-gradient-to-b from-pink-400 to-fuchsia-500 border-fuchsia-700"
+            gradientClass="bg-sky-600 border-sky-700"
             icon={<ShuffleIcon className="h-6 w-6" />}
             onClick={handleShuffle}
             disabled={usesLeft.shuffle <= 0 || gameStatus !== "playing"}
@@ -588,7 +588,7 @@ export default function MatchGame() {
           <PowerButton
             label="保管"
             count={usesLeft.storage}
-            gradientClass="bg-gradient-to-b from-amber-400 to-yellow-500 border-yellow-700"
+            gradientClass="bg-amber-500 border-amber-600"
             icon={<StorageIcon className="h-6 w-6" />}
             onClick={handleStorageButton}
             disabled={gameStatus !== "playing" || usesLeft.storage <= 0 || tray.length === 0 || storage.length >= STORAGE_SLOTS}
@@ -683,7 +683,7 @@ function PowerButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`relative flex flex-col items-center gap-1 rounded-2xl border-b-4 py-2.5 shadow-md transition active:translate-y-0.5 active:border-b-2 disabled:opacity-50 ${gradientClass}`}
+      className={`relative flex flex-col items-center gap-1 rounded-xl border py-2.5 shadow-sm transition active:opacity-80 disabled:opacity-50 ${gradientClass}`}
     >
       <span className="flex h-8 w-8 items-center justify-center text-white">{icon}</span>
       <span className="text-xs font-bold text-white drop-shadow">{label}</span>
@@ -701,10 +701,10 @@ function HelpModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-3xl border-4 border-pink-300 bg-pink-50 p-5 shadow-2xl"
+        className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-blue-100 bg-white p-5 shadow-lg"
       >
-        <h2 className="mb-3 text-center text-xl font-extrabold text-fuchsia-900">玩法說明</h2>
-        <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-fuchsia-800">
+        <h2 className="mb-3 text-center text-xl font-extrabold text-blue-900">玩法說明</h2>
+        <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-blue-800">
           <li>盤面上所有方塊都看得見圖案，但只有「沒有被壓住」的方塊才能點擊。</li>
           <li>點擊可點的方塊，圖案會收進下方的收集欄。</li>
           <li>收集欄湊滿 3 個相同圖案即可消除，獲得功德分數。</li>
@@ -722,12 +722,12 @@ function HelpModal({ onClose }: { onClose: () => void }) {
                 <div className="h-10 w-10">
                   <Icon className="h-full w-full" />
                 </div>
-                <span className="text-center text-[10px] leading-tight text-fuchsia-600">{def.name}</span>
+                <span className="text-center text-[10px] leading-tight text-blue-600">{def.name}</span>
               </div>
             );
           })}
         </div>
-        <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-fuchsia-500 py-2 font-bold text-white active:scale-95">
+        <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-blue-700 py-2 font-bold text-white active:scale-95">
           關閉
         </button>
       </div>
@@ -740,13 +740,13 @@ function ResultModal({ status, score, onRestart }: { status: "won" | "lost"; sco
   const Icon = won ? ICONS.lotus_flower : ICONS.ripple;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-      <div className="w-full max-w-xs rounded-3xl border-4 border-pink-300 bg-gradient-to-b from-pink-50 to-pink-100 p-6 text-center shadow-2xl">
+      <div className="w-full max-w-xs rounded-2xl border border-blue-100 bg-white p-6 text-center shadow-lg">
         <div className="mx-auto mb-3 h-16 w-16">
           <Icon className="h-full w-full" />
         </div>
-        <h2 className="text-2xl font-extrabold text-fuchsia-900">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
-        <p className="mt-1 text-sm text-fuchsia-600">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了，將從第 1 關重新開始"}</p>
-        <p className="mt-3 text-lg font-bold text-fuchsia-800">功德分數：{score}</p>
+        <h2 className="text-2xl font-extrabold text-blue-900">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
+        <p className="mt-1 text-sm text-blue-600">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了，將從第 1 關重新開始"}</p>
+        <p className="mt-3 text-lg font-bold text-blue-800">功德分數：{score}</p>
         <button
           onClick={onRestart}
           className="mt-5 w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md active:translate-y-0.5"
