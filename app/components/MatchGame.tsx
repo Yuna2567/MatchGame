@@ -166,12 +166,23 @@ function levelShape(level: number) {
 // window via random flood-fill — gives each layer its own random silhouette
 // instead of a neat centered rectangle, so the stack doesn't look like a
 // uniform pyramid.
-function randomBlob(cols: number, rows: number, count: number, style: "round" | "snake" = "round"): { i: number; j: number }[] {
+function randomBlob(
+  cols: number,
+  rows: number,
+  count: number,
+  style: "round" | "snake" = "round",
+  blocked: Set<number> = new Set()
+): { i: number; j: number }[] {
   const target = Math.max(1, Math.min(cols * rows, count));
   const key = (i: number, j: number) => i * rows + j;
-  const startI = Math.floor(Math.random() * cols);
-  const startJ = Math.floor(Math.random() * rows);
-  const visited = new Set<number>([key(startI, startJ)]);
+  let startI = Math.floor(Math.random() * cols);
+  let startJ = Math.floor(Math.random() * rows);
+  for (let attempt = 0; attempt < cols * rows && blocked.has(key(startI, startJ)); attempt++) {
+    startI = Math.floor(Math.random() * cols);
+    startJ = Math.floor(Math.random() * rows);
+  }
+  const visited = new Set<number>(blocked);
+  visited.add(key(startI, startJ));
   const cells = [{ i: startI, j: startJ }];
   const frontier = [{ i: startI, j: startJ }];
   const dirs = [
@@ -207,9 +218,15 @@ function randomBlob(cols: number, rows: number, count: number, style: "round" | 
 // Occasionally grows two separate blobs instead of one, so a layer can come
 // out as a split/branching shape instead of always a single round mound —
 // more silhouette variety from the same generator.
-function randomBlobMulti(cols: number, rows: number, count: number, seeds: number): { i: number; j: number }[] {
+function randomBlobMulti(
+  cols: number,
+  rows: number,
+  count: number,
+  seeds: number,
+  blocked: Set<number> = new Set()
+): { i: number; j: number }[] {
   const style = Math.random() < 0.5 ? "snake" : "round";
-  if (seeds <= 1) return randomBlob(cols, rows, count, style);
+  if (seeds <= 1) return randomBlob(cols, rows, count, style, blocked);
   const perSeed = Math.max(1, Math.round(count / seeds));
   const seen = new Set<number>();
   const all: { i: number; j: number }[] = [];
@@ -218,7 +235,7 @@ function randomBlobMulti(cols: number, rows: number, count: number, seeds: numbe
     // Each seed can pick its own growth style too, so a split layer often
     // mixes a round mound with a winding tendril rather than two clones.
     const seedStyle = Math.random() < 0.5 ? "snake" : "round";
-    for (const cell of randomBlob(cols, rows, want, seedStyle)) {
+    for (const cell of randomBlob(cols, rows, want, seedStyle, blocked)) {
       const key = cell.i * rows + cell.j;
       if (!seen.has(key)) {
         seen.add(key);
@@ -229,8 +246,16 @@ function randomBlobMulti(cols: number, rows: number, count: number, seeds: numbe
   return all;
 }
 
+// With many layers sharing just 2 alternating grids, the same spot could
+// otherwise get picked again and again by pure chance, burying a tile under
+// so many same-position layers above it that it never visibly peeks out at
+// all. Capping how many tiles can ever occupy one spot (per parity) keeps
+// every covered tile showing at least some sliver of itself.
+const MAX_STACK_AT_POSITION = 2;
+
 function generatePositions(cols0: number, rows0: number, layers: number, level: number) {
   const positions: { layer: number; x: number; y: number }[] = [];
+  const usageCount = new Map<string, number>();
   // Higher levels allow more fragmented layers (more separate mounds per
   // layer instead of one blob) — a distinct, harder-to-read pattern on top
   // of the size/type difficulty, without changing the board's silhouette.
@@ -258,9 +283,23 @@ function generatePositions(cols0: number, rows0: number, layers: number, level: 
     const targetCount = Math.max(1, Math.round(cols * rows * fillRatio));
     const seedCap = Math.min(maxSeeds, Math.max(1, Math.floor((cols * rows) / 6)));
     const seeds = k >= 2 && seedCap > 1 && Math.random() < 0.55 ? 1 + Math.floor(Math.random() * seedCap) : 1;
-    const blob = randomBlobMulti(cols, rows, targetCount, seeds);
+
+    const blocked = new Set<number>();
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < rows; j++) {
+        if ((usageCount.get(`${parity}:${i}:${j}`) ?? 0) >= MAX_STACK_AT_POSITION) {
+          blocked.add(i * rows + j);
+        }
+      }
+    }
+
+    const blob = randomBlobMulti(cols, rows, targetCount, seeds, blocked);
     const offset = parity === 0 ? 1 : 2;
-    blob.forEach(({ i, j }) => positions.push({ layer: k, x: 2 * i + offset, y: 2 * j + offset }));
+    blob.forEach(({ i, j }) => {
+      const usageKey = `${parity}:${i}:${j}`;
+      usageCount.set(usageKey, (usageCount.get(usageKey) ?? 0) + 1);
+      positions.push({ layer: k, x: 2 * i + offset, y: 2 * j + offset });
+    });
   }
   return positions;
 }
