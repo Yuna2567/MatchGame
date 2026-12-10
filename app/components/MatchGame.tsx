@@ -323,6 +323,22 @@ function countRemaining(board: BoardTile[], tray: Tile[], storage: Tile[]) {
   return board.length + tray.length + storage.length;
 }
 
+// Matches always clear exactly 3 of a kind, so a type can only ever reach 0
+// if its total (across board + tray + storage) is a multiple of 3. If it
+// ever isn't, the level has become impossible to finish — this is a safety
+// net so that case surfaces as a loss (with the revive option) instead of
+// leaving the player stuck with no feedback.
+function isDeadlocked(board: BoardTile[], tray: Tile[], storage: Tile[]): boolean {
+  const counts: Partial<Record<TileType, number>> = {};
+  const add = (t: Tile) => {
+    counts[t.type] = (counts[t.type] ?? 0) + 1;
+  };
+  board.forEach(add);
+  tray.forEach(add);
+  storage.forEach(add);
+  return Object.values(counts).some((c) => (c ?? 0) % 3 !== 0);
+}
+
 export default function MatchGame() {
   const [level, setLevel] = useState(1);
   const [board, setBoard] = useState<BoardTile[]>([]);
@@ -402,7 +418,7 @@ export default function MatchGame() {
     if (remaining === 0) {
       setGameStatus("won");
       play(sound.win);
-    } else if (finalTray.length >= TRAY_SIZE) {
+    } else if (finalTray.length >= TRAY_SIZE || isDeadlocked(newBoard, finalTray, newStorage)) {
       setGameStatus("lost");
       play(sound.lose);
     }
