@@ -635,7 +635,7 @@ export default function MatchGame() {
               gradientClass="bg-slate-500 border-slate-600"
               icon={<UndoIcon className="h-6 w-6" />}
               onClick={() => handlePowerClick("undo")}
-              disabled={gameStatus === "won" || history.length === 0}
+              disabled={gameStatus === "won" || (usesLeft.undo > 0 && history.length === 0)}
             />
             <PowerButton
               label="洗牌"
@@ -651,7 +651,10 @@ export default function MatchGame() {
               gradientClass="bg-amber-500 border-amber-600"
               icon={<StorageIcon className="h-6 w-6" />}
               onClick={() => handlePowerClick("storage")}
-              disabled={gameStatus !== "playing" || tray.length === 0 || storage.length >= STORAGE_SLOTS}
+              disabled={
+                gameStatus !== "playing" ||
+                (usesLeft.storage > 0 && (tray.length === 0 || storage.length >= STORAGE_SLOTS))
+              }
             />
           </div>
 
