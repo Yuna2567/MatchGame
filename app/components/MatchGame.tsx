@@ -107,6 +107,7 @@ interface Snapshot {
 const TRAY_SIZE = 7;
 const START_USES = 3;
 const STORAGE_SLOTS = START_USES;
+const STORAGE_PEEK_PX = 8;
 
 type PowerType = "undo" | "shuffle" | "storage";
 type VideoRewardTarget = PowerType | "revive";
@@ -141,23 +142,22 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-// Tile pixel size is driven entirely by the column count (cols0) — the
-// container's aspect-ratio keeps every tile square regardless of row count,
-// so capping cols0 low freezes tile size while rows0 keeps growing taller.
-// Columns freeze at level 3 (tiles stop shrinking there); rows keep climbing
-// for many more levels, adding difficulty purely through board height.
+// Tile pixel size is driven entirely by the column count (cols0), and the
+// board's on-screen footprint by both cols0/rows0 — both freeze at level 3,
+// so the game frame stops growing for good. Difficulty keeps climbing purely
+// through layer count (stack thickness) instead, which — thanks to the
+// alternating grid in generatePositions — can grow forever without ever
+// needing a bigger footprint.
 const BOARD_COLS_CAP = 6;
-const BOARD_ROWS_CAP = 19;
+const BOARD_ROWS_CAP = 5;
+const LAYERS_CAP = 60;
 
 function levelShape(level: number) {
-  // Grows every single level (not every other level) so two consecutive
-  // levels are never the same size/difficulty, until the cap is reached.
-  // Orientation stays fixed (wide landscape) the whole way through — only
-  // the internal arrangement (see randomBlobMulti) varies, not the overall
-  // container shape, so the board doesn't keep flipping proportions.
+  // Footprint grows every level (not every other level) until it freezes at
+  // level 3; layer count then keeps climbing on its own from there.
   const cols0 = Math.min(BOARD_COLS_CAP, 4 + (level - 1));
   const rows0 = Math.min(BOARD_ROWS_CAP, 3 + (level - 1));
-  const layers = Math.min(cols0, rows0, 2 + (level - 1));
+  const layers = Math.min(LAYERS_CAP, 2 + (level - 1));
   return { cols0, rows0, layers: Math.max(2, layers) };
 }
 
@@ -235,8 +235,14 @@ function generatePositions(cols0: number, rows0: number, layers: number, level: 
   // of the size/type difficulty, without changing the board's silhouette.
   const maxSeeds = Math.min(4, 1 + Math.floor((level - 1) / 3));
   for (let k = 0; k < layers; k++) {
-    const cols = cols0 - k;
-    const rows = rows0 - k;
+    // Even layers sit on the same cols0 x rows0 grid every time; odd layers
+    // sit on a grid shifted by half a tile (one fewer cell each way) so they
+    // nestle between the layer below's cells. Alternating between just these
+    // two fixed grids — instead of shrinking the window every layer — means
+    // the footprint never has to grow no matter how many layers stack up.
+    const parity = k % 2;
+    const cols = parity === 0 ? cols0 : cols0 - 1;
+    const rows = parity === 0 ? rows0 : rows0 - 1;
     if (cols < 1 || rows < 1) break;
     // The base layer stays mostly solid (a floor to build on, with a little
     // randomized erosion at the edges instead of always a perfect
@@ -247,7 +253,8 @@ function generatePositions(cols0: number, rows0: number, layers: number, level: 
     const seedCap = Math.min(maxSeeds, Math.max(1, Math.floor((cols * rows) / 6)));
     const seeds = k >= 2 && seedCap > 1 && Math.random() < 0.55 ? 1 + Math.floor(Math.random() * seedCap) : 1;
     const blob = randomBlobMulti(cols, rows, targetCount, seeds);
-    blob.forEach(({ i, j }) => positions.push({ layer: k, x: 2 * i + 1 + k, y: 2 * j + 1 + k }));
+    const offset = parity === 0 ? 1 : 2;
+    blob.forEach(({ i, j }) => positions.push({ layer: k, x: 2 * i + offset, y: 2 * j + offset }));
   }
   return positions;
 }
@@ -603,29 +610,36 @@ export default function MatchGame() {
             <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
           </div>
 
-          {/* storage row */}
-          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
+          {/* storage pile — tiles stack upward like a deck; only the top one is retrievable */}
+          <div className="mt-3 flex items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
               <StorageIcon className="h-5 w-5" />
             </span>
-            <div className="flex flex-wrap justify-center gap-2">
-              {Array.from({ length: Math.max(STORAGE_SLOTS, storage.length) }).map((_, i) => {
-                const tile = storage[i];
-                const Icon = tile ? ICONS[tile.type] : null;
-                const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
+            <div
+              className="relative w-11"
+              style={{ height: `${44 + Math.max(0, storage.length - 1) * STORAGE_PEEK_PX}px` }}
+            >
+              {storage.length === 0 && (
+                <div className="absolute inset-x-0 bottom-0 h-11 rounded-lg border border-dashed border-slate-300 bg-white" />
+              )}
+              {storage.map((tile, i) => {
+                const Icon = ICONS[tile.type];
+                const isTop = i === storage.length - 1;
+                const clickable = isTop && gameStatus === "playing" && tray.length < TRAY_SIZE;
                 return (
                   <button
-                    key={i}
-                    onClick={() => tile && handleStorageRetrieve(tile.uid)}
+                    key={tile.uid}
+                    onClick={() => clickable && handleStorageRetrieve(tile.uid)}
                     disabled={!clickable}
-                    className={`flex h-11 w-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
-                      tile
-                        ? "border-amber-400 bg-amber-50 hover:bg-amber-100 disabled:opacity-60 disabled:hover:bg-amber-50"
-                        : "border-dashed border-slate-300 bg-white"
+                    style={{ bottom: `${i * STORAGE_PEEK_PX}px`, zIndex: i + 1 }}
+                    className={`absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border p-1 transition ${
+                      isTop
+                        ? "border-amber-400 bg-amber-50 shadow-sm hover:bg-amber-100 active:scale-95 disabled:opacity-60"
+                        : "border-amber-300 bg-amber-50/80 grayscale"
                     }`}
-                    aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
+                    aria-label={isTop ? "取出保管的方塊" : "保管堆疊中"}
                   >
-                    {Icon && <Icon className="h-full w-full" />}
+                    <Icon className="h-full w-full" />
                   </button>
                 );
               })}
