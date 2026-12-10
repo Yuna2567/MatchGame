@@ -245,11 +245,16 @@ function generatePositions(cols0: number, rows0: number, layers: number, level: 
     const cols = parity === 0 ? cols0 : cols0 - 1;
     const rows = parity === 0 ? rows0 : rows0 - 1;
     if (cols < 1 || rows < 1) break;
-    // The base layer stays mostly solid (a floor to build on, with a little
-    // randomized erosion at the edges instead of always a perfect
-    // rectangle); higher layers fill a much wider, more random range so
-    // some come out sparse and others nearly full.
-    const fillRatio = k === 0 ? 0.88 + Math.random() * 0.12 : 0.3 + Math.random() * 0.65;
+    // Since the footprint no longer grows with level, difficulty has to ramp
+    // up some other way at the start too — early levels fill much less of
+    // the fixed board (fewer tiles, easier), climbing to the denser range
+    // used today by around level 10, where it levels off.
+    const rampT = Math.min(1, (level - 1) / 9);
+    const baseMin = 0.55 + rampT * 0.33;
+    const baseMax = 0.75 + rampT * 0.25;
+    const upperMin = 0.15 + rampT * 0.15;
+    const upperMax = 0.45 + rampT * 0.5;
+    const fillRatio = k === 0 ? baseMin + Math.random() * (baseMax - baseMin) : upperMin + Math.random() * (upperMax - upperMin);
     const targetCount = Math.max(1, Math.round(cols * rows * fillRatio));
     const seedCap = Math.min(maxSeeds, Math.max(1, Math.floor((cols * rows) / 6)));
     const seeds = k >= 2 && seedCap > 1 && Math.random() < 0.55 ? 1 + Math.floor(Math.random() * seedCap) : 1;
@@ -292,7 +297,7 @@ function buildLevelBoard(level: number): { tiles: BoardTile[]; shape: BoardShape
   const allPositions = generatePositions(cols0, rows0, layers, level);
   const totalSlots = allPositions.length;
   const maxTypes = TILE_DEFS.length;
-  const desiredTypes = Math.min(maxTypes, 7 + Math.floor((level - 1) / 2));
+  const desiredTypes = Math.min(maxTypes, 5 + Math.floor((level - 1) / 2));
 
   let numTypes = desiredTypes;
   let perType = 0;
