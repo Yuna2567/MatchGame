@@ -622,53 +622,52 @@ export default function MatchGame() {
               <StorageIcon className="h-5 w-5" />
             </span>
             <div className="flex items-end gap-2">
-              {/* The normal 3 slots, side by side. */}
+              {/* The 3 normal slots. Only the last one ever grows taller —
+                  any overflow (rare: a revive dumping extra tiles in) stacks
+                  upward directly above that same slot instead of becoming a
+                  separate 4th column. */}
               {Array.from({ length: STORAGE_SLOTS }).map((_, i) => {
                 const tile = storage[i];
                 const Icon = tile ? ICONS[tile.type] : null;
                 const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
+                const overflow = i === STORAGE_SLOTS - 1 ? storage.slice(STORAGE_SLOTS) : [];
                 return (
-                  <button
+                  <div
                     key={i}
-                    onClick={() => tile && handleStorageRetrieve(tile.uid)}
-                    disabled={!clickable}
-                    className={`flex h-11 w-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
-                      tile
-                        ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
-                        : "border-dashed border-slate-300 bg-white"
-                    }`}
-                    aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
+                    className="relative w-11"
+                    style={{ height: `${44 + overflow.length * STORAGE_OVERFLOW_PEEK_PX}px` }}
                   >
-                    {Icon && <Icon className="h-full w-full" />}
-                  </button>
+                    <button
+                      onClick={() => tile && handleStorageRetrieve(tile.uid)}
+                      disabled={!clickable}
+                      className={`absolute inset-x-0 bottom-0 flex h-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
+                        tile
+                          ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
+                          : "border-dashed border-slate-300 bg-white"
+                      }`}
+                      aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
+                    >
+                      {Icon && <Icon className="h-full w-full" />}
+                    </button>
+                    {overflow.map((ov, idx) => {
+                      const OvIcon = ICONS[ov.type];
+                      const ovClickable = gameStatus === "playing" && tray.length < TRAY_SIZE;
+                      return (
+                        <button
+                          key={ov.uid}
+                          onClick={() => ovClickable && handleStorageRetrieve(ov.uid)}
+                          disabled={!ovClickable}
+                          style={{ bottom: `${(idx + 1) * STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: idx + 1 }}
+                          className="absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60"
+                          aria-label="取出保管的方塊"
+                        >
+                          <OvIcon className="h-full w-full" />
+                        </button>
+                      );
+                    })}
+                  </div>
                 );
               })}
-              {/* Only the rare overflow (storage already had tiles when a
-                  revive also dumped some in) stacks upward instead of taking
-                  a 4th+ slot in the row — each tile here is still clickable. */}
-              {storage.length > STORAGE_SLOTS && (
-                <div
-                  className="relative w-11"
-                  style={{ height: `${44 + (storage.length - STORAGE_SLOTS - 1) * STORAGE_OVERFLOW_PEEK_PX}px` }}
-                >
-                  {storage.slice(STORAGE_SLOTS).map((tile, idx) => {
-                    const Icon = ICONS[tile.type];
-                    const clickable = gameStatus === "playing" && tray.length < TRAY_SIZE;
-                    return (
-                      <button
-                        key={tile.uid}
-                        onClick={() => clickable && handleStorageRetrieve(tile.uid)}
-                        disabled={!clickable}
-                        style={{ bottom: `${idx * STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: idx + 1 }}
-                        className="absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60"
-                        aria-label="取出保管的方塊"
-                      >
-                        <Icon className="h-full w-full" />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           </div>
 
