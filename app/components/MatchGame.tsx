@@ -109,7 +109,26 @@ const START_USES = 3;
 const STORAGE_SLOTS = START_USES;
 
 type PowerType = "undo" | "shuffle" | "storage";
-const REWARD_VIDEO_ID = "rW-mvR_dQJs";
+// Pulled from the user's YouTube playlist (youtube.com/playlist?list=PLL0R6F8StDbo);
+// one is picked at random each time the reward modal opens.
+const REWARD_VIDEO_IDS = [
+  "nBT7hCa4oHQ", "uZ7uow0TMq8", "dWcMER-b7Vc", "Xt7oKRZ9Ycg", "1HGMWIIRlPk",
+  "411GBGtv6Ww", "DZl_hIX6qu8", "NieQaYoWvOw", "Yo1JNEi9okQ", "RvYXde0YXXk",
+  "3jBsGZDZ8jc", "I4D19G2RzD4", "s6yIRga9IDI", "urhDiwtSKFo", "phNJP83dO3o",
+  "t0Px7pjIsT8", "b7WRSTAd464", "6pBsYGBmC5o", "1RFDo6Cz_zk", "XI7N1CbS6UI",
+  "l8lXVfUxkjE", "QEhyThpgKYQ", "hnqJ2lYY0xE", "5ZaKyCnDfxk", "YtoVj4xZDsM",
+  "NtvXZGuGIyM", "UjJw2nN_5iU", "2N2aCTsQCyI", "MiLlA_suj_I", "GiNlS328ldo",
+  "HlIMeNuBSeY", "8EksH0RuG2A", "xvUd1zwt5QU", "WVOBZKIFuag", "FnMqmZghXOU",
+  "Vx6aGmQ5rG0", "1gl8AiMOqaw", "jYa3dOevrzQ", "geptEqxyc2I", "pf3rp9cPOhY",
+  "Pc2bYazD80I", "DzIzvGvfbU0", "m49TjGRPNYg", "L4_Q2H0pLaM", "rZ8qpDTD428",
+  "S1FRdezGpJ4", "D93hN1VNCto", "Knwuc_wXQyg", "ROA4d5KcStM", "Qcfok2Ikhfk",
+  "SOT_z2kVJjk", "i9fKDKrerBQ", "5lwDpkdiRLo", "sEpVBrN0JiM", "xP-Lrs4jboI",
+  "etyTbitMT8E", "xvn5OLx9C14", "IRBNZHgoiqk", "ZTK_N2JmIBo", "NSdO1yD1fQg",
+  "v1W2fJfaK_4", "nRFJZFpum9Y", "U1D4IRNKQEU", "jIdqfrr6gNI", "Xzgk4K84dWI",
+  "FE6LwV2FUZA", "GVVXqTCydDg", "aXVpHBdPeWI", "g9uePjly6Z0", "i4b-poRkV9g",
+  "pwUE7zC5nro", "xe8s0HIk75E", "tXjJW_Y00gs", "yroKoK_NHFU", "eDwZJ8DNO_g",
+  "akC0DDSCsMc", "KxjL7Z-Vx9c", "2ffzmm2ikFs", "L35ZyO4aS2g",
+];
 const REWARD_VIDEO_SKIP_SECONDS = 15;
 
 function shuffle<T>(arr: T[]): T[] {
@@ -850,6 +869,8 @@ function ResultModal({ status, score, onRestart }: { status: "won" | "lost"; sco
 }
 
 function RewardedVideoModal({ onComplete, onClose }: { onComplete: () => void; onClose: () => void }) {
+  // Picked once when the modal opens (not on every re-render from the countdown).
+  const [videoId] = useState(() => REWARD_VIDEO_IDS[Math.floor(Math.random() * REWARD_VIDEO_IDS.length)]);
   const [secondsLeft, setSecondsLeft] = useState(REWARD_VIDEO_SKIP_SECONDS);
 
   useEffect(() => {
@@ -867,7 +888,7 @@ function RewardedVideoModal({ onComplete, onClose }: { onComplete: () => void; o
         <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-xl bg-black">
           <iframe
             className="h-full w-full"
-            src={`https://www.youtube.com/embed/${REWARD_VIDEO_ID}?autoplay=1&playsinline=1`}
+            src={`https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1`}
             title="獎勵影片"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
