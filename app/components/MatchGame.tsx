@@ -628,12 +628,16 @@ export default function MatchGame() {
                 const tile = storage[i];
                 const Icon = tile ? ICONS[tile.type] : null;
                 const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
+                // Only hint at a "stack" when this slot is genuinely one of
+                // several stored tiles — a single stored tile just looks
+                // like a single plain tile, no fake thickness.
+                const showStackHint = !!tile && storage.length > 1;
                 return (
                   <div key={i} className="relative h-11 w-11">
-                    {tile && (
+                    {showStackHint && (
                       <>
-                        <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-lg border border-amber-300 bg-amber-100" />
-                        <div className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-lg border border-amber-300 bg-amber-100" />
+                        <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-lg border border-slate-300 bg-slate-100" />
+                        <div className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-lg border border-slate-300 bg-slate-100" />
                       </>
                     )}
                     <button
@@ -641,7 +645,7 @@ export default function MatchGame() {
                       disabled={!clickable}
                       className={`absolute inset-0 flex items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
                         tile
-                          ? "border-amber-400 bg-amber-50 hover:bg-amber-100 disabled:opacity-60 disabled:hover:bg-amber-50"
+                          ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
                           : "border-dashed border-slate-300 bg-white"
                       }`}
                       aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
