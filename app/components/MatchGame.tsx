@@ -615,7 +615,7 @@ export default function MatchGame() {
             <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
           </div>
 
-          {/* storage row — 3 independent slots, each drawn with a peeking "stack" shadow to suggest thickness */}
+          {/* storage row — 3 independent slots, each just the one tile it actually holds */}
           <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
               <StorageIcon className="h-5 w-5" />
@@ -628,31 +628,20 @@ export default function MatchGame() {
                 const tile = storage[i];
                 const Icon = tile ? ICONS[tile.type] : null;
                 const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
-                // Only hint at a "stack" when this slot is genuinely one of
-                // several stored tiles — a single stored tile just looks
-                // like a single plain tile, no fake thickness.
-                const showStackHint = !!tile && storage.length > 1;
                 return (
-                  <div key={i} className="relative h-11 w-11">
-                    {showStackHint && (
-                      <>
-                        <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-lg border border-slate-300 bg-slate-100" />
-                        <div className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-lg border border-slate-300 bg-slate-100" />
-                      </>
-                    )}
-                    <button
-                      onClick={() => tile && handleStorageRetrieve(tile.uid)}
-                      disabled={!clickable}
-                      className={`absolute inset-0 flex items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
-                        tile
-                          ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
-                          : "border-dashed border-slate-300 bg-white"
-                      }`}
-                      aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
-                    >
-                      {Icon && <Icon className="h-full w-full" />}
-                    </button>
-                  </div>
+                  <button
+                    key={i}
+                    onClick={() => tile && handleStorageRetrieve(tile.uid)}
+                    disabled={!clickable}
+                    className={`flex h-11 w-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
+                      tile
+                        ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
+                        : "border-dashed border-slate-300 bg-white"
+                    }`}
+                    aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
+                  >
+                    {Icon && <Icon className="h-full w-full" />}
+                  </button>
                 );
               })}
             </div>
