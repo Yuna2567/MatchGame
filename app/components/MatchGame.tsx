@@ -686,22 +686,27 @@ export default function MatchGame() {
                     >
                       {Icon && <Icon className="h-full w-full" />}
                     </button>
-                    {stacked.map((tile, idx) => {
-                      const StackedIcon = ICONS[tile.type];
+                    {stacked.length > 0 && (() => {
+                      // Regardless of how many tiles are actually stacked
+                      // here, only ever show a single peek sliver on top —
+                      // just enough to hint "there's more underneath"
+                      // without the column growing taller and taller.
+                      const topTile = stacked[stacked.length - 1];
+                      const StackedIcon = ICONS[topTile.type];
                       const stackedClickable = gameStatus === "playing" && tray.length < TRAY_SIZE;
                       return (
                         <button
-                          key={tile.uid}
-                          onClick={() => stackedClickable && handleStorageRetrieve(tile.uid)}
+                          key={topTile.uid}
+                          onClick={() => stackedClickable && handleStorageRetrieve(topTile.uid)}
                           disabled={!stackedClickable}
-                          style={{ bottom: `${(idx + 1) * STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: idx + 1 }}
+                          style={{ bottom: `${STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: 1 }}
                           className="absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60"
                           aria-label="取出保管的方塊"
                         >
                           <StackedIcon className="h-full w-full" />
                         </button>
                       );
-                    })}
+                    })()}
                   </div>
                 );
               })}
