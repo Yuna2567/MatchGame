@@ -140,11 +140,13 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-// One single board per level — it just gets bigger/denser (tiles scale down
-// a little to fit) as the level climbs, instead of splitting into separate
-// groups. Capped high enough that it keeps growing for a long run of levels.
-const BOARD_COLS_CAP = 13;
-const BOARD_ROWS_CAP = 11;
+// Tile pixel size is driven entirely by the column count (cols0) — the
+// container's aspect-ratio keeps every tile square regardless of row count,
+// so capping cols0 low freezes tile size while rows0 keeps growing taller.
+// Columns freeze at level 3 (tiles stop shrinking there); rows keep climbing
+// for many more levels, adding difficulty purely through board height.
+const BOARD_COLS_CAP = 6;
+const BOARD_ROWS_CAP = 19;
 
 function levelShape(level: number) {
   // Grows every single level (not every other level) so two consecutive
