@@ -109,6 +109,7 @@ const START_USES = 3;
 const STORAGE_SLOTS = START_USES;
 
 type PowerType = "undo" | "shuffle" | "storage";
+type VideoRewardTarget = PowerType | "revive";
 // Pulled from the user's YouTube playlist (youtube.com/playlist?list=PLL0R6F8StDbo);
 // one is picked at random each time the reward modal opens.
 const REWARD_VIDEO_IDS = [
@@ -330,7 +331,7 @@ export default function MatchGame() {
   const [storage, setStorage] = useState<Tile[]>([]);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [usesLeft, setUsesLeft] = useState({ undo: START_USES, shuffle: START_USES, storage: START_USES });
-  const [videoRewardFor, setVideoRewardFor] = useState<PowerType | null>(null);
+  const [videoRewardFor, setVideoRewardFor] = useState<VideoRewardTarget | null>(null);
   const [score, setScore] = useState(0);
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
   const [muted, setMuted] = useState(false);
@@ -483,7 +484,13 @@ export default function MatchGame() {
 
   function handleVideoRewardComplete() {
     const type = videoRewardFor;
-    if (type) {
+    if (type === "revive") {
+      // A full tray is what causes a loss — clearing it is the "revive",
+      // letting the player keep going on the same board and score.
+      setTray([]);
+      setGameStatus("playing");
+      play(sound.click);
+    } else if (type) {
       setUsesLeft((u) => ({ ...u, [type]: u[type] + 1 }));
     }
     setVideoRewardFor(null);
@@ -666,10 +673,17 @@ export default function MatchGame() {
               status={gameStatus}
               score={score}
               onRestart={() => (gameStatus === "won" ? startLevel(level + 1, false) : startLevel(1, true))}
+              onWatchRevive={() => setVideoRewardFor("revive")}
             />
           )}
           {videoRewardFor && (
-            <RewardedVideoModal onComplete={handleVideoRewardComplete} onClose={() => setVideoRewardFor(null)} />
+            <RewardedVideoModal
+              message={
+                videoRewardFor === "revive" ? "看完影片，清空收集欄繼續挑戰！" : "看完影片，再賺一次道具使用次數！"
+              }
+              onComplete={handleVideoRewardComplete}
+              onClose={() => setVideoRewardFor(null)}
+            />
           )}
         </div>
       </div>
@@ -850,7 +864,17 @@ function HelpModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function ResultModal({ status, score, onRestart }: { status: "won" | "lost"; score: number; onRestart: () => void }) {
+function ResultModal({
+  status,
+  score,
+  onRestart,
+  onWatchRevive,
+}: {
+  status: "won" | "lost";
+  score: number;
+  onRestart: () => void;
+  onWatchRevive: () => void;
+}) {
   const won = status === "won";
   const Icon = won ? ICONS.lotus_flower : ICONS.ripple;
   return (
@@ -860,20 +884,36 @@ function ResultModal({ status, score, onRestart }: { status: "won" | "lost"; sco
           <Icon className="h-full w-full" />
         </div>
         <h2 className="text-2xl font-extrabold text-blue-900">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
-        <p className="mt-1 text-sm text-blue-600">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了，將從第 1 關重新開始"}</p>
+        <p className="mt-1 text-sm text-blue-600">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
         <p className="mt-3 text-lg font-bold text-blue-800">功德分數：{score}</p>
+        {!won && (
+          <button
+            onClick={onWatchRevive}
+            className="mt-5 w-full rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
+          >
+            看影片復活，繼續挑戰
+          </button>
+        )}
         <button
           onClick={onRestart}
-          className="mt-5 w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
+          className={`w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5 ${won ? "mt-5" : "mt-2.5"}`}
         >
-          {won ? "下一關" : "回到第 1 關再試一次"}
+          {won ? "下一關" : "回到第 1 關重新開始"}
         </button>
       </div>
     </div>
   );
 }
 
-function RewardedVideoModal({ onComplete, onClose }: { onComplete: () => void; onClose: () => void }) {
+function RewardedVideoModal({
+  message,
+  onComplete,
+  onClose,
+}: {
+  message: string;
+  onComplete: () => void;
+  onClose: () => void;
+}) {
   // Picked once when the modal opens (not on every re-render from the countdown).
   const [videoId] = useState(() => REWARD_VIDEO_IDS[Math.floor(Math.random() * REWARD_VIDEO_IDS.length)]);
   const [secondsLeft, setSecondsLeft] = useState(REWARD_VIDEO_SKIP_SECONDS);
@@ -889,7 +929,7 @@ function RewardedVideoModal({ onComplete, onClose }: { onComplete: () => void; o
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-center shadow-xl">
-        <p className="mb-2 text-sm font-bold text-slate-700">看完影片，再賺一次道具使用次數！</p>
+        <p className="mb-2 text-sm font-bold text-slate-700">{message}</p>
         <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-xl bg-black">
           <iframe
             className="h-full w-full"
