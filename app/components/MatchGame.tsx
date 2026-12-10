@@ -436,9 +436,9 @@ export default function MatchGame() {
     if (gameStatus !== "playing") return;
     if (usesLeft.storage <= 0 || tray.length === 0 || storage.length >= STORAGE_SLOTS) return;
     pushHistory();
-    const last = tray[tray.length - 1];
-    setTray(tray.slice(0, -1));
-    setStorage((s) => [...s, last]);
+    const first = tray[0];
+    setTray(tray.slice(1));
+    setStorage((s) => [...s, first]);
     setUsesLeft((u) => ({ ...u, storage: u.storage - 1 }));
     play(sound.click);
   }
@@ -485,12 +485,13 @@ export default function MatchGame() {
   function handleVideoRewardComplete() {
     const type = videoRewardFor;
     if (type === "revive") {
-      // A full tray is what causes a loss. The "revive" moves those stuck
-      // tiles into storage instead of deleting them — nothing vanishes from
-      // the level, they're just retrievable one at a time afterward instead
-      // of sitting in the tray.
-      setStorage((s) => [...s, ...tray]);
-      setTray([]);
+      // A full tray is what causes a loss. The "revive" only moves the
+      // frontmost 3 stuck tiles into storage — just enough to bring the
+      // tray back under its limit — the rest stay in the tray exactly as
+      // they were, so nothing is lost or needlessly shuffled around.
+      const moved = tray.slice(0, 3);
+      setStorage((s) => [...s, ...moved]);
+      setTray(tray.slice(3));
       setGameStatus("playing");
       play(sound.click);
     } else if (type) {
