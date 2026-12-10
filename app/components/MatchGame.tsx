@@ -622,46 +622,48 @@ export default function MatchGame() {
               <StorageIcon className="h-5 w-5" />
             </span>
             <div className="flex items-end gap-2">
-              {/* The 3 normal slots. Only the last one ever grows taller —
-                  any overflow (rare: a revive dumping extra tiles in) stacks
-                  upward directly above that same slot instead of becoming a
-                  separate 4th column. */}
-              {Array.from({ length: STORAGE_SLOTS }).map((_, i) => {
-                const tile = storage[i];
-                const Icon = tile ? ICONS[tile.type] : null;
-                const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
-                const overflow = i === STORAGE_SLOTS - 1 ? storage.slice(STORAGE_SLOTS) : [];
+              {/* 3 columns. Tiles are dealt round-robin across them (1st tile
+                  -> column 0, 2nd -> column 1, 3rd -> column 2, 4th -> column
+                  0 again, ...), so any overflow spreads out evenly instead of
+                  piling onto one column. */}
+              {Array.from({ length: STORAGE_SLOTS }, (_, col) =>
+                storage.filter((_, idx) => idx % STORAGE_SLOTS === col)
+              ).map((column, col) => {
+                const bottomTile = column[0];
+                const stacked = column.slice(1);
+                const Icon = bottomTile ? ICONS[bottomTile.type] : null;
+                const clickable = !!bottomTile && gameStatus === "playing" && tray.length < TRAY_SIZE;
                 return (
                   <div
-                    key={i}
+                    key={col}
                     className="relative w-11"
-                    style={{ height: `${44 + overflow.length * STORAGE_OVERFLOW_PEEK_PX}px` }}
+                    style={{ height: `${44 + stacked.length * STORAGE_OVERFLOW_PEEK_PX}px` }}
                   >
                     <button
-                      onClick={() => tile && handleStorageRetrieve(tile.uid)}
+                      onClick={() => bottomTile && handleStorageRetrieve(bottomTile.uid)}
                       disabled={!clickable}
                       className={`absolute inset-x-0 bottom-0 flex h-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
-                        tile
+                        bottomTile
                           ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
                           : "border-dashed border-slate-300 bg-white"
                       }`}
-                      aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
+                      aria-label={bottomTile ? "取出保管的方塊" : "空的保管欄"}
                     >
                       {Icon && <Icon className="h-full w-full" />}
                     </button>
-                    {overflow.map((ov, idx) => {
-                      const OvIcon = ICONS[ov.type];
-                      const ovClickable = gameStatus === "playing" && tray.length < TRAY_SIZE;
+                    {stacked.map((tile, idx) => {
+                      const StackedIcon = ICONS[tile.type];
+                      const stackedClickable = gameStatus === "playing" && tray.length < TRAY_SIZE;
                       return (
                         <button
-                          key={ov.uid}
-                          onClick={() => ovClickable && handleStorageRetrieve(ov.uid)}
-                          disabled={!ovClickable}
+                          key={tile.uid}
+                          onClick={() => stackedClickable && handleStorageRetrieve(tile.uid)}
+                          disabled={!stackedClickable}
                           style={{ bottom: `${(idx + 1) * STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: idx + 1 }}
                           className="absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60"
                           aria-label="取出保管的方塊"
                         >
-                          <OvIcon className="h-full w-full" />
+                          <StackedIcon className="h-full w-full" />
                         </button>
                       );
                     })}
