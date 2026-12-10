@@ -73,6 +73,14 @@ function StorageIcon({ className }: { className?: string }) {
   );
 }
 
+function PlayIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
+      <path d="M6 4.5v15l13-7.5-13-7.5z" />
+    </svg>
+  );
+}
+
 interface Tile {
   uid: string;
   type: TileType;
@@ -99,6 +107,10 @@ interface Snapshot {
 const TRAY_SIZE = 7;
 const START_USES = 3;
 const STORAGE_SLOTS = START_USES;
+
+type PowerType = "undo" | "shuffle" | "storage";
+const REWARD_VIDEO_ID = "rW-mvR_dQJs";
+const REWARD_VIDEO_SKIP_SECONDS = 15;
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -297,6 +309,7 @@ export default function MatchGame() {
   const [storage, setStorage] = useState<Tile[]>([]);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [usesLeft, setUsesLeft] = useState({ undo: START_USES, shuffle: START_USES, storage: START_USES });
+  const [videoRewardFor, setVideoRewardFor] = useState<PowerType | null>(null);
   const [score, setScore] = useState(0);
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
   const [muted, setMuted] = useState(false);
@@ -433,6 +446,26 @@ export default function MatchGame() {
     setGameStatus("playing");
     setUsesLeft((u) => ({ ...u, undo: u.undo - 1 }));
     play(sound.click);
+  }
+
+  // When a power-up has run out, clicking it offers a bonus use in exchange
+  // for watching a short video instead of just going gray.
+  function handlePowerClick(type: PowerType) {
+    if (usesLeft[type] <= 0) {
+      setVideoRewardFor(type);
+      return;
+    }
+    if (type === "undo") handleUndo();
+    else if (type === "shuffle") handleShuffle();
+    else handleStorageButton();
+  }
+
+  function handleVideoRewardComplete() {
+    const type = videoRewardFor;
+    if (type) {
+      setUsesLeft((u) => ({ ...u, [type]: u[type] + 1 }));
+    }
+    setVideoRewardFor(null);
   }
 
   function handleBackToHome() {
@@ -582,24 +615,24 @@ export default function MatchGame() {
               count={usesLeft.undo}
               gradientClass="bg-slate-500 border-slate-600"
               icon={<UndoIcon className="h-6 w-6" />}
-              onClick={handleUndo}
-              disabled={usesLeft.undo <= 0 || history.length === 0}
+              onClick={() => handlePowerClick("undo")}
+              disabled={gameStatus === "won" || history.length === 0}
             />
             <PowerButton
               label="洗牌"
               count={usesLeft.shuffle}
               gradientClass="bg-sky-500 border-sky-600"
               icon={<ShuffleIcon className="h-6 w-6" />}
-              onClick={handleShuffle}
-              disabled={usesLeft.shuffle <= 0 || gameStatus !== "playing"}
+              onClick={() => handlePowerClick("shuffle")}
+              disabled={gameStatus !== "playing"}
             />
             <PowerButton
               label="保管"
               count={usesLeft.storage}
               gradientClass="bg-amber-500 border-amber-600"
               icon={<StorageIcon className="h-6 w-6" />}
-              onClick={handleStorageButton}
-              disabled={gameStatus !== "playing" || usesLeft.storage <= 0 || tray.length === 0 || storage.length >= STORAGE_SLOTS}
+              onClick={() => handlePowerClick("storage")}
+              disabled={gameStatus !== "playing" || tray.length === 0 || storage.length >= STORAGE_SLOTS}
             />
           </div>
 
@@ -610,6 +643,9 @@ export default function MatchGame() {
               score={score}
               onRestart={() => (gameStatus === "won" ? startLevel(level + 1, false) : startLevel(1, true))}
             />
+          )}
+          {videoRewardFor && (
+            <RewardedVideoModal onComplete={handleVideoRewardComplete} onClose={() => setVideoRewardFor(null)} />
           )}
         </div>
       </div>
@@ -736,10 +772,16 @@ function PowerButton({
     >
       <span className="flex h-8 w-8 items-center justify-center text-white">{icon}</span>
       <span className="text-xs font-bold text-white drop-shadow">{label}</span>
-      {count > 0 && (
+      {count > 0 ? (
         <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-white">
           {count}
         </span>
+      ) : (
+        !disabled && (
+          <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white ring-2 ring-white">
+            <PlayIcon className="h-2.5 w-2.5" />
+          </span>
+        )
       )}
     </button>
   );
@@ -801,6 +843,45 @@ function ResultModal({ status, score, onRestart }: { status: "won" | "lost"; sco
           className="mt-5 w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
         >
           {won ? "下一關" : "回到第 1 關再試一次"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RewardedVideoModal({ onComplete, onClose }: { onComplete: () => void; onClose: () => void }) {
+  const [secondsLeft, setSecondsLeft] = useState(REWARD_VIDEO_SKIP_SECONDS);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const t = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [secondsLeft]);
+
+  const canSkip = secondsLeft <= 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-center shadow-xl">
+        <p className="mb-2 text-sm font-bold text-slate-700">看完影片，再賺一次道具使用次數！</p>
+        <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-xl bg-black">
+          <iframe
+            className="h-full w-full"
+            src={`https://www.youtube.com/embed/${REWARD_VIDEO_ID}?autoplay=1&playsinline=1`}
+            title="獎勵影片"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
+        <button
+          onClick={() => canSkip && onComplete()}
+          disabled={!canSkip}
+          className="mt-4 w-full rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+        >
+          {canSkip ? "跳過並領取獎勵" : `請稍候 ${secondsLeft} 秒…`}
+        </button>
+        <button onClick={onClose} className="mt-2 w-full text-xs text-slate-400">
+          取消
         </button>
       </div>
     </div>
