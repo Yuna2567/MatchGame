@@ -153,10 +153,11 @@ const BOARD_ROWS_CAP = 5;
 const LAYERS_CAP = 60;
 
 function levelShape(level: number) {
-  // Footprint grows every level (not every other level) until it freezes at
-  // level 3; layer count then keeps climbing on its own from there.
-  const cols0 = Math.min(BOARD_COLS_CAP, 4 + (level - 1));
-  const rows0 = Math.min(BOARD_ROWS_CAP, 3 + (level - 1));
+  // Footprint (and therefore tile size and the game frame's on-screen
+  // height) is the same fixed size on every level, from level 1 onward.
+  // Only layer count — stack thickness — grows with the level.
+  const cols0 = BOARD_COLS_CAP;
+  const rows0 = BOARD_ROWS_CAP;
   const layers = Math.min(LAYERS_CAP, 2 + (level - 1));
   return { cols0, rows0, layers: Math.max(2, layers) };
 }
