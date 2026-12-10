@@ -107,6 +107,7 @@ interface Snapshot {
 const TRAY_SIZE = 7;
 const START_USES = 3;
 const STORAGE_SLOTS = START_USES;
+const STORAGE_OVERFLOW_PEEK_PX = 8;
 
 type PowerType = "undo" | "shuffle" | "storage";
 type VideoRewardTarget = PowerType | "revive";
@@ -620,11 +621,9 @@ export default function MatchGame() {
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
               <StorageIcon className="h-5 w-5" />
             </span>
-            <div className="flex flex-wrap justify-center gap-2">
-              {/* Normally exactly STORAGE_SLOTS boxes; only grows past that in
-                  the rare case storage already has tiles when a revive also
-                  dumps some in, so nothing ever becomes invisible/stuck. */}
-              {Array.from({ length: Math.max(STORAGE_SLOTS, storage.length) }).map((_, i) => {
+            <div className="flex items-end gap-2">
+              {/* The normal 3 slots, side by side. */}
+              {Array.from({ length: STORAGE_SLOTS }).map((_, i) => {
                 const tile = storage[i];
                 const Icon = tile ? ICONS[tile.type] : null;
                 const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
@@ -644,6 +643,32 @@ export default function MatchGame() {
                   </button>
                 );
               })}
+              {/* Only the rare overflow (storage already had tiles when a
+                  revive also dumped some in) stacks upward instead of taking
+                  a 4th+ slot in the row — each tile here is still clickable. */}
+              {storage.length > STORAGE_SLOTS && (
+                <div
+                  className="relative w-11"
+                  style={{ height: `${44 + (storage.length - STORAGE_SLOTS - 1) * STORAGE_OVERFLOW_PEEK_PX}px` }}
+                >
+                  {storage.slice(STORAGE_SLOTS).map((tile, idx) => {
+                    const Icon = ICONS[tile.type];
+                    const clickable = gameStatus === "playing" && tray.length < TRAY_SIZE;
+                    return (
+                      <button
+                        key={tile.uid}
+                        onClick={() => clickable && handleStorageRetrieve(tile.uid)}
+                        disabled={!clickable}
+                        style={{ bottom: `${idx * STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: idx + 1 }}
+                        className="absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60"
+                        aria-label="取出保管的方塊"
+                      >
+                        <Icon className="h-full w-full" />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
