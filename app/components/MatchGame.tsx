@@ -107,7 +107,6 @@ interface Snapshot {
 const TRAY_SIZE = 7;
 const START_USES = 3;
 const STORAGE_SLOTS = START_USES;
-const STORAGE_PEEK_PX = 8;
 
 type PowerType = "undo" | "shuffle" | "storage";
 type VideoRewardTarget = PowerType | "revive";
@@ -616,37 +615,40 @@ export default function MatchGame() {
             <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
           </div>
 
-          {/* storage pile — tiles stack upward like a deck; only the top one is retrievable */}
-          <div className="mt-3 flex items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-3">
+          {/* storage row — 3 independent slots, each drawn with a peeking "stack" shadow to suggest thickness */}
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
               <StorageIcon className="h-5 w-5" />
             </span>
-            <div
-              className="relative w-11"
-              style={{ height: `${44 + Math.max(0, storage.length - 1) * STORAGE_PEEK_PX}px` }}
-            >
-              {storage.length === 0 && (
-                <div className="absolute inset-x-0 bottom-0 h-11 rounded-lg border border-dashed border-slate-300 bg-white" />
-              )}
-              {storage.map((tile, i) => {
-                const Icon = ICONS[tile.type];
-                const isTop = i === storage.length - 1;
-                const clickable = isTop && gameStatus === "playing" && tray.length < TRAY_SIZE;
+            <div className="flex flex-wrap justify-center gap-2">
+              {/* Normally exactly STORAGE_SLOTS boxes; only grows past that in
+                  the rare case storage already has tiles when a revive also
+                  dumps some in, so nothing ever becomes invisible/stuck. */}
+              {Array.from({ length: Math.max(STORAGE_SLOTS, storage.length) }).map((_, i) => {
+                const tile = storage[i];
+                const Icon = tile ? ICONS[tile.type] : null;
+                const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
                 return (
-                  <button
-                    key={tile.uid}
-                    onClick={() => clickable && handleStorageRetrieve(tile.uid)}
-                    disabled={!clickable}
-                    style={{ bottom: `${i * STORAGE_PEEK_PX}px`, zIndex: i + 1 }}
-                    className={`absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border p-1 transition ${
-                      isTop
-                        ? "border-amber-400 bg-amber-50 shadow-sm hover:bg-amber-100 active:scale-95 disabled:opacity-60"
-                        : "border-amber-300 bg-amber-50/80 grayscale"
-                    }`}
-                    aria-label={isTop ? "取出保管的方塊" : "保管堆疊中"}
-                  >
-                    <Icon className="h-full w-full" />
-                  </button>
+                  <div key={i} className="relative h-11 w-11">
+                    {tile && (
+                      <>
+                        <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-lg border border-amber-300 bg-amber-100" />
+                        <div className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-lg border border-amber-300 bg-amber-100" />
+                      </>
+                    )}
+                    <button
+                      onClick={() => tile && handleStorageRetrieve(tile.uid)}
+                      disabled={!clickable}
+                      className={`absolute inset-0 flex items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
+                        tile
+                          ? "border-amber-400 bg-amber-50 hover:bg-amber-100 disabled:opacity-60 disabled:hover:bg-amber-50"
+                          : "border-dashed border-slate-300 bg-white"
+                      }`}
+                      aria-label={tile ? "取出保管的方塊" : "空的保管欄"}
+                    >
+                      {Icon && <Icon className="h-full w-full" />}
+                    </button>
+                  </div>
                 );
               })}
             </div>
