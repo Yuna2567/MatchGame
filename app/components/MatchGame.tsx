@@ -130,7 +130,7 @@ const REWARD_VIDEO_IDS = [
   "pwUE7zC5nro", "xe8s0HIk75E", "tXjJW_Y00gs", "yroKoK_NHFU", "eDwZJ8DNO_g",
   "akC0DDSCsMc", "KxjL7Z-Vx9c", "2ffzmm2ikFs", "L35ZyO4aS2g",
 ];
-const REWARD_VIDEO_SKIP_SECONDS = 15;
+const REWARD_VIDEO_SKIP_OPTIONS = [5, 10, 15];
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -962,7 +962,9 @@ function RewardedVideoModal({
 }) {
   // Picked once when the modal opens (not on every re-render from the countdown).
   const [videoId] = useState(() => REWARD_VIDEO_IDS[Math.floor(Math.random() * REWARD_VIDEO_IDS.length)]);
-  const [secondsLeft, setSecondsLeft] = useState(REWARD_VIDEO_SKIP_SECONDS);
+  const [secondsLeft, setSecondsLeft] = useState(
+    () => REWARD_VIDEO_SKIP_OPTIONS[Math.floor(Math.random() * REWARD_VIDEO_SKIP_OPTIONS.length)]
+  );
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
