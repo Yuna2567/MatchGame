@@ -634,11 +634,7 @@ export default function MatchGame() {
                 const Icon = bottomTile ? ICONS[bottomTile.type] : null;
                 const clickable = !!bottomTile && gameStatus === "playing" && tray.length < TRAY_SIZE;
                 return (
-                  <div
-                    key={col}
-                    className="relative w-11"
-                    style={{ height: `${44 + stacked.length * STORAGE_OVERFLOW_PEEK_PX}px` }}
-                  >
+                  <div key={col} className="relative h-11 w-11">
                     <button
                       onClick={() => bottomTile && handleStorageRetrieve(bottomTile.uid)}
                       disabled={!clickable}
