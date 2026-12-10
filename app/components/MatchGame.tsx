@@ -656,7 +656,7 @@ export default function MatchGame() {
           </div>
 
           {/* storage row — 3 independent slots, each just the one tile it actually holds */}
-          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 pb-2 pt-4">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
               <StorageIcon className="h-5 w-5" />
             </span>
