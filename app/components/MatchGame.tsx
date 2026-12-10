@@ -485,8 +485,11 @@ export default function MatchGame() {
   function handleVideoRewardComplete() {
     const type = videoRewardFor;
     if (type === "revive") {
-      // A full tray is what causes a loss — clearing it is the "revive",
-      // letting the player keep going on the same board and score.
+      // A full tray is what causes a loss. The "revive" moves those stuck
+      // tiles into storage instead of deleting them — nothing vanishes from
+      // the level, they're just retrievable one at a time afterward instead
+      // of sitting in the tray.
+      setStorage((s) => [...s, ...tray]);
       setTray([]);
       setGameStatus("playing");
       play(sound.click);
@@ -588,8 +591,8 @@ export default function MatchGame() {
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
               <StorageIcon className="h-5 w-5" />
             </span>
-            <div className="flex gap-2">
-              {Array.from({ length: STORAGE_SLOTS }).map((_, i) => {
+            <div className="flex flex-wrap justify-center gap-2">
+              {Array.from({ length: Math.max(STORAGE_SLOTS, storage.length) }).map((_, i) => {
                 const tile = storage[i];
                 const Icon = tile ? ICONS[tile.type] : null;
                 const clickable = !!tile && gameStatus === "playing" && tray.length < TRAY_SIZE;
