@@ -3,16 +3,17 @@
 import { useState } from "react";
 import type { Question } from "../lib/questions";
 
-/** One question. The parent swaps in the next one by changing `key`. */
+/** One question. Any answer earns the reward; the right one is then pointed out. */
 export default function QuizModal({
   question,
-  onCorrect,
-  onNext,
+  reward,
+  onDone,
   onClose,
 }: {
   question: Question;
-  onCorrect: () => void;
-  onNext: () => void;
+  /** Label of the button that claims the reward. */
+  reward: string;
+  onDone: () => void;
   onClose: () => void;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -27,7 +28,7 @@ export default function QuizModal({
         aria-labelledby="quiz-question"
         className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
       >
-        <p className="text-center text-sm font-bold text-slate-500">答對就能復活</p>
+        <p className="text-center text-sm font-bold text-slate-500">回答就能獲得獎勵，答錯也沒關係</p>
         <h2 id="quiz-question" className="mt-2 text-center text-xl leading-snug font-extrabold text-slate-800">
           {question.question}
         </h2>
@@ -55,20 +56,20 @@ export default function QuizModal({
         </div>
         {answered && (
           <div role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-center">
-            <p className="text-lg font-extrabold text-slate-800">{correct ? "答對了！" : "答錯了，再試一題吧"}</p>
+            <p className="text-lg font-extrabold text-slate-800">{correct ? "答對了！" : `正確答案是「${question.options[question.answer]}」`}</p>
             <p className="mt-1 text-sm leading-relaxed text-slate-700">{question.note}</p>
           </div>
         )}
         {answered && (
           <button
             autoFocus
-            onClick={correct ? onCorrect : onNext}
+            onClick={onDone}
             className="mt-4 w-full rounded-full bg-amber-500 py-3 text-base font-bold text-slate-900 transition hover:bg-amber-400 active:scale-95"
           >
-            {correct ? "復活，繼續挑戰" : "換下一題"}
+            {reward}
           </button>
         )}
-        {!correct && (
+        {!answered && (
           <button onClick={onClose} className="mt-3 w-full text-sm font-bold text-slate-500 hover:text-slate-700">
             取消
           </button>

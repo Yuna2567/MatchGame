@@ -67,14 +67,6 @@ function StorageIcon({ className }: { className?: string }) {
   );
 }
 
-function PlayIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-      <path d="M6 4.5v15l13-7.5-13-7.5z" />
-    </svg>
-  );
-}
-
 function BulbIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
@@ -132,7 +124,9 @@ const STORAGE_SLOTS = START_USES;
 const STORAGE_OVERFLOW_PEEK_PX = 8;
 
 type PowerType = "undo" | "shuffle" | "storage" | "hint";
-type VideoRewardTarget = PowerType | "revive";
+const POWER_NAMES: Record<PowerType, string> = { undo: "取消", shuffle: "洗牌", storage: "保管", hint: "提示" };
+type RewardTarget = PowerType | "revive";
+type RewardMethod = "video" | "quiz";
 // Pulled from the user's YouTube playlist (youtube.com/playlist?list=PLL0R6F8StDbo);
 // one is picked at random each time the reward modal opens.
 const REWARD_VIDEO_IDS = [
@@ -476,7 +470,10 @@ export default function MatchGame() {
   const [storage, setStorage] = useState<Tile[]>([]);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [usesLeft, setUsesLeft] = useState(FULL_USES);
-  const [videoRewardFor, setVideoRewardFor] = useState<VideoRewardTarget | null>(null);
+  const [rewardFor, setRewardFor] = useState<RewardTarget | null>(null);
+  // null while the player is still choosing between the two.
+  const [rewardMethod, setRewardMethod] = useState<RewardMethod | null>(null);
+  const [videoWaitIndex, setVideoWaitIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
   const [muted, setMuted] = useState(false);
@@ -494,14 +491,12 @@ export default function MatchGame() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(0);
-  const [showQuiz, setShowQuiz] = useState(false);
-  const [videoWaitIndex, setVideoWaitIndex] = useState(0);
   const [seed, setSeed] = useState(0);
   const [toolsUsed, setToolsUsed] = useState(0);
   const [result, setResult] = useState<LevelResult | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [showShare, setShowShare] = useState(false);
-  // Play time runs from the first tile picked, minus reward videos and quizzes.
+  // Play time runs from the first tile picked, minus time spent on videos and questions.
   const clock = useRef({ startedAt: 0, pausedAt: 0, pausedMs: 0 });
   const [tourTarget, setTourTarget] = useState<TourTarget | null>(null);
 
@@ -549,14 +544,14 @@ export default function MatchGame() {
   function handleHint() {
     if (gameStatus !== "playing" || hintUids.length > 0) return;
     const plan = findHint(board, tray, storage);
-    // Checked before charging a use or showing a video, so neither is wasted.
+    // Checked before charging a use or offering a reward, so neither is wasted.
     if (!plan) {
       setNoHint(true);
       play(sound.error);
       return;
     }
     if (usesLeft.hint <= 0) {
-      openRewardVideo("hint");
+      openReward("hint");
       return;
     }
     setNoHint(false);
@@ -605,23 +600,16 @@ export default function MatchGame() {
     }
   }
 
-  function pauseClock() {
+  function openReward(target: RewardTarget, method: RewardMethod | null = null) {
     clock.current.pausedAt = Date.now();
+    setRewardFor(target);
+    setRewardMethod(method);
   }
 
-  function resumeClock() {
+  function closeReward() {
     const c = clock.current;
     if (c.startedAt) c.pausedMs += Date.now() - c.pausedAt;
-  }
-
-  function openRewardVideo(target: VideoRewardTarget) {
-    pauseClock();
-    setVideoRewardFor(target);
-  }
-
-  function closeRewardVideo() {
-    resumeClock();
-    setVideoRewardFor(null);
+    setRewardFor(null);
   }
 
   // Each question is used once it has been answered, so cancelling doesn't
@@ -630,11 +618,6 @@ export default function MatchGame() {
     const next = (questionIndex + 1) % QUESTIONS.length;
     setQuestionIndex(next);
     writePref(QUESTION_KEY, String(next));
-  }
-
-  function closeQuiz() {
-    resumeClock();
-    setShowQuiz(false);
   }
 
   function pushHistory() {
@@ -758,14 +741,14 @@ export default function MatchGame() {
   }
 
   // When a power-up has run out, clicking it offers a bonus use in exchange
-  // for watching a short video instead of just going gray.
+  // for a video or a question instead of just going gray.
   function handlePowerClick(type: PowerType) {
     if (type === "hint") {
       handleHint();
       return;
     }
     if (usesLeft[type] <= 0) {
-      openRewardVideo(type);
+      openReward(type);
       return;
     }
     if (type === "undo") handleUndo();
@@ -787,15 +770,13 @@ export default function MatchGame() {
     play(sound.click);
   }
 
-  function handleVideoRewardComplete() {
-    const type = videoRewardFor;
-    setVideoWaitIndex((i) => (i + 1) % REWARD_VIDEO_WAITS.length);
-    if (type === "revive") {
-      revive();
-    } else if (type) {
-      setUsesLeft((u) => ({ ...u, [type]: u[type] + 1 }));
-    }
-    closeRewardVideo();
+  // Finishing the video wait or giving any answer, right or wrong, earns it.
+  function handleRewardDone() {
+    if (rewardFor === "revive") revive();
+    else if (rewardFor) setUsesLeft((u) => ({ ...u, [rewardFor]: u[rewardFor] + 1 }));
+    if (rewardMethod === "video") setVideoWaitIndex((i) => (i + 1) % REWARD_VIDEO_WAITS.length);
+    else nextQuestion();
+    closeReward();
   }
 
   function handleBackToHome() {
@@ -1123,11 +1104,7 @@ export default function MatchGame() {
               result={result}
               challenge={challenge}
               onContinue={handleResultContinue}
-              onWatchRevive={() => openRewardVideo("revive")}
-              onQuizRevive={() => {
-                pauseClock();
-                setShowQuiz(true);
-              }}
+              onRevive={(method) => openReward("revive", method)}
               onShare={() => setShowShare(true)}
               entryBoard={entryBoard}
               onRegister={() => setShowRegister(true)}
@@ -1135,31 +1112,27 @@ export default function MatchGame() {
             />
           )}
           {showShare && <ShareModal challenge={{ level, seed, result }} onClose={() => setShowShare(false)} />}
-          {showQuiz && (
-            <QuizModal
-              key={questionIndex}
-              question={QUESTIONS[questionIndex]}
-              onCorrect={() => {
-                nextQuestion();
-                closeQuiz();
-                revive();
-              }}
-              onNext={nextQuestion}
-              onClose={closeQuiz}
+          {rewardFor && rewardMethod === null && (
+            <RewardChoiceModal
+              title={rewardFor === "revive" ? "復活，繼續挑戰" : `再得 1 次「${POWER_NAMES[rewardFor]}」`}
+              onChoose={setRewardMethod}
+              onClose={closeReward}
             />
           )}
-          {videoRewardFor && (
+          {rewardFor && rewardMethod === "quiz" && (
+            <QuizModal
+              question={QUESTIONS[questionIndex]}
+              reward={rewardFor === "revive" ? "復活，繼續挑戰" : `領取 1 次「${POWER_NAMES[rewardFor]}」`}
+              onDone={handleRewardDone}
+              onClose={closeReward}
+            />
+          )}
+          {rewardFor && rewardMethod === "video" && (
             <RewardedVideoModal
-              message={
-                videoRewardFor === "revive"
-                  ? "看完影片，清空收集欄繼續挑戰！"
-                  : videoRewardFor === "hint"
-                    ? "看完影片，再獲得 1 次提示！"
-                    : "看完影片，再賺一次道具使用次數！"
-              }
+              message={rewardFor === "revive" ? "看完影片，復活繼續挑戰！" : `看完影片，再得 1 次「${POWER_NAMES[rewardFor]}」！`}
               waitSeconds={REWARD_VIDEO_WAITS[videoWaitIndex]}
-              onComplete={handleVideoRewardComplete}
-              onClose={closeRewardVideo}
+              onComplete={handleRewardDone}
+              onClose={closeReward}
             />
           )}
         </div>
@@ -1261,7 +1234,7 @@ function PowerButton({
       ) : (
         !disabled && (
           <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white ring-2 ring-white">
-            <PlayIcon className="h-2.5 w-2.5" />
+            <span className="text-xs leading-none font-bold">?</span>
           </span>
         )
       )}
@@ -1286,8 +1259,8 @@ function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: (
           <li>「洗牌」：重新打亂盤面剩餘圖案。</li>
           <li>「保管」：把收集欄的方塊暫放到保管欄，最多 {STORAGE_SLOTS} 格，之後點擊保管欄的方塊即可再取出。</li>
           <li>「提示」：讓最容易湊成 3 個的方塊發亮，照著點就能消除。</li>
-          <li>每種道具每關各 {START_USES} 次，用完可以看影片補充。</li>
-          <li>挑戰失敗時，可以看影片或回答問題復活。</li>
+          <li>每種道具每關各 {START_USES} 次，用完後可以選擇看影片或回答問題，再得 1 次。</li>
+          <li>挑戰失敗時，也可以看影片或回答問題復活。答錯也沒關係！</li>
           <li>清空所有方塊即可過關！破 5 關取得銅級，之後每 5 關升一級：銀級、金級、白金、鑽石。</li>
         </ul>
         <div className="grid grid-cols-4 gap-3">
@@ -1346,8 +1319,7 @@ function ResultModal({
   result,
   challenge,
   onContinue,
-  onWatchRevive,
-  onQuizRevive,
+  onRevive,
   onShare,
   entryBoard,
   onRegister,
@@ -1359,8 +1331,7 @@ function ResultModal({
   result: LevelResult | null;
   challenge: Challenge | null;
   onContinue: () => void;
-  onWatchRevive: () => void;
-  onQuizRevive: () => void;
+  onRevive: (method: RewardMethod) => void;
   onShare: () => void;
   entryBoard: BoardData | null;
   onRegister: () => void;
@@ -1425,20 +1396,7 @@ function ResultModal({
         {!won && (
           <div className="mt-5">
             <p className="mb-2 text-sm font-bold text-slate-700">選一種方式復活，繼續挑戰</p>
-            <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { label: "看影片", onClick: onWatchRevive },
-                { label: "回答問題", onClick: onQuizRevive },
-              ].map(({ label, onClick }) => (
-                <button
-                  key={label}
-                  onClick={onClick}
-                  className="rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <RewardButtons onChoose={onRevive} />
           </div>
         )}
         <button
@@ -1452,6 +1410,51 @@ function ResultModal({
           className="mt-2.5 w-full rounded-2xl bg-sky-700 py-3 text-base font-bold text-white shadow-md transition hover:bg-sky-800 active:translate-y-0.5"
         >
           {!won ? "請朋友幫忙破關" : rival ? "回傳挑戰" : "分享給朋友挑戰"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RewardButtons({ onChoose }: { onChoose: (method: RewardMethod) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5">
+      {([["video", "看影片"], ["quiz", "回答問題"]] as const).map(([method, label]) => (
+        <button
+          key={method}
+          onClick={() => onChoose(method)}
+          className="rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RewardChoiceModal({
+  title,
+  onChoose,
+  onClose,
+}: {
+  title: string;
+  onChoose: (method: RewardMethod) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reward-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-xl"
+      >
+        <h2 id="reward-title" className="text-xl font-extrabold text-slate-800">{title}</h2>
+        <p className="mt-1.5 mb-4 text-sm text-slate-600">選一種方式就能獲得</p>
+        <RewardButtons onChoose={onChoose} />
+        <button onClick={onClose} className="mt-4 w-full text-sm font-bold text-slate-500 hover:text-slate-700">
+          取消
         </button>
       </div>
     </div>

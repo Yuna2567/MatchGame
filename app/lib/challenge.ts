@@ -9,7 +9,7 @@ const PARAM = "c";
 const MAX_LEVEL = 200;
 
 export interface LevelResult {
-  /** Power-ups used, counting a video revive as one. */
+  /** Power-ups used, counting a revive as one. */
   tools: number;
   seconds: number;
 }
