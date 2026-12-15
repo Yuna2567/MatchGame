@@ -6,6 +6,7 @@ import Tutorial, { type TourTarget } from "./Tutorial";
 import { COLOR_MODES, ColorModeContext, ICONS, TILE_DEFS, TileFace, type ColorMode, type TileType } from "./icons";
 import LeaderboardModal from "./LeaderboardModal";
 import PrivacyModal from "./PrivacyModal";
+import QuizModal from "./QuizModal";
 import RankBadge from "./RankBadge";
 import RegisterModal from "./RegisterModal";
 import ShareModal from "./ShareModal";
@@ -22,6 +23,7 @@ import {
   type LevelResult,
 } from "../lib/challenge";
 import { fetchBoard, submitResult, type BoardData } from "../lib/entries";
+import { QUESTIONS } from "../lib/questions";
 import { rankFor } from "../lib/rank";
 import { sound } from "../lib/sound";
 
@@ -84,6 +86,7 @@ function BulbIcon({ className }: { className?: string }) {
 
 const COLOR_MODE_KEY = "matchgame:color-mode";
 const TUTORIAL_KEY = "matchgame:tutorial-done";
+const QUESTION_KEY = "matchgame:next-question";
 
 // Storage can throw (e.g. blocked site data); preferences just don't persist then.
 function readPref(key: string): string | null {
@@ -490,13 +493,15 @@ export default function MatchGame() {
   const [showRegister, setShowRegister] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [showQuiz, setShowQuiz] = useState(false);
   const [videoWaitIndex, setVideoWaitIndex] = useState(0);
   const [seed, setSeed] = useState(0);
   const [toolsUsed, setToolsUsed] = useState(0);
   const [result, setResult] = useState<LevelResult | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [showShare, setShowShare] = useState(false);
-  // Play time runs from the first tile picked, minus time spent on reward videos.
+  // Play time runs from the first tile picked, minus reward videos and quizzes.
   const clock = useRef({ startedAt: 0, pausedAt: 0, pausedMs: 0 });
   const [tourTarget, setTourTarget] = useState<TourTarget | null>(null);
 
@@ -514,6 +519,7 @@ export default function MatchGame() {
     setShape(initial.shape);
     const savedMode = COLOR_MODES.find((m) => m.id === readPref(COLOR_MODE_KEY));
     if (savedMode) setColorMode(savedMode.id);
+    setQuestionIndex((Number(readPref(QUESTION_KEY)) || 0) % QUESTIONS.length);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -599,15 +605,36 @@ export default function MatchGame() {
     }
   }
 
-  function openRewardVideo(target: VideoRewardTarget) {
+  function pauseClock() {
     clock.current.pausedAt = Date.now();
+  }
+
+  function resumeClock() {
+    const c = clock.current;
+    if (c.startedAt) c.pausedMs += Date.now() - c.pausedAt;
+  }
+
+  function openRewardVideo(target: VideoRewardTarget) {
+    pauseClock();
     setVideoRewardFor(target);
   }
 
   function closeRewardVideo() {
-    const c = clock.current;
-    if (c.startedAt) c.pausedMs += Date.now() - c.pausedAt;
+    resumeClock();
     setVideoRewardFor(null);
+  }
+
+  // Each question is used once it has been answered, so cancelling doesn't
+  // skip it, and the turn carries over to the next visit.
+  function nextQuestion() {
+    const next = (questionIndex + 1) % QUESTIONS.length;
+    setQuestionIndex(next);
+    writePref(QUESTION_KEY, String(next));
+  }
+
+  function closeQuiz() {
+    resumeClock();
+    setShowQuiz(false);
   }
 
   function pushHistory() {
@@ -746,21 +773,25 @@ export default function MatchGame() {
     else handleStorageButton();
   }
 
+  function revive() {
+    // A full tray is what causes a loss. The "revive" only moves the
+    // frontmost 3 stuck tiles into storage — just enough to bring the
+    // tray back under its limit — the rest stay in the tray exactly as
+    // they were, so nothing is lost or needlessly shuffled around.
+    const moved = tray.slice(0, 3);
+    setStorage((s) => [...s, ...moved]);
+    setTray(tray.slice(3));
+    setToolsUsed((n) => n + 1);
+    clearHint();
+    setGameStatus("playing");
+    play(sound.click);
+  }
+
   function handleVideoRewardComplete() {
     const type = videoRewardFor;
     setVideoWaitIndex((i) => (i + 1) % REWARD_VIDEO_WAITS.length);
     if (type === "revive") {
-      // A full tray is what causes a loss. The "revive" only moves the
-      // frontmost 3 stuck tiles into storage — just enough to bring the
-      // tray back under its limit — the rest stay in the tray exactly as
-      // they were, so nothing is lost or needlessly shuffled around.
-      const moved = tray.slice(0, 3);
-      setStorage((s) => [...s, ...moved]);
-      setTray(tray.slice(3));
-      setToolsUsed((n) => n + 1);
-      clearHint();
-      setGameStatus("playing");
-      play(sound.click);
+      revive();
     } else if (type) {
       setUsesLeft((u) => ({ ...u, [type]: u[type] + 1 }));
     }
@@ -1093,6 +1124,10 @@ export default function MatchGame() {
               challenge={challenge}
               onContinue={handleResultContinue}
               onWatchRevive={() => openRewardVideo("revive")}
+              onQuizRevive={() => {
+                pauseClock();
+                setShowQuiz(true);
+              }}
               onShare={() => setShowShare(true)}
               entryBoard={entryBoard}
               onRegister={() => setShowRegister(true)}
@@ -1100,6 +1135,19 @@ export default function MatchGame() {
             />
           )}
           {showShare && <ShareModal challenge={{ level, seed, result }} onClose={() => setShowShare(false)} />}
+          {showQuiz && (
+            <QuizModal
+              key={questionIndex}
+              question={QUESTIONS[questionIndex]}
+              onCorrect={() => {
+                nextQuestion();
+                closeQuiz();
+                revive();
+              }}
+              onNext={nextQuestion}
+              onClose={closeQuiz}
+            />
+          )}
           {videoRewardFor && (
             <RewardedVideoModal
               message={
@@ -1239,6 +1287,7 @@ function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: (
           <li>「保管」：把收集欄的方塊暫放到保管欄，最多 {STORAGE_SLOTS} 格，之後點擊保管欄的方塊即可再取出。</li>
           <li>「提示」：讓最容易湊成 3 個的方塊發亮，照著點就能消除。</li>
           <li>每種道具每關各 {START_USES} 次，用完可以看影片補充。</li>
+          <li>挑戰失敗時，可以看影片或回答問題復活。</li>
           <li>清空所有方塊即可過關！破 5 關取得銅級，之後每 5 關升一級：銀級、金級、白金、鑽石。</li>
         </ul>
         <div className="grid grid-cols-4 gap-3">
@@ -1298,6 +1347,7 @@ function ResultModal({
   challenge,
   onContinue,
   onWatchRevive,
+  onQuizRevive,
   onShare,
   entryBoard,
   onRegister,
@@ -1310,6 +1360,7 @@ function ResultModal({
   challenge: Challenge | null;
   onContinue: () => void;
   onWatchRevive: () => void;
+  onQuizRevive: () => void;
   onShare: () => void;
   entryBoard: BoardData | null;
   onRegister: () => void;
@@ -1372,12 +1423,23 @@ function ResultModal({
           )
         )}
         {!won && (
-          <button
-            onClick={onWatchRevive}
-            className="mt-5 w-full rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
-          >
-            看影片復活，繼續挑戰
-          </button>
+          <div className="mt-5">
+            <p className="mb-2 text-sm font-bold text-slate-700">選一種方式復活，繼續挑戰</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { label: "看影片", onClick: onWatchRevive },
+                { label: "回答問題", onClick: onQuizRevive },
+              ].map(({ label, onClick }) => (
+                <button
+                  key={label}
+                  onClick={onClick}
+                  className="rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         <button
           onClick={onContinue}
