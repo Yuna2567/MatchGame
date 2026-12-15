@@ -1,42 +1,34 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { ICONS, TILE_DEFS, type TileType } from "./icons";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import ColorModeModal from "./ColorModeModal";
+import Tutorial, { type TourTarget } from "./Tutorial";
+import { COLOR_MODES, ColorModeContext, ICONS, TILE_DEFS, TileFace, type ColorMode, type TileType } from "./icons";
+import LeaderboardModal from "./LeaderboardModal";
+import PrivacyModal from "./PrivacyModal";
+import RankBadge from "./RankBadge";
+import RegisterModal from "./RegisterModal";
+import ShareModal from "./ShareModal";
+import StartScreen from "./StartScreen";
+import { EyeIcon, QuestionIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import {
+  compareResults,
+  formatSeconds,
+  formatTools,
+  parseChallenge,
+  randomSeed,
+  seededRandom,
+  type Challenge,
+  type LevelResult,
+} from "../lib/challenge";
+import { fetchBoard, submitResult, type BoardData } from "../lib/entries";
+import { rankFor } from "../lib/rank";
 import { sound } from "../lib/sound";
 
 function ChevronLeftIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
       <polyline points="15 18 9 12 15 6" />
-    </svg>
-  );
-}
-
-function QuestionIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.9.4-1.5 1-1.5 2.2" />
-      <circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function SpeakerOnIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor">
-      <path d="M4 9v6h4l5 4V5L8 9H4z" strokeWidth={1.5} strokeLinejoin="round" fill="currentColor" />
-      <path d="M16.5 8.5a5 5 0 0 1 0 7" strokeWidth={2} strokeLinecap="round" />
-      <path d="M19 6a8.5 8.5 0 0 1 0 12" strokeWidth={2} strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function SpeakerOffIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor">
-      <path d="M4 9v6h4l5 4V5L8 9H4z" strokeWidth={1.5} strokeLinejoin="round" fill="currentColor" />
-      <line x1="16" y1="9" x2="21" y2="14" strokeWidth={2} strokeLinecap="round" />
-      <line x1="21" y1="9" x2="16" y2="14" strokeWidth={2} strokeLinecap="round" />
     </svg>
   );
 }
@@ -81,6 +73,33 @@ function PlayIcon({ className }: { className?: string }) {
   );
 }
 
+function BulbIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.8 10.6c.8.7 1.3 1.4 1.3 2.4h5c0-1 .5-1.7 1.3-2.4A6 6 0 0 0 12 3z" />
+    </svg>
+  );
+}
+
+const COLOR_MODE_KEY = "matchgame:color-mode";
+const TUTORIAL_KEY = "matchgame:tutorial-done";
+
+// Storage can throw (e.g. blocked site data); preferences just don't persist then.
+function readPref(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writePref(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {}
+}
+
 interface Tile {
   uid: string;
   type: TileType;
@@ -109,7 +128,7 @@ const START_USES = 3;
 const STORAGE_SLOTS = START_USES;
 const STORAGE_OVERFLOW_PEEK_PX = 8;
 
-type PowerType = "undo" | "shuffle" | "storage";
+type PowerType = "undo" | "shuffle" | "storage" | "hint";
 type VideoRewardTarget = PowerType | "revive";
 // Pulled from the user's YouTube playlist (youtube.com/playlist?list=PLL0R6F8StDbo);
 // one is picked at random each time the reward modal opens.
@@ -131,12 +150,18 @@ const REWARD_VIDEO_IDS = [
   "pwUE7zC5nro", "xe8s0HIk75E", "tXjJW_Y00gs", "yroKoK_NHFU", "eDwZJ8DNO_g",
   "akC0DDSCsMc", "KxjL7Z-Vx9c", "2ffzmm2ikFs", "L35ZyO4aS2g",
 ];
-const REWARD_VIDEO_SKIP_OPTIONS = [5, 10, 15];
+// Taken in turn, moving on only when a reward is actually claimed.
+const REWARD_VIDEO_WAITS = [5, 10, 15];
+const FULL_USES = { undo: START_USES, shuffle: START_USES, storage: START_USES, hint: START_USES };
+
+// Every random choice below goes through this, so that buildLevelBoard can
+// swap in a seeded generator and reproduce a shared board exactly.
+let random: () => number = Math.random;
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
@@ -175,11 +200,11 @@ function randomBlob(
 ): { i: number; j: number }[] {
   const target = Math.max(1, Math.min(cols * rows, count));
   const key = (i: number, j: number) => i * rows + j;
-  let startI = Math.floor(Math.random() * cols);
-  let startJ = Math.floor(Math.random() * rows);
+  let startI = Math.floor(random() * cols);
+  let startJ = Math.floor(random() * rows);
   for (let attempt = 0; attempt < cols * rows && blocked.has(key(startI, startJ)); attempt++) {
-    startI = Math.floor(Math.random() * cols);
-    startJ = Math.floor(Math.random() * rows);
+    startI = Math.floor(random() * cols);
+    startJ = Math.floor(random() * rows);
   }
   const visited = new Set<number>(blocked);
   visited.add(key(startI, startJ));
@@ -196,7 +221,7 @@ function randomBlob(
     // "round" picks a random growing point each step (compact, blobby mounds);
     // "snake" always keeps extending the newest point (winding, branch-like
     // tendrils) — mixing both styles across layers varies the arrangement.
-    const idx = style === "snake" ? frontier.length - 1 : Math.floor(Math.random() * frontier.length);
+    const idx = style === "snake" ? frontier.length - 1 : Math.floor(random() * frontier.length);
     const cur = frontier[idx];
     let grew = false;
     for (const [di, dj] of shuffle(dirs)) {
@@ -225,7 +250,7 @@ function randomBlobMulti(
   seeds: number,
   blocked: Set<number> = new Set()
 ): { i: number; j: number }[] {
-  const style = Math.random() < 0.5 ? "snake" : "round";
+  const style = random() < 0.5 ? "snake" : "round";
   if (seeds <= 1) return randomBlob(cols, rows, count, style, blocked);
   const perSeed = Math.max(1, Math.round(count / seeds));
   const seen = new Set<number>();
@@ -234,7 +259,7 @@ function randomBlobMulti(
     const want = s === seeds - 1 ? Math.max(1, count - all.length) : perSeed;
     // Each seed can pick its own growth style too, so a split layer often
     // mixes a round mound with a winding tendril rather than two clones.
-    const seedStyle = Math.random() < 0.5 ? "snake" : "round";
+    const seedStyle = random() < 0.5 ? "snake" : "round";
     for (const cell of randomBlob(cols, rows, want, seedStyle, blocked)) {
       const key = cell.i * rows + cell.j;
       if (!seen.has(key)) {
@@ -279,10 +304,10 @@ function generatePositions(cols0: number, rows0: number, layers: number, level: 
     const baseMax = 0.75 + rampT * 0.25;
     const upperMin = 0.15 + rampT * 0.15;
     const upperMax = 0.45 + rampT * 0.5;
-    const fillRatio = k === 0 ? baseMin + Math.random() * (baseMax - baseMin) : upperMin + Math.random() * (upperMax - upperMin);
+    const fillRatio = k === 0 ? baseMin + random() * (baseMax - baseMin) : upperMin + random() * (upperMax - upperMin);
     const targetCount = Math.max(1, Math.round(cols * rows * fillRatio));
     const seedCap = Math.min(maxSeeds, Math.max(1, Math.floor((cols * rows) / 6)));
-    const seeds = k >= 2 && seedCap > 1 && Math.random() < 0.55 ? 1 + Math.floor(Math.random() * seedCap) : 1;
+    const seeds = k >= 2 && seedCap > 1 && random() < 0.55 ? 1 + Math.floor(random() * seedCap) : 1;
 
     const blocked = new Set<number>();
     for (let i = 0; i < cols; i++) {
@@ -331,7 +356,16 @@ function trimToCount<T extends { layer: number }>(allPositions: T[], usedTotal: 
   return allPositions.filter((_, idx) => !toRemove.has(idx));
 }
 
-function buildLevelBoard(level: number): { tiles: BoardTile[]; shape: BoardShape } {
+function buildLevelBoard(level: number, seed: number): { tiles: BoardTile[]; shape: BoardShape } {
+  random = seededRandom(seed);
+  try {
+    return generateLevelBoard(level);
+  } finally {
+    random = Math.random;
+  }
+}
+
+function generateLevelBoard(level: number): { tiles: BoardTile[]; shape: BoardShape } {
   const { cols0, rows0, layers } = levelShape(level);
   const allPositions = generatePositions(cols0, rows0, layers, level);
   const totalSlots = allPositions.length;
@@ -371,6 +405,46 @@ function isCovered(tile: BoardTile, board: BoardTile[]): boolean {
   return board.some((t) => t.layer > tile.layer && Math.abs(t.x - tile.x) < 2 && Math.abs(t.y - tile.y) < 2);
 }
 
+// Finds the cheapest way to complete a set of three: for each tile type, the
+// tiles still needed plus everything stacked on top of them. Returns the uids
+// to pick, or null if no set can be finished before the tray fills up.
+function findHint(board: BoardTile[], tray: Tile[], storage: Tile[]): string[] | null {
+  const pathTo = (tile: BoardTile): Set<string> => {
+    const path = new Set([tile.uid]);
+    const queue = [tile];
+    for (let t = queue.pop(); t; t = queue.pop()) {
+      for (const above of board) {
+        if (!path.has(above.uid) && above.layer > t.layer && Math.abs(above.x - t.x) < 2 && Math.abs(above.y - t.y) < 2) {
+          path.add(above.uid);
+          queue.push(above);
+        }
+      }
+    }
+    return path;
+  };
+  // Only the bottom and top tile of each storage column can be picked.
+  const reachableStorage = storage.filter((_, i) => i < STORAGE_SLOTS || i + STORAGE_SLOTS >= storage.length);
+
+  let best: Set<string> | null = null;
+  for (const { id } of TILE_DEFS) {
+    const need = 3 - tray.filter((t) => t.type === id).length;
+    const options = [
+      ...board.filter((t) => t.type === id).map(pathTo),
+      ...reachableStorage.filter((t) => t.type === id).map((t) => new Set([t.uid])),
+    ];
+    if (options.length < need) continue;
+    const plan = new Set<string>();
+    for (let n = 0; n < need; n++) {
+      const cost = (path: Set<string>) => [...path].filter((uid) => !plan.has(uid)).length;
+      // A tile already in the plan (it was covering another one) counts for free.
+      options.sort((a, b) => cost(a) - cost(b));
+      options.shift()!.forEach((uid) => plan.add(uid));
+    }
+    if (tray.length + plan.size <= TRAY_SIZE && (!best || plan.size < best.size)) best = plan;
+  }
+  return best && [...best];
+}
+
 function countRemaining(board: BoardTile[], tray: Tile[], storage: Tile[]) {
   return board.length + tray.length + storage.length;
 }
@@ -398,7 +472,7 @@ export default function MatchGame() {
   const [tray, setTray] = useState<Tile[]>([]);
   const [storage, setStorage] = useState<Tile[]>([]);
   const [history, setHistory] = useState<Snapshot[]>([]);
-  const [usesLeft, setUsesLeft] = useState({ undo: START_USES, shuffle: START_USES, storage: START_USES });
+  const [usesLeft, setUsesLeft] = useState(FULL_USES);
   const [videoRewardFor, setVideoRewardFor] = useState<VideoRewardTarget | null>(null);
   const [score, setScore] = useState(0);
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
@@ -406,32 +480,134 @@ export default function MatchGame() {
   const [showHelp, setShowHelp] = useState(false);
   const [ready, setReady] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
+  const [colorMode, setColorMode] = useState<ColorMode>("normal");
+  const [showColorMode, setShowColorMode] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [hintUids, setHintUids] = useState<string[]>([]);
+  const [noHint, setNoHint] = useState(false);
+  const [cleared, setCleared] = useState(0);
+  const [entryBoard, setEntryBoard] = useState<BoardData | null>(null);
+  const [showRegister, setShowRegister] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [videoWaitIndex, setVideoWaitIndex] = useState(0);
+  const [seed, setSeed] = useState(0);
+  const [toolsUsed, setToolsUsed] = useState(0);
+  const [result, setResult] = useState<LevelResult | null>(null);
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [showShare, setShowShare] = useState(false);
+  // Play time runs from the first tile picked, minus time spent on reward videos.
+  const clock = useRef({ startedAt: 0, pausedAt: 0, pausedMs: 0 });
+  const [tourTarget, setTourTarget] = useState<TourTarget | null>(null);
 
   // Board shuffling uses Math.random(), so it must only run on the client
   // after mount rather than during the initial (prerenderable) render.
   useEffect(() => {
-    const initial = buildLevelBoard(1);
+    const incoming = parseChallenge(window.location.search, TILE_DEFS.length);
+    const initialLevel = incoming?.level ?? 1;
+    const initialSeed = incoming?.seed ?? randomSeed();
+    const initial = buildLevelBoard(initialLevel, initialSeed);
+    setChallenge(incoming);
+    setLevel(initialLevel);
+    setSeed(initialSeed);
     setBoard(initial.tiles);
     setShape(initial.shape);
+    const savedMode = COLOR_MODES.find((m) => m.id === readPref(COLOR_MODE_KEY));
+    if (savedMode) setColorMode(savedMode.id);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The game stays fully playable if this fails; sign-up just isn't offered.
+  const refreshBoard = () => fetchBoard().then(setEntryBoard, () => {});
+  useEffect(() => {
+    refreshBoard();
   }, []);
 
   const play = (fn: () => void) => {
     if (!muted) fn();
   };
 
-  function startLevel(nextLevel: number, resetScore: boolean) {
-    const next = buildLevelBoard(nextLevel);
+  function clearHint() {
+    setHintUids([]);
+    setNoHint(false);
+  }
+
+  // Keeps the rest of a hint lit while it's being followed; any other pick
+  // makes it out of date.
+  function advanceHint(uid: string) {
+    setHintUids((uids) => (uids.includes(uid) ? uids.filter((u) => u !== uid) : []));
+    setNoHint(false);
+  }
+
+  function handleHint() {
+    if (gameStatus !== "playing" || hintUids.length > 0) return;
+    const plan = findHint(board, tray, storage);
+    // Checked before charging a use or showing a video, so neither is wasted.
+    if (!plan) {
+      setNoHint(true);
+      play(sound.error);
+      return;
+    }
+    if (usesLeft.hint <= 0) {
+      openRewardVideo("hint");
+      return;
+    }
+    setNoHint(false);
+    setHintUids(plan);
+    setUsesLeft((u) => ({ ...u, hint: u.hint - 1 }));
+    setToolsUsed((n) => n + 1);
+    play(sound.click);
+  }
+
+  function startLevel(nextLevel: number, resetScore: boolean, nextSeed: number = randomSeed()) {
+    const next = buildLevelBoard(nextLevel, nextSeed);
+    setSeed(nextSeed);
+    setToolsUsed(0);
+    setResult(null);
+    clock.current = { startedAt: 0, pausedAt: 0, pausedMs: 0 };
     setLevel(nextLevel);
     setBoard(next.tiles);
     setShape(next.shape);
     setTray([]);
     setStorage([]);
     setHistory([]);
-    setUsesLeft({ undo: START_USES, shuffle: START_USES, storage: START_USES });
+    setUsesLeft(FULL_USES);
+    clearHint();
     setGameStatus("playing");
-    if (resetScore) setScore(0);
+    if (resetScore) {
+      setScore(0);
+      setCleared(0);
+    }
+  }
+
+  // Drops the challenge and its link, so a refresh doesn't bring it back.
+  function leaveChallenge() {
+    if (!challenge) return;
+    setChallenge(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+
+  function handleResultContinue() {
+    if (gameStatus === "won") {
+      leaveChallenge();
+      startLevel(level + 1, false);
+    } else if (challenge) {
+      startLevel(challenge.level, true, challenge.seed);
+    } else {
+      startLevel(1, true);
+    }
+  }
+
+  function openRewardVideo(target: VideoRewardTarget) {
+    clock.current.pausedAt = Date.now();
+    setVideoRewardFor(target);
+  }
+
+  function closeRewardVideo() {
+    const c = clock.current;
+    if (c.startedAt) c.pausedMs += Date.now() - c.pausedAt;
+    setVideoRewardFor(null);
   }
 
   function pushHistory() {
@@ -468,6 +644,13 @@ export default function MatchGame() {
 
     const remaining = countRemaining(newBoard, finalTray, newStorage);
     if (remaining === 0) {
+      const { startedAt, pausedMs } = clock.current;
+      setResult({ tools: toolsUsed, seconds: Math.max(1, Math.round((Date.now() - startedAt - pausedMs) / 1000)) });
+      setCleared((n) => n + 1);
+      submitResult(cleared + 1, score + (matchedType ? 30 : 0)).then(
+        (updated) => updated && setEntryBoard(updated),
+        () => {}
+      );
       setGameStatus("won");
       play(sound.win);
     } else if (finalTray.length >= TRAY_SIZE || isDeadlocked(newBoard, finalTray, newStorage)) {
@@ -483,7 +666,9 @@ export default function MatchGame() {
       play(sound.error);
       return;
     }
+    if (!clock.current.startedAt) clock.current.startedAt = Date.now();
     pushHistory();
+    advanceHint(tile.uid);
     const newBoard = board.filter((t) => t.uid !== tile.uid);
     applyTrayResult(newBoard, [...tray, { uid: tile.uid, type: tile.type }], storage);
   }
@@ -497,6 +682,7 @@ export default function MatchGame() {
       return;
     }
     pushHistory();
+    advanceHint(uid);
     applyTrayResult(board, [...tray, tile], storage.filter((t) => t.uid !== uid));
   }
 
@@ -508,6 +694,8 @@ export default function MatchGame() {
     setTray(tray.slice(1));
     setStorage((s) => [...s, first]);
     setUsesLeft((u) => ({ ...u, storage: u.storage - 1 }));
+    clearHint();
+    setToolsUsed((n) => n + 1);
     play(sound.click);
   }
 
@@ -520,6 +708,8 @@ export default function MatchGame() {
     const newBoard = board.map((t) => ({ ...t, type: flatTypes[i++] }));
     setBoard(newBoard);
     setUsesLeft((u) => ({ ...u, shuffle: u.shuffle - 1 }));
+    clearHint();
+    setToolsUsed((n) => n + 1);
     play(sound.click);
   }
 
@@ -535,14 +725,20 @@ export default function MatchGame() {
     setScore(prev.score);
     setGameStatus("playing");
     setUsesLeft((u) => ({ ...u, undo: u.undo - 1 }));
+    clearHint();
+    setToolsUsed((n) => n + 1);
     play(sound.click);
   }
 
   // When a power-up has run out, clicking it offers a bonus use in exchange
   // for watching a short video instead of just going gray.
   function handlePowerClick(type: PowerType) {
+    if (type === "hint") {
+      handleHint();
+      return;
+    }
     if (usesLeft[type] <= 0) {
-      setVideoRewardFor(type);
+      openRewardVideo(type);
       return;
     }
     if (type === "undo") handleUndo();
@@ -552,6 +748,7 @@ export default function MatchGame() {
 
   function handleVideoRewardComplete() {
     const type = videoRewardFor;
+    setVideoWaitIndex((i) => (i + 1) % REWARD_VIDEO_WAITS.length);
     if (type === "revive") {
       // A full tray is what causes a loss. The "revive" only moves the
       // frontmost 3 stuck tiles into storage — just enough to bring the
@@ -560,12 +757,14 @@ export default function MatchGame() {
       const moved = tray.slice(0, 3);
       setStorage((s) => [...s, ...moved]);
       setTray(tray.slice(3));
+      setToolsUsed((n) => n + 1);
+      clearHint();
       setGameStatus("playing");
       play(sound.click);
     } else if (type) {
       setUsesLeft((u) => ({ ...u, [type]: u[type] + 1 }));
     }
-    setVideoRewardFor(null);
+    closeRewardVideo();
   }
 
   function handleBackToHome() {
@@ -573,8 +772,73 @@ export default function MatchGame() {
       const ok = window.confirm("要返回首頁嗎？目前的進度將會重置。");
       if (!ok) return;
     }
+    leaveChallenge();
     startLevel(1, true);
     setGameStarted(false);
+  }
+
+  // The first game ever started on this device opens with the tutorial.
+  function handleStart() {
+    setGameStarted(true);
+    if (!readPref(TUTORIAL_KEY)) openTutorial();
+  }
+
+  function openTutorial() {
+    setShowHelp(false);
+    setTourTarget(null);
+    setShowTutorial(true);
+  }
+
+  function closeTutorial() {
+    writePref(TUTORIAL_KEY, "1");
+    setShowTutorial(false);
+    setTourTarget(null);
+  }
+
+  function handleColorModeChange(mode: ColorMode) {
+    setColorMode(mode);
+    writePref(COLOR_MODE_KEY, mode);
+  }
+
+  // Lifts the part of the screen the tutorial is describing above its dark
+  // overlay, without letting it be clicked by accident.
+  const tourClass = (target: TourTarget) =>
+    showTutorial && tourTarget === target ? "pointer-events-none relative z-50 ring-4 ring-amber-400" : "";
+
+  const colorModeModal = showColorMode && (
+    <ColorModeModal mode={colorMode} onChange={handleColorModeChange} onClose={() => setShowColorMode(false)} />
+  );
+
+  const entryModals = (
+    <>
+      {showLeaderboard && (
+        <LeaderboardModal
+          board={entryBoard}
+          onDeleted={refreshBoard}
+          onShowPrivacy={() => setShowPrivacy(true)}
+          onClose={() => setShowLeaderboard(false)}
+        />
+      )}
+      {showRegister && (
+        <RegisterModal
+          cleared={cleared}
+          score={score}
+          onRegistered={(updated) => {
+            setEntryBoard(updated);
+            setShowRegister(false);
+            setShowLeaderboard(true);
+          }}
+          onShowPrivacy={() => setShowPrivacy(true)}
+          onClose={() => setShowRegister(false)}
+        />
+      )}
+      {showPrivacy && <PrivacyModal onClose={() => setShowPrivacy(false)} />}
+    </>
+  );
+
+  function openLeaderboard() {
+    refreshBoard();
+    setShowLeaderboard(true);
   }
 
   const remainingCount = countRemaining(board, tray, storage);
@@ -589,16 +853,36 @@ export default function MatchGame() {
 
   if (!gameStarted) {
     return (
-      <div className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
-        <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6">
-          <StartScreen onStart={() => setGameStarted(true)} />
+      <ColorModeContext.Provider value={colorMode}>
+        <div data-color-mode={colorMode} className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
+          <StartScreen
+            challenge={challenge}
+            muted={muted}
+            onToggleMute={() => setMuted((m) => !m)}
+            onStart={handleStart}
+            onDecline={() => {
+              leaveChallenge();
+              startLevel(1, true);
+              handleStart();
+            }}
+            onTutorial={() => {
+              setGameStarted(true);
+              openTutorial();
+            }}
+            onColorMode={() => setShowColorMode(true)}
+            onLeaderboard={openLeaderboard}
+            onPrivacy={() => setShowPrivacy(true)}
+          />
+          {colorModeModal}
+          {entryModals}
         </div>
-      </div>
+      </ColorModeContext.Provider>
     );
   }
 
   return (
-    <div className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
+    <ColorModeContext.Provider value={colorMode}>
+    <div data-color-mode={colorMode} className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
       <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6">
         <div
           className="flex w-full max-w-sm flex-col rounded-3xl bg-white p-4 shadow-xl ring-1 ring-slate-200 sm:p-6"
@@ -608,13 +892,22 @@ export default function MatchGame() {
           }}
         >
           {/* top bar */}
-          <header className="flex items-center">
+          <header className="flex items-center justify-between">
             <button
               onClick={handleBackToHome}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95"
               aria-label="返回首頁"
             >
               <ChevronLeftIcon className="h-5 w-5" />
+            </button>
+            <RankBadge cleared={cleared} />
+            <button
+              data-tour="display"
+              onClick={() => setShowColorMode(true)}
+              className={`flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95 ${tourClass("display")}`}
+            >
+              <EyeIcon className="h-5 w-5" />
+              色彩：{COLOR_MODES.find((m) => m.id === colorMode)?.name}
             </button>
           </header>
 
@@ -647,12 +940,26 @@ export default function MatchGame() {
             </div>
           </div>
 
-          {/* board */}
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-            <p className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-slate-600">
-              <span className="text-amber-500">◈</span> 剩餘方塊 {remainingCount}
+          {challenge && (
+            <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-center text-sm font-bold text-slate-700">
+              {challenge.result
+                ? `朋友：${formatTools(challenge.result.tools)}・${formatSeconds(challenge.result.seconds)}`
+                : "朋友卡關了，幫忙破關！"}
+              <span className="ml-2 text-slate-500">你已用 {toolsUsed} 個</span>
             </p>
-            <PyramidBoard shape={shape} board={board} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
+          )}
+
+          {/* board */}
+          <div data-tour="board" className={`mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 ${tourClass("board")}`}>
+            <p aria-live="polite" className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-slate-600">
+              <span className="text-amber-500">◈</span>{" "}
+              {noHint
+                ? "現在湊不到 3 個，試試洗牌或保管"
+                : hintUids.length > 0
+                  ? "依序點選發亮的方塊"
+                  : `剩餘方塊 ${remainingCount}`}
+            </p>
+            <PyramidBoard shape={shape} board={board} hintUids={hintUids} onTileClick={handleTileClick} disabled={gameStatus !== "playing"} />
           </div>
 
           {/* storage row — 3 independent slots, each just the one tile it actually holds */}
@@ -670,7 +977,6 @@ export default function MatchGame() {
               ).map((column, col) => {
                 const bottomTile = column[0];
                 const stacked = column.slice(1);
-                const Icon = bottomTile ? ICONS[bottomTile.type] : null;
                 const clickable = !!bottomTile && gameStatus === "playing" && tray.length < TRAY_SIZE;
                 return (
                   <div key={col} className="relative h-11 w-11">
@@ -681,10 +987,10 @@ export default function MatchGame() {
                         bottomTile
                           ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
                           : "border-dashed border-slate-300 bg-white"
-                      }`}
+                      } ${bottomTile && hintUids.includes(bottomTile.uid) ? HINT_CLASS : ""}`}
                       aria-label={bottomTile ? "取出保管的方塊" : "空的保管欄"}
                     >
-                      {Icon && <Icon className="h-full w-full" />}
+                      {bottomTile && <TileFace type={bottomTile.type} />}
                     </button>
                     {stacked.length > 0 && (() => {
                       // Regardless of how many tiles are actually stacked
@@ -692,7 +998,6 @@ export default function MatchGame() {
                       // just enough to hint "there's more underneath"
                       // without the column growing taller and taller.
                       const topTile = stacked[stacked.length - 1];
-                      const StackedIcon = ICONS[topTile.type];
                       const stackedClickable = gameStatus === "playing" && tray.length < TRAY_SIZE;
                       return (
                         <button
@@ -700,10 +1005,10 @@ export default function MatchGame() {
                           onClick={() => stackedClickable && handleStorageRetrieve(topTile.uid)}
                           disabled={!stackedClickable}
                           style={{ bottom: `${STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: 1 }}
-                          className="absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60"
+                          className={`absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60 ${hintUids.includes(topTile.uid) ? HINT_CLASS : ""}`}
                           aria-label="取出保管的方塊"
                         >
-                          <StackedIcon className="h-full w-full" />
+                          <TileFace type={topTile.type} />
                         </button>
                       );
                     })()}
@@ -714,18 +1019,17 @@ export default function MatchGame() {
           </div>
 
           {/* tray */}
-          <div className="mt-3 rounded-2xl bg-sky-600 p-2.5 sm:p-3">
+          <div data-tour="tray" className={`mt-3 rounded-2xl bg-sky-600 p-2.5 sm:p-3 ${tourClass("tray")}`}>
             <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
               {Array.from({ length: TRAY_SIZE }).map((_, i) => {
                 const tile = tray[i];
-                const Icon = tile ? ICONS[tile.type] : null;
                 return (
                   <div
                     key={i}
                     className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-white p-1"
                   >
-                    {Icon ? (
-                      <Icon className="h-full w-full" />
+                    {tile ? (
+                      <TileFace type={tile.type} />
                     ) : (
                       <svg viewBox="0 0 100 100" className="h-1/2 w-1/2 opacity-20">
                         <circle cx="50" cy="58" r="11" fill="#0369a1" />
@@ -738,7 +1042,7 @@ export default function MatchGame() {
           </div>
 
           {/* power-ups */}
-          <div className="mt-3 grid grid-cols-3 gap-3">
+          <div data-tour="powers" className={`mt-3 grid grid-cols-4 gap-2 rounded-xl ${tourClass("powers")}`}>
             <PowerButton
               label="取消"
               count={usesLeft.undo}
@@ -766,81 +1070,70 @@ export default function MatchGame() {
                 (usesLeft.storage > 0 && (tray.length === 0 || storage.length >= STORAGE_SLOTS))
               }
             />
+            <PowerButton
+              label="提示"
+              count={usesLeft.hint}
+              gradientClass="bg-emerald-600 border-emerald-700"
+              icon={<BulbIcon className="h-6 w-6" />}
+              onClick={() => handlePowerClick("hint")}
+              disabled={gameStatus !== "playing"}
+            />
           </div>
 
-          {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
+          {showHelp && <HelpModal onClose={() => setShowHelp(false)} onTutorial={openTutorial} />}
+          {colorModeModal}
+          {entryModals}
+          {showTutorial && <Tutorial onTargetChange={setTourTarget} onFinish={closeTutorial} />}
           {gameStatus !== "playing" && (
             <ResultModal
               status={gameStatus}
               score={score}
-              onRestart={() => (gameStatus === "won" ? startLevel(level + 1, false) : startLevel(1, true))}
-              onWatchRevive={() => setVideoRewardFor("revive")}
+              cleared={cleared}
+              result={result}
+              challenge={challenge}
+              onContinue={handleResultContinue}
+              onWatchRevive={() => openRewardVideo("revive")}
+              onShare={() => setShowShare(true)}
+              entryBoard={entryBoard}
+              onRegister={() => setShowRegister(true)}
+              onLeaderboard={openLeaderboard}
             />
           )}
+          {showShare && <ShareModal challenge={{ level, seed, result }} onClose={() => setShowShare(false)} />}
           {videoRewardFor && (
             <RewardedVideoModal
               message={
-                videoRewardFor === "revive" ? "看完影片，清空收集欄繼續挑戰！" : "看完影片，再賺一次道具使用次數！"
+                videoRewardFor === "revive"
+                  ? "看完影片，清空收集欄繼續挑戰！"
+                  : videoRewardFor === "hint"
+                    ? "看完影片，再獲得 1 次提示！"
+                    : "看完影片，再賺一次道具使用次數！"
               }
+              waitSeconds={REWARD_VIDEO_WAITS[videoWaitIndex]}
               onComplete={handleVideoRewardComplete}
-              onClose={() => setVideoRewardFor(null)}
+              onClose={closeRewardVideo}
             />
           )}
         </div>
       </div>
     </div>
+    </ColorModeContext.Provider>
   );
 }
 
-function StartScreen({ onStart }: { onStart: () => void }) {
-  return (
-    <div
-      className="relative flex w-full max-w-sm flex-col items-center overflow-hidden rounded-3xl bg-white p-8 text-center shadow-xl ring-1 ring-slate-200"
-      style={{
-        marginTop: "max(0.75rem, env(safe-area-inset-top))",
-        marginBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-      }}
-    >
-      {/* soft glow + scattered tile icons for a playful first impression */}
-      <div className="absolute top-8 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-sky-100" />
-      <span className="absolute top-6 -left-3 h-10 w-10 rotate-[-12deg] opacity-80">
-        <ICONS.heart className="h-full w-full" />
-      </span>
-      <span className="absolute top-16 -right-2 h-9 w-9 rotate-[14deg] opacity-80">
-        <ICONS.coin className="h-full w-full" />
-      </span>
-      <span className="absolute bottom-28 left-1 h-8 w-8 rotate-[10deg] opacity-70">
-        <ICONS.lotus_flower className="h-full w-full" />
-      </span>
-      <span className="absolute right-3 bottom-36 h-8 w-8 rotate-[-10deg] opacity-70">
-        <ICONS.zongzi className="h-full w-full" />
-      </span>
-
-      <span className="relative z-10 mt-2 h-28 w-28 animate-bounce">
-        <ICONS.goat className="h-full w-full" />
-      </span>
-
-      <h1 className="relative z-10 mt-4 text-3xl font-extrabold text-slate-800">喜氣對對碰</h1>
-      <p className="relative z-10 mt-2 text-sm font-semibold text-slate-500">消消看，集滿功德過關！</p>
-
-      <button
-        onClick={onStart}
-        className="relative z-10 mt-8 w-full rounded-full bg-amber-500 py-3.5 text-lg font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-amber-600 hover:shadow-lg active:translate-y-0 active:scale-95"
-      >
-        開始遊戲
-      </button>
-    </div>
-  );
-}
+// A thick ring plus a pulse, so the hint never relies on color alone.
+const HINT_CLASS = "ring-4 ring-amber-500 hint-pulse";
 
 function PyramidBoard({
   shape,
   board,
+  hintUids,
   onTileClick,
   disabled,
 }: {
   shape: BoardShape;
   board: BoardTile[];
+  hintUids: string[];
   onTileClick: (tile: BoardTile) => void;
   disabled: boolean;
 }) {
@@ -854,10 +1147,10 @@ function PyramidBoard({
   const sorted = [...board].sort((a, b) => a.layer - b.layer);
 
   return (
-    <div className="relative mx-auto w-full" style={{ aspectRatio: `${maxX} / ${maxY}` }}>
+    <div className="relative isolate mx-auto w-full" style={{ aspectRatio: `${maxX} / ${maxY}` }}>
       {sorted.map((tile) => {
-        const Icon = ICONS[tile.type];
         const covered = isCovered(tile, board);
+        const hinted = !covered && hintUids.includes(tile.uid);
         const left = ((tile.x - 1) / maxX) * 100;
         const top = ((tile.y - 1) / maxY) * 100;
         const size = (2 / maxX) * 100;
@@ -872,15 +1165,17 @@ function PyramidBoard({
               top: `${top}%`,
               width: `${size}%`,
               height: `${sizeY}%`,
-              zIndex: tile.layer + 1,
+              // Nothing overlaps an uncovered tile, so lifting it just keeps
+              // its neighbors from hiding the hint ring.
+              zIndex: hinted ? 1000 : tile.layer + 1,
             }}
             className={`absolute flex items-center justify-center rounded-lg border p-[2%] shadow-sm transition ${
               covered
                 ? "border-slate-200 bg-slate-100"
                 : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md active:translate-y-0 active:scale-95 disabled:opacity-60"
-            }`}
+            } ${hinted ? HINT_CLASS : ""}`}
           >
-            <Icon className={`h-full w-full ${covered ? "grayscale opacity-60" : ""}`} />
+            <TileFace type={tile.type} dimmed={covered} />
           </button>
         );
       })}
@@ -926,7 +1221,7 @@ function PowerButton({
   );
 }
 
-function HelpModal({ onClose }: { onClose: () => void }) {
+function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
       <div
@@ -942,22 +1237,29 @@ function HelpModal({ onClose }: { onClose: () => void }) {
           <li>「取消」：撤銷上一次方塊的移動（包含因此消除的分數）。</li>
           <li>「洗牌」：重新打亂盤面剩餘圖案。</li>
           <li>「保管」：把收集欄的方塊暫放到保管欄，最多 {STORAGE_SLOTS} 格，之後點擊保管欄的方塊即可再取出。</li>
-          <li>清空所有方塊即可過關！</li>
+          <li>「提示」：讓最容易湊成 3 個的方塊發亮，照著點就能消除。</li>
+          <li>每種道具每關各 {START_USES} 次，用完可以看影片補充。</li>
+          <li>清空所有方塊即可過關！破 5 關取得銅級，之後每 5 關升一級：銀級、金級、白金、鑽石。</li>
         </ul>
         <div className="grid grid-cols-4 gap-3">
           {TILE_DEFS.map((def) => {
-            const Icon = ICONS[def.id];
             return (
               <div key={def.id} className="flex flex-col items-center gap-1">
                 <div className="h-10 w-10">
-                  <Icon className="h-full w-full" />
+                  <TileFace type={def.id} />
                 </div>
                 <span className="text-center text-[10px] leading-tight text-blue-600">{def.name}</span>
               </div>
             );
           })}
         </div>
-        <button onClick={onClose} className="mt-4 w-full rounded-2xl bg-sky-600 py-2 font-bold text-white transition hover:bg-sky-700 active:scale-95">
+        <button
+          onClick={onTutorial}
+          className="mt-4 w-full rounded-2xl bg-slate-100 py-2 font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95"
+        >
+          重看教學引導
+        </button>
+        <button onClick={onClose} className="mt-2 w-full rounded-2xl bg-sky-600 py-2 font-bold text-white transition hover:bg-sky-700 active:scale-95">
           關閉
         </button>
       </div>
@@ -965,28 +1267,110 @@ function HelpModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+function RankSummary({ cleared, won }: { cleared: number; won: boolean }) {
+  const { name, next, toNext, justReached } = rankFor(cleared);
+  return (
+    <div className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">
+      <p className="flex items-center justify-center gap-2 text-base font-bold text-slate-800">
+        {name ? (
+          <>
+            {won ? (justReached ? "恭喜升級！" : "目前等級") : "最後等級"}
+            <RankBadge cleared={cleared} />
+          </>
+        ) : (
+          "尚未取得等級"
+        )}
+      </p>
+      <p className="mt-1.5">
+        已破 {cleared} 關{next ? `，再破 ${toNext} 關${name ? "升" : "取得"}${next}` : `，${name}是最高等級！`}
+      </p>
+    </div>
+  );
+}
+
+const OUTCOME_TEXT = { win: "你贏了！", lose: "這次朋友略勝一籌", tie: "平手！" };
+
 function ResultModal({
   status,
   score,
-  onRestart,
+  cleared,
+  result,
+  challenge,
+  onContinue,
   onWatchRevive,
+  onShare,
+  entryBoard,
+  onRegister,
+  onLeaderboard,
 }: {
   status: "won" | "lost";
   score: number;
-  onRestart: () => void;
+  cleared: number;
+  result: LevelResult | null;
+  challenge: Challenge | null;
+  onContinue: () => void;
   onWatchRevive: () => void;
+  onShare: () => void;
+  entryBoard: BoardData | null;
+  onRegister: () => void;
+  onLeaderboard: () => void;
 }) {
   const won = status === "won";
   const Icon = won ? ICONS.lotus_flower : ICONS.ripple;
+  const rival = challenge?.result;
+  const rows = won && result && rival ? [{ who: "你", ...result }, { who: "朋友", ...rival }] : null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-      <div className="w-full max-w-xs rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-xs overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl">
         <div className="mx-auto mb-3 h-16 w-16">
           <Icon className="h-full w-full" />
         </div>
         <h2 className="text-2xl font-extrabold text-blue-900">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
         <p className="mt-1 text-sm text-blue-600">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
+        {rows && result && rival ? (
+          <div className="mt-3 rounded-xl bg-amber-50 p-3">
+            <p className="text-lg font-extrabold text-slate-800">{OUTCOME_TEXT[compareResults(result, rival)]}</p>
+            <table className="mt-1 w-full text-sm text-slate-700">
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col">道具</th>
+                  <th scope="col">時間</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.who}>
+                    <th scope="row">{row.who}</th>
+                    <td>{row.tools} 個</td>
+                    <td>{formatSeconds(row.seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          won &&
+          result && (
+            <p className="mt-3 text-sm font-bold text-slate-700">
+              {formatTools(result.tools)}・{formatSeconds(result.seconds)}
+            </p>
+          )
+        )}
+        <RankSummary cleared={cleared} won={won} />
         <p className="mt-3 text-lg font-bold text-blue-800">功德分數：{score}</p>
+        {entryBoard?.mine ? (
+          <button onClick={onLeaderboard} className="mt-2 text-sm font-bold text-sky-800 underline underline-offset-4">
+            排行榜第 {entryBoard.mine.place} 名，看排行榜
+          </button>
+        ) : (
+          entryBoard?.open &&
+          cleared > 0 && (
+            <button onClick={onRegister} className="mt-2 text-sm font-bold text-sky-800 underline underline-offset-4">
+              留下資料，登上排行榜並取得獎勵資格
+            </button>
+          )
+        )}
         {!won && (
           <button
             onClick={onWatchRevive}
@@ -996,10 +1380,16 @@ function ResultModal({
           </button>
         )}
         <button
-          onClick={onRestart}
+          onClick={onContinue}
           className={`w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5 ${won ? "mt-5" : "mt-2.5"}`}
         >
-          {won ? "下一關" : "回到第 1 關重新開始"}
+          {won ? "下一關" : challenge ? "同一個盤面再試一次" : "回到第 1 關重新開始"}
+        </button>
+        <button
+          onClick={onShare}
+          className="mt-2.5 w-full rounded-2xl bg-sky-700 py-3 text-base font-bold text-white shadow-md transition hover:bg-sky-800 active:translate-y-0.5"
+        >
+          {!won ? "請朋友幫忙破關" : rival ? "回傳挑戰" : "分享給朋友挑戰"}
         </button>
       </div>
     </div>
@@ -1008,18 +1398,18 @@ function ResultModal({
 
 function RewardedVideoModal({
   message,
+  waitSeconds,
   onComplete,
   onClose,
 }: {
   message: string;
+  waitSeconds: number;
   onComplete: () => void;
   onClose: () => void;
 }) {
   // Picked once when the modal opens (not on every re-render from the countdown).
   const [videoId] = useState(() => REWARD_VIDEO_IDS[Math.floor(Math.random() * REWARD_VIDEO_IDS.length)]);
-  const [secondsLeft, setSecondsLeft] = useState(
-    () => REWARD_VIDEO_SKIP_OPTIONS[Math.floor(Math.random() * REWARD_VIDEO_SKIP_OPTIONS.length)]
-  );
+  const [secondsLeft, setSecondsLeft] = useState(waitSeconds);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;

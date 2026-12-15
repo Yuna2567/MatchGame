@@ -29,3 +29,112 @@ body {
 * {
   -webkit-tap-highlight-color: transparent;
 }
+
+.hint-pulse {
+  animation: hint-pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes hint-pulse {
+  to {
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint-pulse {
+    animation: none;
+  }
+}
+
+.rank-1 { background: #b45309; color: #ffffff; }
+.rank-2 { background: #94a3b8; color: #0f172a; }
+.rank-3 { background: #fbbf24; color: #0f172a; }
+.rank-4 { background: #0f766e; color: #ffffff; }
+.rank-5 { background: #1d4ed8; color: #ffffff; }
+
+/*
+ * Color modes restyle the whole interface by redefining the Tailwind color
+ * variables, so every button, dialog and highlight follows without its own
+ * classes. A new color family used in a component needs a line in both blocks.
+ * "soft": blue / burnt orange / near-black, which stay apart for protan,
+ * deutan and tritan vision. "mono": grays only.
+ */
+[data-color-mode="soft"] {
+  --color-amber-200: #f3c9a5;
+  --color-amber-300: #d97b3a;
+  --color-amber-400: #a8480a;
+  --color-amber-500: #b84f0b;
+  --color-amber-600: #93400a;
+  --color-orange-400: #b84f0b;
+  --color-orange-500: #a8480a;
+  --color-sky-500: #0369a1;
+  --color-sky-600: #075985;
+  --color-emerald-600: #111827;
+  --color-emerald-700: #000000;
+  --color-rose-400: #1e3a8a;
+  --color-rose-500: #172f70;
+  --color-red-500: #111827;
+  --color-blue-600: #1e3a8a;
+}
+
+[data-color-mode="mono"] {
+  --color-amber-50: #f1f1f1;
+  --color-amber-200: #bdbdbd;
+  --color-amber-300: #6b6b6b;
+  --color-amber-400: #1f1f1f;
+  --color-amber-500: #2b2b2b;
+  --color-amber-600: #1f1f1f;
+  --color-orange-400: #2b2b2b;
+  --color-orange-500: #1f1f1f;
+  --color-sky-50: #ededed;
+  --color-sky-100: #e4e4e4;
+  --color-sky-500: #4a4a4a;
+  --color-sky-600: #3b3b3b;
+  --color-sky-700: #3b3b3b;
+  --color-sky-800: #1f1f1f;
+  --color-emerald-600: #141414;
+  --color-emerald-700: #000000;
+  --color-rose-400: #5a5a5a;
+  --color-rose-500: #4a4a4a;
+  --color-red-500: #000000;
+  --color-blue-600: #3b3b3b;
+  --color-blue-800: #1f1f1f;
+  --color-blue-900: #141414;
+  --color-slate-50: #f9f9f9;
+  --color-slate-100: #f1f1f1;
+  --color-slate-200: #e2e2e2;
+  --color-slate-300: #cccccc;
+  --color-slate-400: #8c8c8c;
+  --color-slate-500: #636363;
+  --color-slate-600: #4a4a4a;
+  --color-slate-700: #383838;
+  --color-slate-800: #222222;
+  --color-slate-900: #111111;
+}
+
+/* These fills are dark in both modes, so their labels must be light. */
+[data-color-mode="soft"] .bg-amber-500,
+[data-color-mode="mono"] .bg-amber-500 {
+  color: #ffffff;
+}
+
+[data-color-mode="soft"] .bg-amber-500:hover,
+[data-color-mode="mono"] .bg-amber-500:hover {
+  background-color: var(--color-amber-600);
+}
+
+[data-color-mode="soft"] .rank-1 { background: #7c3a0a; color: #ffffff; }
+[data-color-mode="soft"] .rank-2 { background: #cbd5e1; color: #0f172a; }
+[data-color-mode="soft"] .rank-3 { background: #f2b950; color: #0f172a; }
+[data-color-mode="soft"] .rank-4 { background: #111827; color: #ffffff; }
+[data-color-mode="soft"] .rank-5 { background: #0369a1; color: #ffffff; }
+
+[data-color-mode="mono"] :is(.rank-1, .rank-2, .rank-3, .rank-4, .rank-5) {
+  background: #222222;
+  color: #ffffff;
+}
+
+/* Start screen picture panel. */
+.start-panel { background: linear-gradient(160deg, #ffe7ad, #ffc25c); }
+[data-color-mode="soft"] .start-panel { background: linear-gradient(160deg, #d9ebf7, #8fc1e3); }
+[data-color-mode="mono"] .start-panel { background: linear-gradient(160deg, #ededed, #bdbdbd); }

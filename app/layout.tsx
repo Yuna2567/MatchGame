@@ -12,9 +12,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const title = "喜氣對對碰";
+const description = "三個一樣就消除！玩一局小遊戲，收下一句祝福。";
+
+// The preview image comes from app/opengraph-image.png.
 export const metadata: Metadata = {
-  title: "喜氣對對碰",
-  description: "竹筒、祈福的手、蓮花、五毛錢、荷葉、宇宙大覺者、竹子、羊年、粽子、漣漪、愛心主題的三消對對碰小遊戲",
+  metadataBase: new URL("https://matchgame-five.vercel.app"),
+  title,
+  description,
+  openGraph: { title, description, siteName: title, locale: "zh_TW", type: "website" },
 };
 
 export const viewport: Viewport = {
