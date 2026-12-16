@@ -124,7 +124,7 @@ const STORAGE_SLOTS = START_USES;
 const STORAGE_OVERFLOW_PEEK_PX = 8;
 
 type PowerType = "undo" | "shuffle" | "storage" | "hint";
-const POWER_NAMES: Record<PowerType, string> = { undo: "取消", shuffle: "洗牌", storage: "保管", hint: "提示" };
+const POWER_NAMES: Record<PowerType, string> = { undo: "回上一步", shuffle: "洗牌", storage: "保管", hint: "提示" };
 type RewardTarget = PowerType | "revive";
 type RewardMethod = "video" | "quiz";
 // Pulled from the user's YouTube playlist (youtube.com/playlist?list=PLL0R6F8StDbo);
@@ -1056,7 +1056,7 @@ export default function MatchGame() {
           {/* power-ups */}
           <div data-tour="powers" className={`mt-3 grid grid-cols-4 gap-2 rounded-xl ${tourClass("powers")}`}>
             <PowerButton
-              label="取消"
+              label="回上一步"
               count={usesLeft.undo}
               gradientClass="bg-slate-500 border-slate-600"
               icon={<UndoIcon className="h-6 w-6" />}
@@ -1255,7 +1255,7 @@ function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: (
           <li>點擊可點的方塊，圖案會收進下方的收集欄。</li>
           <li>收集欄湊滿 3 個相同圖案即可消除，獲得功德分數。</li>
           <li>收集欄最多放 7 個方塊，放滿還沒消除就挑戰失敗。</li>
-          <li>「取消」：撤銷上一次方塊的移動（包含因此消除的分數）。</li>
+          <li>「回上一步」：把剛剛點的方塊放回原位（包含因此消除的分數）。</li>
           <li>「洗牌」：重新打亂盤面剩餘圖案。</li>
           <li>「保管」：把收集欄的方塊暫放到保管欄，最多 {STORAGE_SLOTS} 格，之後點擊保管欄的方塊即可再取出。</li>
           <li>「提示」：讓最容易湊成 3 個的方塊發亮，照著點就能消除。</li>
