@@ -84,12 +84,10 @@ export function receiveCard() {
   writePref(CARD_KEY, "1");
 }
 
-/** How many stages are open: the first, plus one more per stamp in order. */
+/**
+ * How many stops are open: every stage from the start, plus the summit once
+ * all the stamps are in. STAGES.length + 1 means the summit is open too.
+ */
 export function openStages(stamps: StampId[]): number {
-  let open = 1;
-  for (const s of STAGES) {
-    if (!stamps.includes(s.id)) break;
-    open += 1;
-  }
-  return open; // STAGES.length + 1 means the summit is open too.
+  return STAGES.every((s) => stamps.includes(s.id)) ? STAGES.length + 1 : STAGES.length;
 }

@@ -382,3 +382,34 @@ body {
   .isle-cloud, .isle-shake, .isle-boat, .isle-boat-rock, .isle-lantern, .isle-wish, .isle-smoke,
   .isle-glow, .isle-bag, .isle-bounce, .sheet-in, .bubble-pop, .stamp-slam, .stamp-pop { animation: none; }
 }
+
+/* Island v3: extra life on the map. */
+.isle-twinkle { animation: isle-twinkle 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes isle-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 0.95; transform: scale(1); } }
+.isle-foam { animation: isle-foam 6s linear infinite; }
+@keyframes isle-foam { to { stroke-dashoffset: -34; } }
+.isle-gull { animation: isle-gull 9s ease-in-out infinite alternate; }
+@keyframes isle-gull { 0% { transform: translate(0, 0); } 50% { transform: translate(-14px, -5px) scaleY(0.6); } 100% { transform: translate(-26px, 2px); } }
+.isle-fly { animation: isle-fly 7s ease-in-out infinite alternate; }
+@keyframes isle-fly { 0% { transform: translate(0, 0); } 33% { transform: translate(16px, -10px); } 66% { transform: translate(-8px, -16px); } 100% { transform: translate(10px, 4px); } }
+.isle-flap { animation: isle-flap 0.3s ease-in-out infinite alternate; }
+@keyframes isle-flap { to { transform: scaleX(0.35); } }
+.isle-fish { animation: isle-fish 4s ease-in-out infinite; opacity: 0; }
+@keyframes isle-fish {
+  0%, 70% { opacity: 0; transform: translate(0, 4px) rotate(-40deg); }
+  75% { opacity: 1; transform: translate(6px, -10px) rotate(-20deg); }
+  85% { opacity: 1; transform: translate(14px, -12px) rotate(20deg); }
+  92%, 100% { opacity: 0; transform: translate(22px, 4px) rotate(50deg); }
+}
+.isle-target { animation: isle-target 1s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes isle-target { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.isle-flag { animation: isle-flag 0.35s ease-out; transform-origin: 0 0; }
+@keyframes isle-flag { from { transform: translateY(-12px); opacity: 0; } }
+.isle-burst { animation: isle-burst 2.6s ease-out infinite; opacity: 0; }
+@keyframes isle-burst { 0% { opacity: 0; transform: scale(0.2); } 15% { opacity: 1; } 60% { opacity: 0; transform: scale(1.2); } 100% { opacity: 0; } }
+.isle-sign { animation: isle-sign 2.4s ease-in-out infinite alternate; }
+@keyframes isle-sign { to { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .isle-twinkle, .isle-foam, .isle-gull, .isle-fly, .isle-flap, .isle-fish, .isle-target, .isle-flag, .isle-burst, .isle-sign { animation: none; }
+  .isle-fish, .isle-burst { opacity: 0; }
+}

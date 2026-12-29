@@ -16,7 +16,25 @@ import {
 } from "./Avatar";
 import ColorModeModal from "./ColorModeModal";
 import type { ColorMode } from "./icons";
-import { Bag, Boat, Clouds, MAP_H, MAP_W, Plaza, Scenery, Station, Terrain, WishTree, Workshop } from "./islandArt";
+import {
+  Bag,
+  Boat,
+  Clouds,
+  Critters,
+  Fireworks,
+  LanternPost,
+  MAP_H,
+  MAP_W,
+  Plaza,
+  Scenery,
+  Station,
+  SummitGate,
+  Target,
+  Terrain,
+  WelcomeArch,
+  WishTree,
+  Workshop,
+} from "./islandArt";
 import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
 import {
   BAG_COUNT,
@@ -59,11 +77,9 @@ const ROUTE: Point[] = [
 const DOCK = 0;
 /** Route index of each stage's door, in STAGES order, then the summit. */
 const STOPS = [3, 7, 12, 16];
-/**
- * How far north the player may roam with 1, 2, 3 or all stages open: the
- * plaza meadow, then up to the river, then the hillside, then the summit.
- */
-const ZONE_TOP = [545, 425, 255, 0];
+/** The summit gate: north of it is closed until every stamp is in. */
+const GATE: Point = { x: 174, y: 266 };
+const SUMMIT_TOP = 262;
 
 // The river, as a line west to east, and the two ends of its bridge.
 const RIVER: Point[] = [
@@ -109,6 +125,12 @@ const BAGS: Point[] = [
 ];
 
 const NPC: Point = { x: 182, y: 760 };
+const LANTERNS: Point[] = [
+  { x: 128, y: 676 },
+  { x: 226, y: 600 },
+  { x: 236, y: 452 },
+  { x: 150, y: 318 },
+];
 const SPEED = 130;
 
 const LOOK_KEY = "island:look";
@@ -320,21 +342,24 @@ const GUIDE_LOOK: Look = { outfit: "volunteer", hair: "short", hairColor: "#2b21
 
 /** The guide's lines, depending on how far the player has got. */
 function guideLines(stamps: StampId[], card: boolean, first: boolean): string[] {
-  const open = openStages(stamps);
   const intro = [
     "歡迎來到慈濟島！我是導覽員阿福。",
-    `島上有 ${STAGES.length} 個關卡，每過一關，就能在集章冊蓋一個印章。`,
+    `島上有 ${STAGES.length} 個關卡，想先玩哪一個都可以。每過一關，就能在集章冊蓋一個印章。`,
     "集滿印章，就能登上山頂的心願大樹，領取通關賀卡！",
     `島上還藏著 ${BAG_COUNT} 個福袋，看到就點點看。過關和找齊福袋，都能解鎖新衣服喔。`,
+    "點島上任何地方，就能走過去；點關卡的招牌，會直接走到門口。",
   ];
-  if (open > STAGES.length) {
+  const left = STAGES.filter((s) => !stamps.includes(s.id));
+  if (left.length === 0) {
     return card
       ? ["恭喜你完成慈濟島闖關！", "隨時可以回山頂看看你的通關賀卡。島上之後還會有新關卡，敬請期待！"]
-      : [...(first ? intro : []), "你已經集滿印章了！", "沿著小路走到山頂的心願大樹，領取通關賀卡吧！"];
+      : [...(first ? intro : []), "你已經集滿印章了！", "山頂的大門打開了，快去心願大樹領取通關賀卡吧！"];
   }
-  const next = STAGES[open - 1];
-  if (first) return [...intro, "點島上任何地方，就能走過去；點關卡的名牌，會直接走到門口。", "先去「喜氣廣場」挑戰第一關吧！"];
-  return [`下一關是第 ${open} 關「${next.place}」：在${next.game}${next.goal}，就能過關！`];
+  if (first) return [...intro, "先去最近的「喜氣廣場」玩玩看吧！"];
+  return [
+    `還差 ${left.length} 個印章，就能上山頂囉！`,
+    ...left.map((s) => `「${s.place}」：在${s.game}${s.goal}，就能蓋章。`),
+  ];
 }
 
 function Dialogue({ lines, onDone }: { lines: string[]; onDone: () => void }) {
@@ -406,7 +431,7 @@ export default function Island() {
   /** Route index where the locked part of the path starts. */
   const reach = STOPS[Math.min(open, STOPS.length) - 1];
   /** Land north of this line is still locked. */
-  const northLimit = ZONE_TOP[Math.min(open, ZONE_TOP.length) - 1];
+  const northLimit = open > STAGES.length ? 0 : SUMMIT_TOP;
 
   const savedSpot = useStored(() => readSession(POS_KEY));
   const start = useMemo(() => {
@@ -553,7 +578,7 @@ export default function Island() {
     (target: Point, stop: number | null = null) => {
       setPrompt(null);
       setBubble(null);
-      if (target.y < northLimit) return say("要先過前面的關卡，才能去那邊喔！");
+      if (target.y < northLimit) return say(`集滿 ${STAGES.length} 個印章，才能上山頂喔！`);
       if (inRiver(target)) return say("那是小河，要從橋上過喔！");
       const from = posRef.current;
       const points: Point[] = [];
@@ -566,7 +591,7 @@ export default function Island() {
   );
 
   const goToStop = (i: number) => {
-    if (i >= open) return say(i === STAGES.length ? "集滿印章，才能上山頂喔！" : "要先過前面的關卡，才能去那邊喔！");
+    if (i >= open) return say(`集滿 ${STAGES.length} 個印章，才能上山頂喔！`);
     const door = ROUTE[STOPS[i]];
     if (Math.hypot(door.x - where.x, door.y - where.y) < 2 && !walk) return arrive(door, i);
     walkTo(door, i);
@@ -719,7 +744,16 @@ export default function Island() {
         <div ref={mapRef} className="relative w-full" style={{ aspectRatio: `${MAP_W} / ${MAP_H}` }} onPointerDown={onMapTap}>
           <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
             <Terrain />
-            {/* The route: soft dirt under stepping stones; the locked part is faded. */}
+            {/* The route: soft dirt with a darker edge, under stepping stones; the locked part is faded. */}
+            <path
+              d={routeD(0, reach)}
+              fill="none"
+              stroke="rgb(90 60 20 / 0.22)"
+              strokeWidth={19}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              transform="translate(0 1.5)"
+            />
             <path d={routeD(0, reach)} fill="none" style={{ stroke: "var(--isle-path)" }} strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" />
             <path
               d={routeD(0, reach)}
@@ -751,6 +785,18 @@ export default function Island() {
               <path d="M-17 -9h34M-17 9h34" stroke="#7c5a3a" strokeWidth={3} />
             </g>
             <Scenery />
+            {LANTERNS.map((l, i) => (
+              <LanternPost key={i} x={l.x} y={l.y} />
+            ))}
+            <WelcomeArch />
+            <g transform={`translate(${GATE.x} ${GATE.y})`}>
+              <SummitGate open={open > STAGES.length} />
+            </g>
+            {card && (
+              <g transform={`translate(${BUILDINGS[3].x} ${BUILDINGS[3].y})`}>
+                <Fireworks />
+              </g>
+            )}
             {BAGS.map((b, i) =>
               foundBags.includes(i) ? null : (
                 <g key={i} transform={`translate(${b.x} ${b.y})`}>
@@ -761,6 +807,10 @@ export default function Island() {
               )
             )}
             <Boat rocking={false} />
+            <Critters />
+            {walk && walk.points.length > 0 && (
+              <Target key={`${walk.points[walk.points.length - 1].x},${walk.points[walk.points.length - 1].y}`} {...walk.points[walk.points.length - 1]} />
+            )}
             {behind.map(building)}
             {/* The guide at the dock. */}
             <g transform={`translate(${NPC.x} ${NPC.y}) scale(0.95)`}>
@@ -797,37 +847,56 @@ export default function Island() {
               <div
                 key={stop}
                 className="pointer-events-none absolute flex -translate-x-1/2 justify-center"
-                style={{ left: pct(b.x, MAP_W), top: pct(b.y - (summit ? 132 : 96), MAP_H), width: "50%" }}
+                style={{ left: pct(b.x, MAP_W), top: pct(b.y - (summit ? 136 : 100), MAP_H), width: "52%" }}
               >
                 <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => goToStop(i)}
-                  className={`pointer-events-auto flex items-center gap-2 rounded-2xl px-2.5 py-1.5 text-left shadow-lg ring-1 ring-black/5 transition active:scale-95 ${
-                    locked ? "bg-white/80" : "bg-white"
-                  }`}
+                  className={`group pointer-events-auto relative flex flex-col items-center transition active:translate-y-0.5 ${locked ? "" : "isle-sign"}`}
+                  style={{ animationDelay: `${i * 0.4}s` }}
                   aria-label={
                     summit
                       ? `山頂心願大樹${locked ? "，集滿印章才能上去" : ""}`
-                      : `第 ${i + 1} 關 ${STAGES[i].place}，${STAGES[i].game}${done ? "，已過關" : locked ? "，還沒開放" : ""}`
+                      : `${STAGES[i].place}，${STAGES[i].game}${done ? "，已蓋章" : ""}`
                   }
                 >
                   <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
-                      done ? "bg-red-600 text-white" : locked ? "bg-slate-200 text-slate-500" : "bg-amber-500 text-slate-900"
+                    className={`relative flex items-center gap-2 rounded-xl border-2 px-2.5 py-1 text-left ${
+                      locked
+                        ? "border-slate-300 bg-slate-100/90 shadow-[0_3px_0_#94a3b8]"
+                        : "border-amber-700/70 bg-gradient-to-b from-amber-50 to-amber-100 shadow-[0_3px_0_#b45309,0_6px_12px_rgb(0_0_0/0.18)]"
                     }`}
-                    aria-hidden="true"
                   >
-                    {done ? "✓" : locked ? "🔒" : summit ? "★" : i + 1}
-                  </span>
-                  <span>
-                    <span className={`block text-[11px] leading-tight font-bold ${locked ? "text-slate-400" : "text-slate-500"}`}>
-                      {summit ? "山頂" : `第 ${i + 1} 關・${STAGES[i].place}`}
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ring-2 ring-white ${
+                        done ? "bg-red-600 text-white" : locked ? "bg-slate-300 text-slate-600" : "bg-amber-500 text-slate-900"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {done ? "✓" : locked ? "🔒" : summit ? "★" : "▶"}
                     </span>
-                    <span className={`block text-sm leading-tight font-extrabold ${locked ? "text-slate-500" : "text-slate-800"}`}>
-                      {summit ? "心願大樹" : STAGES[i].game}
+                    <span>
+                      <span className={`block text-[11px] leading-tight font-bold ${locked ? "text-slate-400" : "text-amber-800"}`}>
+                        {summit ? (locked ? `集滿 ${STAGES.length} 個印章開放` : "山頂") : STAGES[i].place}
+                      </span>
+                      <span className={`block text-sm leading-tight font-extrabold ${locked ? "text-slate-500" : "text-slate-800"}`}>
+                        {summit ? "心願大樹" : STAGES[i].game}
+                      </span>
                     </span>
+                    {done && !summit && (
+                      <span
+                        className="absolute -top-2.5 -right-3 flex h-8 w-8 rotate-12 items-center justify-center rounded-full border-2 border-red-600 bg-white/90 text-[9px] leading-none font-extrabold text-red-600"
+                        aria-hidden="true"
+                      >
+                        已蓋章
+                      </span>
+                    )}
                   </span>
+                  <span
+                    className={`-mt-px h-2 w-3 [clip-path:polygon(0_0,100%_0,50%_100%)] ${locked ? "bg-slate-300" : "bg-amber-700/70"}`}
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
             );
@@ -877,7 +946,7 @@ export default function Island() {
       </nav>
 
       {stagePlace && prompt !== null && (
-        <Sheet title={`第 ${prompt + 1} 關・${stagePlace.place}`} onClose={() => setPrompt(null)}>
+        <Sheet title={stagePlace.place} onClose={() => setPrompt(null)}>
           <div className="mt-3 flex items-center gap-4 rounded-2xl bg-amber-50 p-4">
             <Stamp place={stagePlace.place} faded={!stamps.includes(stagePlace.id)} />
             <div className="text-sm leading-relaxed text-slate-700">
@@ -905,20 +974,19 @@ export default function Island() {
       {sheet === "book" && (
         <Sheet title="集章冊" onClose={() => setSheet(null)}>
           <ul className="mt-3 space-y-3">
-            {STAGES.map((s, i) => {
+            {STAGES.map((s) => {
               const done = stamps.includes(s.id);
-              const locked = i >= open;
               return (
                 <li key={s.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
                   <Stamp place={s.place} faded={!done} size={56} />
                   <div className="min-w-0 flex-1 text-sm leading-snug text-slate-700">
                     <p className="font-extrabold text-slate-800">
-                      第 {i + 1} 關・{s.game}
+                      {s.place}・{s.game}
                     </p>
                     <p>過關條件：{s.goal}</p>
                     <p>獎勵：{s.reward}</p>
-                    <p className={`mt-0.5 font-bold ${done ? "text-red-600" : locked ? "text-slate-400" : "text-amber-700"}`}>
-                      {done ? "✓ 已過關" : locked ? "🔒 先完成前一關" : "挑戰中"}
+                    <p className={`mt-0.5 font-bold ${done ? "text-red-600" : "text-amber-700"}`}>
+                      {done ? "✓ 已過關" : "還沒蓋章"}
                     </p>
                   </div>
                 </li>
@@ -1013,7 +1081,9 @@ export default function Island() {
               解鎖：<b>{STAGES[celebrateStage].reward}</b>（到「換衣服」試穿）
             </p>
             <p className="mt-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-700">
-              {open > STAGES.length ? "印章集滿了！快去山頂心願大樹領通關賀卡！" : `第 ${open} 關「${STAGES[open - 1].place}」開放了！`}
+              {open > STAGES.length
+                ? "印章集滿了！山頂大門打開了，快去心願大樹領通關賀卡！"
+                : `再 ${STAGES.length - stamps.length} 個印章，就能上山頂！`}
             </p>
           </div>
           <button
