@@ -113,7 +113,7 @@ export const Terrain = memo(function Terrain() {
       {/* Shallow water, sand, then grass. */}
       <path d={ISLAND_PATH} transform="translate(180 425) scale(1.09) translate(-180 -425)" style={v("shallow")} />
       <path d={ISLAND_PATH} transform="translate(180 425) scale(1.05) translate(-180 -425)" style={v("sand")} />
-      <path d={ISLAND_PATH} style={v("grass")} stroke={INK} strokeWidth={2} />
+      <path d={ISLAND_PATH} style={v("grass")} stroke={INK} strokeWidth={2} data-land="" />
 
       {/* Hills behind the summit. */}
       <path d="M78 250C96 170 150 118 196 128C244 112 300 166 312 250C270 236 230 246 196 236C160 246 118 236 78 250Z" style={v("hill")} stroke={INK} strokeWidth={1.6} />

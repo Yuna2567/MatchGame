@@ -59,6 +59,38 @@ const ROUTE: Point[] = [
 const DOCK = 0;
 /** Route index of each stage's door, in STAGES order, then the summit. */
 const STOPS = [3, 7, 12, 16];
+/**
+ * How far north the player may roam with 1, 2, 3 or all stages open: the
+ * plaza meadow, then up to the river, then the hillside, then the summit.
+ */
+const ZONE_TOP = [545, 425, 255, 0];
+
+// The river, as a line west to east, and the two ends of its bridge.
+const RIVER: Point[] = [
+  { x: 0, y: 466 },
+  { x: 36, y: 448 },
+  { x: 80, y: 424 },
+  { x: 128, y: 400 },
+  { x: 180, y: 406 },
+  { x: 236, y: 410 },
+  { x: 280, y: 385 },
+  { x: 336, y: 362 },
+  { x: 360, y: 352 },
+];
+const BRIDGE_N: Point = { x: 193, y: 394 };
+const BRIDGE_S: Point = { x: 175, y: 426 };
+
+function riverY(x: number): number {
+  for (let i = 1; i < RIVER.length; i++) {
+    const a = RIVER[i - 1];
+    const b = RIVER[i];
+    if (x <= b.x) return a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+  }
+  return RIVER[RIVER.length - 1].y;
+}
+const northOfRiver = (p: Point) => p.y < riverY(p.x);
+/** On the water itself, away from the bridge. */
+const inRiver = (p: Point) => Math.abs(p.y - riverY(p.x)) < 9 && Math.hypot(p.x - 184, p.y - 410) > 20;
 
 /** Where each building stands (its centre); doors are on the route below. */
 const BUILDINGS: Point[] = [
@@ -102,6 +134,14 @@ const UNLOCK_TEXT: Record<Need, string> = {
 };
 
 const noSubscribe = () => () => {};
+
+function parsePoint(text: string): Point | null {
+  try {
+    const v = JSON.parse(text);
+    if (Number.isFinite(v.x) && Number.isFinite(v.y) && v.x >= 0 && v.x <= MAP_W && v.y >= 0 && v.y <= MAP_H) return { x: v.x, y: v.y };
+  } catch {}
+  return null;
+}
 
 function readSession(key: string): string {
   try {
@@ -293,7 +333,7 @@ function guideLines(stamps: StampId[], card: boolean, first: boolean): string[] 
       : [...(first ? intro : []), "你已經集滿印章了！", "沿著小路走到山頂的心願大樹，領取通關賀卡吧！"];
   }
   const next = STAGES[open - 1];
-  if (first) return [...intro, "先沿著小路走到「喜氣廣場」挑戰第一關吧！點地圖上的名牌就會走過去。"];
+  if (first) return [...intro, "點島上任何地方，就能走過去；點關卡的名牌，會直接走到門口。", "先去「喜氣廣場」挑戰第一關吧！"];
   return [`下一關是第 ${open} 關「${next.place}」：在${next.game}${next.goal}，就能過關！`];
 }
 
@@ -363,20 +403,24 @@ export default function Island() {
   const [guide, setGuide] = useState<string[] | null>(null);
 
   const open = openStages(stamps);
-  /** Furthest route index the player may walk to. */
+  /** Route index where the locked part of the path starts. */
   const reach = STOPS[Math.min(open, STOPS.length) - 1];
+  /** Land north of this line is still locked. */
+  const northLimit = ZONE_TOP[Math.min(open, ZONE_TOP.length) - 1];
 
-  const savedSpot = useStored(() => readSession(POS_KEY), "0");
-  const startIdx = Math.min(Math.max(Number(savedSpot) || DOCK, 0), reach);
-  const [spot, setSpot] = useState<number | null>(null);
-  const atIdx = spot ?? startIdx;
+  const savedSpot = useStored(() => readSession(POS_KEY));
+  const start = useMemo(() => {
+    const p = parsePoint(savedSpot);
+    return p && p.y >= northLimit ? p : ROUTE[DOCK];
+  }, [savedSpot, northLimit]);
   const [pos, setPos] = useState<Point | null>(null);
-  const where = pos ?? ROUTE[atIdx];
+  const where = pos ?? start;
   const posRef = useRef(where);
   useEffect(() => {
     posRef.current = where;
   }, [where]);
-  const [walkPath, setWalkPath] = useState<number[] | null>(null);
+  /** Points still to walk through, and the building to enter at the end. */
+  const [walk, setWalk] = useState<{ points: Point[]; stop: number | null } | null>(null);
   const [facing, setFacing] = useState<1 | -1>(-1);
 
   const [muted, setMuted] = useState(false);
@@ -442,36 +486,35 @@ export default function Island() {
   }, []);
   // Runs again once the saved spot is read on the client.
   useEffect(() => {
-    if (spot === null) follow(ROUTE[startIdx], false);
-  }, [follow, startIdx, spot]);
+    if (pos === null) follow(start, false);
+  }, [follow, start, pos]);
 
   const arrive = useCallback(
-    (idx: number) => {
-      writeSession(POS_KEY, String(idx));
-      const stage = STOPS.indexOf(idx);
-      if (stage < 0) return;
-      if (stage === STAGES.length) {
+    (end: Point, stop: number | null) => {
+      writeSession(POS_KEY, JSON.stringify(end));
+      if (stop === null) return;
+      if (stop === STAGES.length) {
         if (!card) {
           receiveCard();
           setCardNow(true);
           play(sound.win);
         }
         setSheet("card");
-      } else setPrompt(stage);
+      } else setPrompt(stop);
     },
     [card, play]
   );
 
-  // Walk along the route, one waypoint after another.
+  // Walk through the queued points one after another.
   useEffect(() => {
-    if (!walkPath || walkPath.length === 0) return;
+    if (!walk || walk.points.length === 0) return;
     let last = performance.now();
-    let queue = walkPath;
+    let queue = walk.points;
     let raf = requestAnimationFrame(function step(now) {
       const dt = Math.min(now - last, 50) / 1000;
       last = now;
       const cur = posRef.current;
-      const goal = ROUTE[queue[0]];
+      const goal = queue[0];
       const dx = goal.x - cur.x;
       const dy = goal.y - cur.y;
       const dist = Math.hypot(dx, dy);
@@ -480,14 +523,12 @@ export default function Island() {
       let next: Point;
       if (dist <= stride) {
         next = goal;
-        const reached = queue[0];
-        setSpot(reached);
         queue = queue.slice(1);
         if (queue.length === 0) {
           posRef.current = next;
           setPos(next);
-          setWalkPath(null);
-          arrive(reached);
+          setWalk(null);
+          arrive(next, walk.stop);
           return;
         }
       } else {
@@ -499,27 +540,58 @@ export default function Island() {
       raf = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(raf);
-  }, [walkPath, arrive, follow]);
+  }, [walk, arrive, follow]);
 
-  const walkTo = (target: number) => {
-    setPrompt(null);
-    setBubble(null);
-    if (target > reach) {
-      say("要先過前面的關卡，才能往前走喔！");
-      target = reach;
-    }
-    // Interrupting a walk starts again from the last waypoint passed.
-    const from = atIdx;
-    if (target === from) {
-      if (walkPath) setWalkPath([target]);
-      else arrive(target);
-      return;
-    }
-    const path: number[] = [];
-    if (target > from) for (let i = from + 1; i <= target; i++) path.push(i);
-    else for (let i = from - 1; i >= target; i--) path.push(i);
-    setWalkPath(path);
+  const onLand = useCallback((p: Point) => {
+    const land = mapRef.current?.querySelector<SVGPathElement>("[data-land]");
+    if (!land || typeof land.isPointInFill !== "function") return true;
+    return land.isPointInFill(new DOMPoint(p.x, p.y));
+  }, []);
+
+  /** Walks to a point, crossing the river by the bridge. */
+  const walkTo = useCallback(
+    (target: Point, stop: number | null = null) => {
+      setPrompt(null);
+      setBubble(null);
+      if (target.y < northLimit) return say("要先過前面的關卡，才能去那邊喔！");
+      if (inRiver(target)) return say("那是小河，要從橋上過喔！");
+      const from = posRef.current;
+      const points: Point[] = [];
+      const fromNorth = northOfRiver(from);
+      if (fromNorth !== northOfRiver(target)) points.push(...(fromNorth ? [BRIDGE_N, BRIDGE_S] : [BRIDGE_S, BRIDGE_N]));
+      points.push(target);
+      setWalk({ points, stop });
+    },
+    [northLimit, say]
+  );
+
+  const goToStop = (i: number) => {
+    if (i >= open) return say(i === STAGES.length ? "集滿印章，才能上山頂喔！" : "要先過前面的關卡，才能去那邊喔！");
+    const door = ROUTE[STOPS[i]];
+    if (Math.hypot(door.x - where.x, door.y - where.y) < 2 && !walk) return arrive(door, i);
+    walkTo(door, i);
   };
+
+  // Arrow keys walk a short way, for players on a computer.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (sheet || prompt !== null) return;
+      const step: Record<string, Point> = {
+        ArrowLeft: { x: -28, y: 0 },
+        ArrowRight: { x: 28, y: 0 },
+        ArrowUp: { x: 0, y: -28 },
+        ArrowDown: { x: 0, y: 28 },
+      };
+      const d = step[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const next = { x: posRef.current.x + d.x, y: posRef.current.y + d.y };
+      if (!onLand(next)) return say("那邊是海，過不去喔！");
+      walkTo(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onLand, prompt, say, sheet, walkTo]);
 
   const mapPoint = (e: React.PointerEvent): Point | null => {
     const map = mapRef.current;
@@ -554,19 +626,16 @@ export default function Island() {
     }
     if (kind === "boat") return poke(hit!, "isle-boat-rock");
     if (kind === "npc") return setGuide(guideLines(stamps, card, false));
-    if (kind === "building") return walkTo(STOPS[Number(hit!.getAttribute("data-stop"))]);
-    if (kind === "sea") {
+    if (kind === "building") return goToStop(Number(hit!.getAttribute("data-stop")));
+    if (kind === "sea" || !onLand(p)) {
       const id = Date.now();
       setRipples((r) => [...r, { ...p, id }]);
       later(() => setRipples((r) => r.filter((x) => x.id !== id)), 900);
+      if (kind !== "sea") say("那邊是海，過不去喔！");
       return;
     }
-    // Anywhere else on land: walk to the nearest point on the route.
-    let best = 0;
-    ROUTE.forEach((r, i) => {
-      if (Math.hypot(r.x - p.x, r.y - p.y) < Math.hypot(ROUTE[best].x - p.x, ROUTE[best].y - p.y)) best = i;
-    });
-    walkTo(best);
+    // Anywhere on open land: walk straight there.
+    walkTo(p);
   };
 
   const closeGuide = () => {
@@ -575,7 +644,7 @@ export default function Island() {
   };
 
   const pct = (n: number, of: number) => `${(n / of) * 100}%`;
-  const walking = walkPath !== null;
+  const walking = walk !== null;
   const stagePlace = prompt === null ? null : STAGES[prompt];
 
   // Buildings below the character are drawn in front of it.
@@ -733,7 +802,7 @@ export default function Island() {
                 <button
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => walkTo(stop)}
+                  onClick={() => goToStop(i)}
                   className={`pointer-events-auto flex items-center gap-2 rounded-2xl px-2.5 py-1.5 text-left shadow-lg ring-1 ring-black/5 transition active:scale-95 ${
                     locked ? "bg-white/80" : "bg-white"
                   }`}
