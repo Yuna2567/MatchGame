@@ -25,6 +25,7 @@ import {
 import { fetchBoard, submitResult, type BoardData } from "../lib/entries";
 import { QUESTIONS } from "../lib/questions";
 import { rankFor } from "../lib/rank";
+import { COLOR_MODE_KEY, readPref, writePref } from "../lib/prefs";
 import { sound } from "../lib/sound";
 
 function ChevronLeftIcon({ className }: { className?: string }) {
@@ -76,24 +77,8 @@ function BulbIcon({ className }: { className?: string }) {
   );
 }
 
-const COLOR_MODE_KEY = "matchgame:color-mode";
 const TUTORIAL_KEY = "matchgame:tutorial-done";
 const QUESTION_KEY = "matchgame:next-question";
-
-// Storage can throw (e.g. blocked site data); preferences just don't persist then.
-function readPref(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writePref(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {}
-}
 
 interface Tile {
   uid: string;

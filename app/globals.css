@@ -138,3 +138,56 @@ body {
 .start-panel { background: linear-gradient(160deg, #ffe7ad, #ffc25c); }
 [data-color-mode="soft"] .start-panel { background: linear-gradient(160deg, #d9ebf7, #8fc1e3); }
 [data-color-mode="mono"] .start-panel { background: linear-gradient(160deg, #ededed, #bdbdbd); }
+
+/*
+ * Falling-block game (福氣方塊): one color per piece. Shape is what matters
+ * in play, so "mono" only needs shades that keep neighbouring blocks apart.
+ */
+:root {
+  --piece-1: #e8a317;
+  --piece-2: #d9433b;
+  --piece-3: #2f8f6b;
+  --piece-4: #3a6fb0;
+  --piece-5: #e0699a;
+  --piece-6: #f07a2a;
+  --piece-7: #8a5a3c;
+  --block-well: #fff8ea;
+  --block-grid: #f3e6c8;
+}
+[data-color-mode="soft"] {
+  --piece-1: #e69f00;
+  --piece-2: #0072b2;
+  --piece-3: #56b4e9;
+  --piece-4: #d55e00;
+  --piece-5: #cc79a7;
+  --piece-6: #222222;
+  --piece-7: #009e73;
+  --block-well: #f4f8fb;
+  --block-grid: #dde8f0;
+}
+[data-color-mode="mono"] {
+  --piece-1: #2b2b2b;
+  --piece-2: #6b6b6b;
+  --piece-3: #454545;
+  --piece-4: #8a8a8a;
+  --piece-5: #383838;
+  --piece-6: #5a5a5a;
+  --piece-7: #777777;
+  --block-well: #f6f6f6;
+  --block-grid: #e2e2e2;
+}
+
+.block-cell {
+  border-radius: 22%;
+  box-shadow: inset 0 -0.18em 0 rgb(0 0 0 / 0.22), inset 0 0.12em 0 rgb(255 255 255 / 0.35);
+}
+
+.block-flash {
+  animation: block-flash 0.25s ease-out;
+}
+@keyframes block-flash {
+  from { filter: brightness(1.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .block-flash { animation: none; }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatSeconds, formatTools, type Challenge } from "../lib/challenge";
 import { TILE_DEFS, TileFace, type TileType } from "./icons";
@@ -67,6 +68,12 @@ export default function StartScreen({
               </div>
             ))}
           </div>
+          <Link
+            href="/"
+            className="absolute top-3 left-3 z-20 flex h-9 items-center rounded-full bg-white px-3 text-sm font-bold text-slate-600 shadow-md transition hover:bg-slate-100 active:scale-95"
+          >
+            ← 所有遊戲
+          </Link>
           <button
             onClick={onToggleMute}
             aria-label={muted ? "開啟音效" : "關閉音效"}

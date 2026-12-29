@@ -1,4 +1,5 @@
-// A challenge lives entirely in the share link (?c=...), so no backend is
+// A challenge lives entirely in the share link (/match?c=...; older links
+// sent to /?c=... are redirected there by next.config.ts), so no backend is
 // needed. The format is "<version>.<level>.<seed>.<tools>.<seconds>.<blessing>",
 // with "x" for tools/seconds when the sender got stuck instead of winning.
 //
@@ -48,7 +49,7 @@ export function challengeUrl(origin: string, c: Challenge): string {
     c.result ? c.result.seconds : "x",
     c.blessing,
   ].join(".");
-  return `${origin}/?${PARAM}=${value}`;
+  return `${origin}/match?${PARAM}=${value}`;
 }
 
 function parseIntIn(text: string, min: number, max: number, radix = 10): number | null {

@@ -1,5 +1,5 @@
-import MatchGame from "./components/MatchGame";
+import GameHub from "./components/GameHub";
 
 export default function Home() {
-  return <MatchGame />;
+  return <GameHub />;
 }

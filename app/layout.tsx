@@ -12,10 +12,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const title = "喜氣對對碰";
-const description = "三個一樣就消除！玩一局小遊戲，收下一句祝福。";
+const title = "新春小遊戲";
+const description = "喜氣對對碰、福氣方塊，挑一個來玩，收下新年祝福。";
 
-// The preview image comes from app/opengraph-image.png.
+// The preview image comes from app/opengraph-image.png. Each game page sets
+// its own title and description.
 export const metadata: Metadata = {
   metadataBase: new URL("https://matchgame-five.vercel.app"),
   title,

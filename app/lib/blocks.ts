@@ -1,0 +1,170 @@
+// Rules for 福氣方塊, the falling-block game. Pure functions on plain data so
+// the component only has to run the clock and draw.
+
+export const COLS = 10;
+export const ROWS = 20;
+
+/** 0 is empty; 1..7 is the kind of piece that left the block there. */
+export type Board = number[][];
+
+export interface Piece {
+  kind: number;
+  /** Square matrix of 0/1; rotating turns the whole matrix. */
+  cells: number[][];
+  x: number;
+  y: number;
+}
+
+const SHAPES: number[][][] = [
+  [
+    [0, 0, 0, 0],
+    [1, 1, 1, 1],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+  ],
+  [
+    [1, 1],
+    [1, 1],
+  ],
+  [
+    [0, 1, 0],
+    [1, 1, 1],
+    [0, 0, 0],
+  ],
+  [
+    [0, 1, 1],
+    [1, 1, 0],
+    [0, 0, 0],
+  ],
+  [
+    [1, 1, 0],
+    [0, 1, 1],
+    [0, 0, 0],
+  ],
+  [
+    [1, 0, 0],
+    [1, 1, 1],
+    [0, 0, 0],
+  ],
+  [
+    [0, 0, 1],
+    [1, 1, 1],
+    [0, 0, 0],
+  ],
+];
+
+export const KIND_COUNT = SHAPES.length;
+
+export function emptyBoard(): Board {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+}
+
+export function shapeOf(kind: number): number[][] {
+  return SHAPES[kind - 1];
+}
+
+/** All seven kinds in random order, so no kind is starved for long. */
+export function newBag(random: () => number = Math.random): number[] {
+  const bag = Array.from({ length: KIND_COUNT }, (_, i) => i + 1);
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  return bag;
+}
+
+/** A new piece at the top middle, its first filled row on the top row. */
+export function spawn(kind: number): Piece {
+  const cells = shapeOf(kind);
+  const firstRow = cells.findIndex((row) => row.some(Boolean));
+  return { kind, cells, x: Math.floor((COLS - cells.length) / 2), y: -firstRow };
+}
+
+export function rotate(cells: number[][]): number[][] {
+  const n = cells.length;
+  return cells.map((_, r) => cells.map((_, c) => cells[n - 1 - c][r]));
+}
+
+/** Cells above the top edge are allowed, so pieces can turn as they enter. */
+export function fits(board: Board, p: Piece): boolean {
+  for (let r = 0; r < p.cells.length; r++) {
+    for (let c = 0; c < p.cells.length; c++) {
+      if (!p.cells[r][c]) continue;
+      const x = p.x + c;
+      const y = p.y + r;
+      if (x < 0 || x >= COLS || y >= ROWS) return false;
+      if (y >= 0 && board[y][x]) return false;
+    }
+  }
+  return true;
+}
+
+export function moved(board: Board, p: Piece, dx: number, dy: number): Piece | null {
+  const next = { ...p, x: p.x + dx, y: p.y + dy };
+  return fits(board, next) ? next : null;
+}
+
+// Nudges tried in order when a turn is blocked by a wall or another block.
+const KICKS: [number, number][] = [
+  [0, 0],
+  [-1, 0],
+  [1, 0],
+  [-2, 0],
+  [2, 0],
+  [0, -1],
+];
+
+export function rotated(board: Board, p: Piece): Piece | null {
+  const cells = rotate(p.cells);
+  for (const [dx, dy] of KICKS) {
+    const next = { ...p, cells, x: p.x + dx, y: p.y + dy };
+    if (fits(board, next)) return next;
+  }
+  return null;
+}
+
+/** Where the piece would land if dropped straight down. */
+export function dropped(board: Board, p: Piece): Piece {
+  let cur = p;
+  for (let next = moved(board, cur, 0, 1); next; next = moved(board, cur, 0, 1)) cur = next;
+  return cur;
+}
+
+/**
+ * Writes the piece into the board and clears full rows. `toppedOut` is true
+ * when part of the piece is left above the top edge: the stack has reached
+ * the top and the game is over.
+ */
+export function lock(board: Board, p: Piece): { board: Board; cleared: number[]; toppedOut: boolean } {
+  const next = board.map((row) => [...row]);
+  let toppedOut = false;
+  p.cells.forEach((row, r) =>
+    row.forEach((filled, c) => {
+      if (!filled) return;
+      const y = p.y + r;
+      if (y < 0) toppedOut = true;
+      else next[y][p.x + c] = p.kind;
+    })
+  );
+  const cleared = next.flatMap((row, y) => (row.every(Boolean) ? [y] : []));
+  const kept = next.filter((row) => !row.every(Boolean));
+  const fresh = Array.from({ length: cleared.length }, () => Array(COLS).fill(0));
+  return { board: [...fresh, ...kept], cleared, toppedOut };
+}
+
+const LINE_POINTS = [0, 100, 300, 500, 800];
+
+export function linePoints(lines: number, level: number): number {
+  return LINE_POINTS[lines] * level;
+}
+
+export const LINES_PER_LEVEL = 10;
+
+export function levelFor(lines: number): number {
+  return Math.floor(lines / LINES_PER_LEVEL) + 1;
+}
+
+/** Milliseconds per row of falling; starts gentle and speeds up per level. */
+export function fallInterval(level: number): number {
+  return Math.max(90, Math.round(850 * Math.pow(0.85, level - 1)));
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { COLOR_MODES, ColorModeContext, TileFace, type ColorMode, type TileType } from "./icons";
 
 const PREVIEW_TILES: TileType[] = ["bamboo_tube", "praying_hands", "lotus_flower", "coin", "lotus_leaf"];
@@ -8,7 +9,10 @@ export default function ColorModeModal({
   mode,
   onChange,
   onClose,
+  preview,
 }: {
+  /** Sample shown under each option; defaults to match-game tiles. */
+  preview?: (mode: ColorMode) => ReactNode;
   mode: ColorMode;
   onChange: (mode: ColorMode) => void;
   onClose: () => void;
@@ -42,6 +46,11 @@ export default function ColorModeModal({
                   {selected && <span className="text-sm text-sky-800">✓ 使用中</span>}
                 </span>
                 <span className="mt-0.5 block text-sm text-slate-600">{option.description}</span>
+                {preview ? (
+                  <span data-color-mode={option.id} className="mt-2 block">
+                    {preview(option.id)}
+                  </span>
+                ) : (
                 <ColorModeContext.Provider value={option.id}>
                   <span className="mt-2 flex gap-2">
                     {PREVIEW_TILES.map((type) => (
@@ -51,6 +60,7 @@ export default function ColorModeModal({
                     ))}
                   </span>
                 </ColorModeContext.Provider>
+                )}
               </button>
             );
           })}
