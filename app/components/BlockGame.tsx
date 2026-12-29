@@ -374,6 +374,8 @@ export default function BlockGame() {
     setNewBest(false);
     play(sound.click);
     go("playing");
+    // Restarting mid-game keeps the screen at "playing", so draw explicitly.
+    redraw();
   };
 
   const changeColorMode = (mode: ColorMode) => {
@@ -487,12 +489,23 @@ export default function BlockGame() {
             <button
               onClick={() => go("paused")}
               disabled={screen !== "playing"}
-              className="rounded-full bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95 disabled:opacity-40"
+              className="rounded-full bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95 disabled:opacity-40"
             >
               ❚❚ 暫停
             </button>
             <h1 className="text-lg font-extrabold text-slate-800">福氣方塊</h1>
-            {muteButton}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  if (screen === "playing" && game.current.score > 0 && !window.confirm("要重新開始嗎？這一局的分數會歸零。")) return;
+                  start();
+                }}
+                className="rounded-full bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95"
+              >
+                ↻ 重來
+              </button>
+              {muteButton}
+            </div>
           </div>
 
           <div className="flex justify-center gap-3">
