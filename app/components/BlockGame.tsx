@@ -34,6 +34,7 @@ const REPEAT_DELAY_MS = 170;
 const REPEAT_EVERY_MS = 55;
 
 type Screen = "start" | "playing" | "paused" | "over";
+type Action = "left" | "right" | "down" | "rotate" | "drop" | "swap";
 
 interface Game {
   board: Board;
@@ -46,6 +47,10 @@ interface Game {
   lockResets: number;
   /** Rows that just cleared, for a brief flash on the rows that slid in. */
   flash: number;
+  /** The piece set aside with 換一個, if any. */
+  held: number | null;
+  /** 換一個 works once per piece, so it can't be used to stall forever. */
+  canSwap: boolean;
 }
 
 function newGame(random: () => number = Math.random): Game {
@@ -60,6 +65,8 @@ function newGame(random: () => number = Math.random): Game {
     groundedMs: 0,
     lockResets: 0,
     flash: 0,
+    held: null,
+    canSwap: true,
   };
 }
 
@@ -225,6 +232,7 @@ export default function BlockGame() {
     g.fallMs = 0;
     g.groundedMs = 0;
     g.lockResets = 0;
+    g.canSwap = true;
     redraw();
     if (!moved(g.board, g.piece, 0, 0)) endGame();
   }, [endGame, play, redraw]);
@@ -232,9 +240,30 @@ export default function BlockGame() {
   // Applies a player move. A successful move on the ground restarts the lock
   // delay, which is what lets a piece slide under an overhang.
   const act = useCallback(
-    (kind: "left" | "right" | "down" | "rotate" | "drop") => {
+    (kind: Action) => {
       if (screenRef.current !== "playing") return;
       const g = game.current;
+      if (kind === "swap") {
+        // First use sets the piece aside and brings in the next one; after
+        // that it trades places with the one set aside.
+        if (!g.canSwap) return;
+        const current = g.piece.kind;
+        if (g.held === null) {
+          if (g.queue.length < 7) g.queue.push(...newBag());
+          g.piece = spawn(g.queue.shift()!);
+        } else {
+          g.piece = spawn(g.held);
+        }
+        g.held = current;
+        g.canSwap = false;
+        g.fallMs = 0;
+        g.groundedMs = 0;
+        g.lockResets = 0;
+        play(sound.click);
+        redraw();
+        if (!moved(g.board, g.piece, 0, 0)) endGame();
+        return;
+      }
       if (kind === "drop") {
         const landed = dropped(g.board, g.piece);
         g.score += (landed.y - g.piece.y) * 2;
@@ -265,7 +294,7 @@ export default function BlockGame() {
       }
       redraw();
     },
-    [redraw, settle]
+    [endGame, play, redraw, settle]
   );
 
   // The clock: gravity and the lock delay.
@@ -306,7 +335,10 @@ export default function BlockGame() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (showColorMode) return;
-      const map: Record<string, "left" | "right" | "down" | "rotate" | "drop"> = {
+      const map: Record<string, Action> = {
+        c: "swap",
+        C: "swap",
+        Shift: "swap",
         ArrowLeft: "left",
         ArrowRight: "right",
         ArrowDown: "down",
@@ -412,6 +444,7 @@ export default function BlockGame() {
                 <li>用下方按鈕左右移動、旋轉，讓它擺進空位。</li>
                 <li>一整行排滿就會消除並得分，一次消越多行分數越高。</li>
                 <li>每消 10 行升一級，方塊會掉得更快。</li>
+                <li>不想要現在這個方塊，可以按「換一個」先收起來，之後再換回來用。每個方塊只能換一次。</li>
                 <li>方塊堆到最上面就結束。</li>
               </ul>
             </div>
@@ -533,7 +566,11 @@ export default function BlockGame() {
                   <p className="text-sm text-slate-600">
                     消了 {g.lines} 行・第 {level} 級
                   </p>
-                  {newBest && <p className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600">新紀錄！</p>}
+                  {newBest ? (
+                    <p className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600">新紀錄！</p>
+                  ) : (
+                    <p className="text-sm text-slate-500">最高分 {best}</p>
+                  )}
                   <button
                     onClick={start}
                     className="w-full rounded-full bg-amber-500 py-3 text-lg font-extrabold text-slate-900 active:scale-95"
@@ -557,18 +594,24 @@ export default function BlockGame() {
                   <MiniPiece kind={g.queue[0]} size={13} />
                 </div>
               </div>
+              <div className={`rounded-xl bg-slate-50 p-2 ${g.canSwap ? "" : "opacity-50"}`}>
+                <p className="text-xs font-bold text-slate-500">收起來的</p>
+                <div className="mt-1 flex h-12 items-center justify-center">
+                  {g.held ? <MiniPiece kind={g.held} size={13} /> : <span className="text-xs text-slate-400">還沒有</span>}
+                </div>
+              </div>
               <Stat label="分數" value={g.score} />
               <Stat label="等級" value={level} />
               <Stat label="消除行數" value={g.lines} />
-              <Stat label="最高分" value={Math.max(best, g.score)} />
             </aside>
           </div>
 
-          <div className="mt-3 grid grid-cols-5 gap-2">
+          <div className="mt-3 grid grid-cols-6 gap-1.5">
             <ControlButton label="左移" icon="◀" onPress={() => act("left")} repeat />
             <ControlButton label="右移" icon="▶" onPress={() => act("right")} repeat />
             <ControlButton label="旋轉" icon="↻" onPress={() => act("rotate")} />
             <ControlButton label="加速" icon="▼" onPress={() => act("down")} repeat />
+            <ControlButton label="換一個" icon="⇄" onPress={() => act("swap")} />
             <ControlButton label="到底" icon="⤓" onPress={() => act("drop")} wide />
           </div>
         </div>
