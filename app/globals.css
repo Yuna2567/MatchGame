@@ -271,3 +271,38 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .isle-wave { animation: none; }
 }
+
+/* 慈濟島 character: legs and arms swing while walking. */
+.avatar-walk .avatar-leg-l,
+.avatar-walk .avatar-leg-r,
+.avatar-walk .avatar-arm-l,
+.avatar-walk .avatar-arm-r {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: avatar-swing 0.32s ease-in-out infinite alternate;
+}
+.avatar-walk .avatar-leg-r,
+.avatar-walk .avatar-arm-l {
+  animation-direction: alternate-reverse;
+}
+.avatar-walk {
+  animation: avatar-bob 0.16s ease-in-out infinite alternate;
+}
+.avatar-idle {
+  animation: avatar-breathe 1.6s ease-in-out infinite alternate;
+}
+@keyframes avatar-swing {
+  from { transform: rotate(22deg); }
+  to { transform: rotate(-22deg); }
+}
+@keyframes avatar-bob {
+  to { transform: translateY(-1.5px); }
+}
+@keyframes avatar-breathe {
+  to { transform: translateY(-0.8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-walk, .avatar-idle,
+  .avatar-walk .avatar-leg-l, .avatar-walk .avatar-leg-r,
+  .avatar-walk .avatar-arm-l, .avatar-walk .avatar-arm-r { animation: none; }
+}
