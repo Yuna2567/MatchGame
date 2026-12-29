@@ -9,9 +9,9 @@ export interface Look {
   accessory: AccessoryId;
 }
 
-export type OutfitId = "festive" | "volunteer" | "vest" | "tee" | "sport";
+export type OutfitId = "festive" | "volunteer" | "vest" | "tee" | "sport" | "tang";
 export type HairId = "short" | "long" | "ponytail" | "bun";
-export type AccessoryId = "none" | "strawhat" | "beanie" | "flower";
+export type AccessoryId = "none" | "strawhat" | "beanie" | "flower" | "lantern" | "ecobag" | "balloon" | "medal";
 
 interface Outfit {
   id: OutfitId;
@@ -29,6 +29,7 @@ export const OUTFITS: Outfit[] = [
   { id: "vest", name: "環保背心", top: "#ffffff", sleeve: "#ffffff", pants: "#a68a64", vest: "#2f8f4f" },
   { id: "tee", name: "休閒 T 恤", top: "#f6c343", sleeve: "#f6c343", pants: "#3a6fb0" },
   { id: "sport", name: "運動服", top: "#4fb3e8", sleeve: "#4fb3e8", pants: "#4fb3e8", trim: "#ffffff" },
+  { id: "tang", name: "福氣唐裝", top: "#b91c1c", sleeve: "#b91c1c", pants: "#1f1f1f", trim: "#f2b950" },
 ];
 
 export const HAIRS: { id: HairId; name: string }[] = [
@@ -55,6 +56,10 @@ export const ACCESSORIES: { id: AccessoryId; name: string }[] = [
   { id: "strawhat", name: "草帽" },
   { id: "beanie", name: "毛線帽" },
   { id: "flower", name: "小花" },
+  { id: "lantern", name: "小燈籠" },
+  { id: "ecobag", name: "環保袋" },
+  { id: "balloon", name: "彩虹氣球" },
+  { id: "medal", name: "通關金牌" },
 ];
 
 export const DEFAULT_LOOK: Look = {
@@ -127,6 +132,29 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
         {outfit.trim && <path d="M-10 -15h20" stroke={outfit.trim} strokeWidth={2.2} />}
         {outfit.id === "festive" && <circle cx="0" cy="-22" r="2" fill={outfit.trim} />}
         {outfit.id === "sport" && <path d="M-3 -28v13M3 -28v13" stroke="#ffffff" strokeWidth={1.4} />}
+        {outfit.id === "tang" && (
+          <>
+            <path d="M-4 -28l4 4 4-4" fill="none" stroke="#f2b950" strokeWidth={1.6} />
+            <path d="M0 -24v9" stroke="#f2b950" strokeWidth={1} />
+            {[-21, -18].map((y) => (
+              <path key={y} d={`M-3 ${y}h6`} stroke="#f2b950" strokeWidth={1.4} strokeLinecap="round" />
+            ))}
+          </>
+        )}
+        {look.accessory === "medal" && (
+          <>
+            <path d="M-4 -28l4 8 4-8" fill="none" stroke="#2563eb" strokeWidth={1.8} />
+            <circle cx="0" cy="-19" r="3.6" fill="#facc15" stroke="#a16207" strokeWidth={1} />
+            <path d="M-1.2 -19.5l1.2-1.4v3.4" fill="none" stroke="#a16207" strokeWidth={0.9} />
+          </>
+        )}
+        {look.accessory === "ecobag" && (
+          <>
+            <path d="M-8 -28c4 6 10 10 14 14" fill="none" stroke="#166534" strokeWidth={1.6} />
+            <path d="M3 -17h11l-1 11h-9z" fill="#4ade80" {...ink} strokeWidth={1.2} />
+            <path d="M6 -12l2 2 3-4" fill="none" stroke="#14532d" strokeWidth={1.1} />
+          </>
+        )}
 
         {/* Head. */}
         <circle cx="0" cy={hy} r="15" fill={look.skin} {...ink} />
@@ -163,6 +191,25 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
               <circle key={a} cx={Math.cos((a * Math.PI) / 180) * 3} cy={Math.sin((a * Math.PI) / 180) * 3} r="2.6" fill="#f9a8d4" {...ink} strokeWidth={0.8} />
             ))}
             <circle r="1.8" fill="#facc15" />
+          </g>
+        )}
+        {look.accessory === "lantern" && (
+          <g className="avatar-hold">
+            <path d="M12 -14v4" stroke={INK} strokeWidth={1.2} />
+            <rect x="9.5" y="-10.5" width="5" height="1.6" rx="0.5" fill="#f2b950" />
+            <ellipse cx="12" cy="-5.5" rx="5" ry="4.2" fill="#dc2626" {...ink} strokeWidth={1.1} />
+            <path d="M12 -9.6v8.2" stroke="#f2b950" strokeWidth={0.9} />
+            <rect x="9.5" y="-1.6" width="5" height="1.6" rx="0.5" fill="#f2b950" />
+            <path d="M12 0v3" stroke="#f2b950" strokeWidth={1.2} />
+          </g>
+        )}
+        {look.accessory === "balloon" && (
+          <g className="avatar-hold">
+            <path d="M12 -14c3 -10 -2 -20 6 -34" fill="none" stroke={INK} strokeWidth={0.9} />
+            <ellipse cx="18" cy="-56" rx="8" ry="9.5" fill="#f472b6" {...ink} strokeWidth={1.2} />
+            <path d="M11 -58a8 9 0 0 1 4 -7" fill="none" stroke="#facc15" strokeWidth={2.2} />
+            <path d="M12 -52a8 9 0 0 0 10 4" fill="none" stroke="#60a5fa" strokeWidth={2.2} />
+            <path d="M16.5 -46.5l3 0-1.5 2z" fill="#f472b6" {...ink} strokeWidth={0.8} />
           </g>
         )}
       </g>

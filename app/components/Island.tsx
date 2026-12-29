@@ -10,117 +10,98 @@ import {
   OUTFITS,
   SKINS,
   parseLook,
+  type AccessoryId,
   type Look,
+  type OutfitId,
 } from "./Avatar";
 import ColorModeModal from "./ColorModeModal";
 import type { ColorMode } from "./icons";
-import { EyeIcon } from "./uiIcons";
+import { Bag, Boat, Clouds, MAP_H, MAP_W, Plaza, Scenery, Station, Terrain, WishTree, Workshop } from "./islandArt";
+import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import {
+  BAG_COUNT,
+  STAGES,
+  collectBag,
+  markStampsSeen,
+  openStages,
+  readBags,
+  readCard,
+  readStamps,
+  receiveCard,
+  unseenStamps,
+  type StampId,
+} from "../lib/island";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
-
-// The map is drawn in a 360×540 box; places are positioned in the same units.
-const W = 360;
-const H = 540;
-
-interface Place {
-  x: number;
-  y: number;
-  place: string;
-  game: string;
-  href?: string;
-}
-
-const PLACES: Place[] = [
-  { x: 108, y: 150, place: "喜氣廣場", game: "喜氣對對碰", href: "/match" },
-  { x: 258, y: 205, place: "福氣工坊", game: "福氣方塊", href: "/blocks" },
-  { x: 110, y: 330, place: "環保站", game: "環保小達人", href: "/recycle" },
-  { x: 252, y: 380, place: "建造中", game: "敬請期待" },
-];
-
-const line = { stroke: "#334155", strokeWidth: 2, strokeLinejoin: "round" as const };
-
-function Plaza() {
-  return (
-    <g>
-      <rect x="-30" y="-8" width="60" height="28" fill="#fff7ed" {...line} />
-      <rect x="-8" y="4" width="16" height="16" fill="#fdba74" {...line} />
-      <path d="M-40 -8L0 -34L40 -8Z" style={{ fill: "var(--isle-roof)" }} {...line} />
-      <path d="M-30 -8v8M30 -8v8" {...line} />
-      <circle cx="-30" cy="4" r="5" style={{ fill: "var(--isle-roof)" }} {...line} strokeWidth={1.5} />
-      <circle cx="30" cy="4" r="5" style={{ fill: "var(--isle-roof)" }} {...line} strokeWidth={1.5} />
-    </g>
-  );
-}
-
-function Workshop() {
-  const block = (x: number, y: number, kind: number) => (
-    <rect key={`${x}-${y}`} x={x} y={y} width="10" height="10" rx="2" style={{ fill: `var(--piece-${kind})` }} stroke="#334155" strokeWidth={1.2} />
-  );
-  return (
-    <g>
-      <rect x="-32" y="-6" width="64" height="26" fill="#f8fafc" {...line} />
-      <rect x="-24" y="2" width="12" height="10" fill="#bae6fd" {...line} strokeWidth={1.5} />
-      <rect x="12" y="2" width="12" height="10" fill="#bae6fd" {...line} strokeWidth={1.5} />
-      <rect x="-6" y="6" width="12" height="14" fill="#fcd34d" {...line} strokeWidth={1.5} />
-      {[block(-26, -16, 3), block(-16, -16, 3), block(-6, -16, 3), block(-16, -26, 3), block(6, -16, 1), block(16, -16, 1), block(16, -26, 2), block(26 - 10, -36, 2)]}
-    </g>
-  );
-}
-
-function Station() {
-  return (
-    <g>
-      <rect x="-34" y="-8" width="68" height="28" fill="#ecfdf5" {...line} />
-      <path d="M-40 -8L-30 -24H30L40 -8Z" style={{ fill: "var(--isle-grass-dark)" }} {...line} />
-      <rect x="-20" y="-34" width="40" height="14" rx="3" fill="#ffffff" {...line} strokeWidth={1.5} />
-      <text x="0" y="-23.5" textAnchor="middle" fontSize="10" fontWeight="800" fill="#1e293b">
-        環保站
-      </text>
-      {(["paper", "plastic", "metal", "glass"] as const).map((id, i) => (
-        <rect key={id} x={-28 + i * 15} y="6" width="11" height="14" rx="1.5" style={{ fill: `var(--bin-${id})` }} stroke="#1e293b" strokeWidth={1.2} />
-      ))}
-    </g>
-  );
-}
-
-function Construction() {
-  return (
-    <g>
-      <rect x="-30" y="-20" width="60" height="40" rx="6" fill="none" stroke="#64748b" strokeWidth={2} strokeDasharray="5 4" />
-      <text x="0" y="9" textAnchor="middle" fontSize="26" fontWeight="800" fill="#64748b">
-        ?
-      </text>
-    </g>
-  );
-}
-
-const ART = [Plaza, Workshop, Station, Construction];
-
-function Tree({ x, y, r = 9 }: { x: number; y: number; r?: number }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <rect x="-1.5" y={r - 2} width="3" height="7" fill="#92400e" />
-      <circle r={r} style={{ fill: "var(--isle-tree)" }} stroke="#334155" strokeWidth={1.5} />
-    </g>
-  );
-}
-
-const ISLAND =
-  "M64 118C46 62 142 40 200 58C282 46 342 108 322 198C350 282 332 382 282 432C232 492 132 484 82 432C30 382 20 300 42 240C22 190 50 152 64 118Z";
-
-const noSubscribe = () => () => {};
-
-const LOOK_KEY = "island:look";
-/** Where the character stood, so coming back from a game lands at its door. */
-const POS_KEY = "island:pos";
-const START = { x: 180, y: 268 };
-/** Map units per second. */
-const SPEED = 120;
-/** How close to a door counts as "at" it. */
-const NEAR = 34;
+import { sound } from "../lib/sound";
 
 type Point = { x: number; y: number };
 
-const door = (p: Place): Point => ({ x: p.x, y: p.y + 32 });
+// The walking route, from the dock up to the summit. Stops are indexes into it.
+const ROUTE: Point[] = [
+  { x: 238, y: 750 },
+  { x: 205, y: 718 },
+  { x: 158, y: 694 },
+  { x: 105, y: 630 },
+  { x: 160, y: 616 },
+  { x: 205, y: 578 },
+  { x: 248, y: 540 },
+  { x: 262, y: 500 },
+  { x: 225, y: 490 },
+  { x: 200, y: 446 },
+  { x: 180, y: 408 },
+  { x: 140, y: 386 },
+  { x: 92, y: 364 },
+  { x: 140, y: 336 },
+  { x: 165, y: 292 },
+  { x: 182, y: 244 },
+  { x: 190, y: 206 },
+];
+const DOCK = 0;
+/** Route index of each stage's door, in STAGES order, then the summit. */
+const STOPS = [3, 7, 12, 16];
+
+/** Where each building stands (its centre); doors are on the route below. */
+const BUILDINGS: Point[] = [
+  { x: 105, y: 596 },
+  { x: 262, y: 466 },
+  { x: 92, y: 330 },
+  { x: 190, y: 168 },
+];
+
+const BAGS: Point[] = [
+  { x: 296, y: 650 },
+  { x: 56, y: 470 },
+  { x: 306, y: 330 },
+  { x: 76, y: 210 },
+  { x: 228, y: 644 },
+];
+
+const NPC: Point = { x: 182, y: 760 };
+const SPEED = 130;
+
+const LOOK_KEY = "island:look";
+const POS_KEY = "island:pos";
+const INTRO_KEY = "island:intro";
+
+type Need = StampId | "bags" | "card";
+
+// What unlocks each special item.
+const LOCKED_OUTFITS: Partial<Record<OutfitId, Need>> = { tang: "blocks" };
+const LOCKED_ACCESSORIES: Partial<Record<AccessoryId, Need>> = {
+  lantern: "match",
+  ecobag: "recycle",
+  balloon: "bags",
+  medal: "card",
+};
+const UNLOCK_TEXT: Record<Need, string> = {
+  match: "過第 1 關解鎖",
+  blocks: "過第 2 關解鎖",
+  recycle: "過第 3 關解鎖",
+  bags: `找齊 ${BAG_COUNT} 個福袋`,
+  card: "領通關賀卡解鎖",
+};
+
+const noSubscribe = () => () => {};
 
 function readSession(key: string): string {
   try {
@@ -136,31 +117,73 @@ function writeSession(key: string, value: string) {
   } catch {}
 }
 
-function parsePoint(text: string): Point {
-  try {
-    const v = JSON.parse(text);
-    if (Number.isFinite(v.x) && Number.isFinite(v.y) && v.x >= 0 && v.x <= W && v.y >= 0 && v.y <= H) return { x: v.x, y: v.y };
-  } catch {}
-  return START;
+/** Reads a snapshot on the client; the server (and first paint) sees `fallback`. */
+function useStored(read: () => string, fallback = ""): string {
+  return useSyncExternalStore(noSubscribe, read, () => fallback);
 }
 
-/** Index of the building tapped at map point (x, y), if any. */
-function placeAt(x: number, y: number): number | null {
-  const i = PLACES.findIndex((p) => Math.abs(x - p.x) < 42 && y > p.y - 42 && y < p.y + 26);
-  return i < 0 ? null : i;
+function Stamp({ place, size = 64, faded = false }: { place: string; size?: number; faded?: boolean }) {
+  return (
+    <span
+      className={`flex shrink-0 rotate-[-8deg] items-center justify-center rounded-full border-[3px] text-center leading-tight font-extrabold ${
+        faded ? "border-dashed border-slate-300 text-slate-400" : "border-red-600 bg-red-50 text-red-600"
+      }`}
+      style={{ width: size, height: size, fontSize: size / 6 }}
+    >
+      {place}
+      <br />
+      {faded ? "未蓋章" : "過關"}
+    </span>
+  );
 }
 
-function OptionButton({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="sheet-in max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-t-3xl bg-white p-4 shadow-xl sm:rounded-3xl"
+      >
+        <h2 className="text-center text-xl font-extrabold text-slate-800">{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function OptionButton({
+  selected,
+  locked,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  locked?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
       aria-pressed={selected}
+      disabled={!!locked}
       onClick={onClick}
-      className={`flex items-center justify-center gap-1.5 rounded-xl border-2 px-2 py-2 text-sm font-bold transition active:scale-95 ${
-        selected ? "border-sky-700 bg-sky-50 text-slate-800" : "border-slate-200 bg-white text-slate-700"
+      className={`flex min-h-11 flex-col items-center justify-center rounded-xl border-2 px-1.5 py-1.5 text-sm font-bold transition active:scale-95 ${
+        locked
+          ? "border-dashed border-slate-200 bg-slate-50 text-slate-400"
+          : selected
+            ? "border-sky-700 bg-sky-50 text-slate-800"
+            : "border-slate-200 bg-white text-slate-700"
       }`}
     >
-      {children}
+      <span className="flex items-center gap-1.5">
+        {locked && <span aria-hidden="true">🔒</span>}
+        {children}
+      </span>
+      {locked && <span className="text-[10px] leading-tight font-bold">{locked}</span>}
     </button>
   );
 }
@@ -169,374 +192,775 @@ const Swatch = ({ color }: { color: string }) => (
   <span className="inline-block h-4 w-4 shrink-0 rounded-full ring-1 ring-slate-400" style={{ background: color }} />
 );
 
-function Closet({ look, onDone, onClose }: { look: Look; onDone: (look: Look) => void; onClose: () => void }) {
+function Closet({
+  look,
+  isUnlocked,
+  onDone,
+  onClose,
+}: {
+  look: Look;
+  isUnlocked: (need: Need | undefined) => boolean;
+  onDone: (look: Look) => void;
+  onClose: () => void;
+}) {
   const [draft, setDraft] = useState(look);
   const set = (patch: Partial<Look>) => setDraft((d) => ({ ...d, ...patch }));
-  const section = (title: string, children: ReactNode, cols = 3) => (
+  const lockText = (need: Need | undefined) => (need && !isUnlocked(need) ? UNLOCK_TEXT[need] : undefined);
+  const section = (title: string, children: ReactNode, cols: 2 | 3 | 4 = 3) => (
     <div className="mt-4">
       <p className="mb-2 text-sm font-extrabold text-slate-800">{title}</p>
       <div className={`grid gap-2 ${cols === 4 ? "grid-cols-4" : cols === 2 ? "grid-cols-2 min-[380px]:grid-cols-3" : "grid-cols-3"}`}>{children}</div>
     </div>
   );
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="closet-title"
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-t-3xl bg-white p-4 shadow-xl sm:rounded-3xl"
-      >
-        <h2 id="closet-title" className="text-center text-xl font-extrabold text-slate-800">
-          換衣服
-        </h2>
-        <div className="start-panel mt-3 flex h-36 items-end min-[380px]:h-44 justify-center rounded-2xl pb-2">
-          <svg viewBox="-34 -72 68 76" className="h-full" aria-label="現在的樣子" role="img">
-            <Avatar look={draft} />
-          </svg>
-        </div>
-        {section(
-          "衣服",
-          OUTFITS.map((o) => (
-            <OptionButton key={o.id} selected={draft.outfit === o.id} onClick={() => set({ outfit: o.id })}>
-              <Swatch color={o.vest ?? o.top} />
-              {o.name}
-            </OptionButton>
-          )),
-          2
-        )}
-        {section(
-          "髮型",
-          HAIRS.map((h) => (
-            <OptionButton key={h.id} selected={draft.hair === h.id} onClick={() => set({ hair: h.id })}>
-              {h.name}
-            </OptionButton>
-          )),
-          4
-        )}
-        {section(
-          "髮色",
-          HAIR_COLORS.map((h) => (
-            <OptionButton key={h.color} selected={draft.hairColor === h.color} onClick={() => set({ hairColor: h.color })}>
-              <Swatch color={h.color} />
-              {h.name}
-            </OptionButton>
-          ))
-        )}
-        {section(
-          "膚色",
-          SKINS.map((s) => (
-            <OptionButton key={s.color} selected={draft.skin === s.color} onClick={() => set({ skin: s.color })}>
-              <Swatch color={s.color} />
-              {s.name}
-            </OptionButton>
-          ))
-        )}
-        {section(
-          "配件",
-          ACCESSORIES.map((a) => (
-            <OptionButton key={a.id} selected={draft.accessory === a.id} onClick={() => set({ accessory: a.id })}>
-              {a.name}
-            </OptionButton>
-          )),
-          4
-        )}
-        {/* Kept in view while the options scroll on short phones. */}
-        <div className="sticky -bottom-4 -mx-4 mt-5 grid grid-cols-2 gap-3 bg-white px-4 pt-3 pb-4">
-          <button onClick={onClose} className="rounded-full bg-slate-100 py-3 font-bold text-slate-700 active:scale-95">
-            取消
-          </button>
-          <button onClick={() => onDone(draft)} className="rounded-full bg-amber-500 py-3 font-extrabold text-slate-900 active:scale-95">
-            穿上
-          </button>
-        </div>
+    <Sheet title="換衣服" onClose={onClose}>
+      <div className="start-panel sticky -top-4 z-10 -mx-4 mt-3 flex h-36 items-end justify-center pb-2 min-[380px]:h-44">
+        <svg viewBox="-36 -78 72 82" className="h-full" aria-label="現在的樣子" role="img">
+          <Avatar look={draft} />
+        </svg>
       </div>
+      {section(
+        "衣服",
+        OUTFITS.map((o) => (
+          <OptionButton key={o.id} selected={draft.outfit === o.id} locked={lockText(LOCKED_OUTFITS[o.id])} onClick={() => set({ outfit: o.id })}>
+            <Swatch color={o.vest ?? o.top} />
+            {o.name}
+          </OptionButton>
+        )),
+        2
+      )}
+      {section(
+        "髮型",
+        HAIRS.map((h) => (
+          <OptionButton key={h.id} selected={draft.hair === h.id} onClick={() => set({ hair: h.id })}>
+            {h.name}
+          </OptionButton>
+        )),
+        4
+      )}
+      {section(
+        "髮色",
+        HAIR_COLORS.map((h) => (
+          <OptionButton key={h.color} selected={draft.hairColor === h.color} onClick={() => set({ hairColor: h.color })}>
+            <Swatch color={h.color} />
+            {h.name}
+          </OptionButton>
+        ))
+      )}
+      {section(
+        "膚色",
+        SKINS.map((s) => (
+          <OptionButton key={s.color} selected={draft.skin === s.color} onClick={() => set({ skin: s.color })}>
+            <Swatch color={s.color} />
+            {s.name}
+          </OptionButton>
+        ))
+      )}
+      {section(
+        "配件",
+        ACCESSORIES.map((a) => (
+          <OptionButton key={a.id} selected={draft.accessory === a.id} locked={lockText(LOCKED_ACCESSORIES[a.id])} onClick={() => set({ accessory: a.id })}>
+            {a.name}
+          </OptionButton>
+        ))
+      )}
+      <div className="sticky -bottom-4 -mx-4 mt-5 grid grid-cols-2 gap-3 bg-white px-4 pt-3 pb-4">
+        <button onClick={onClose} className="rounded-full bg-slate-100 py-3 font-bold text-slate-700 active:scale-95">
+          取消
+        </button>
+        <button onClick={() => onDone(draft)} className="rounded-full bg-amber-500 py-3 font-extrabold text-slate-900 active:scale-95">
+          穿上
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+const GUIDE_LOOK: Look = { outfit: "volunteer", hair: "short", hairColor: "#2b2118", skin: "#f2c39b", accessory: "none" };
+
+/** The guide's lines, depending on how far the player has got. */
+function guideLines(stamps: StampId[], card: boolean, first: boolean): string[] {
+  const open = openStages(stamps);
+  const intro = [
+    "歡迎來到慈濟島！我是導覽員阿福。",
+    `島上有 ${STAGES.length} 個關卡，每過一關，就能在集章冊蓋一個印章。`,
+    "集滿印章，就能登上山頂的心願大樹，領取通關賀卡！",
+    `島上還藏著 ${BAG_COUNT} 個福袋，看到就點點看。過關和找齊福袋，都能解鎖新衣服喔。`,
+  ];
+  if (open > STAGES.length) {
+    return card
+      ? ["恭喜你完成慈濟島闖關！", "隨時可以回山頂看看你的通關賀卡。島上之後還會有新關卡，敬請期待！"]
+      : [...(first ? intro : []), "你已經集滿印章了！", "沿著小路走到山頂的心願大樹，領取通關賀卡吧！"];
+  }
+  const next = STAGES[open - 1];
+  if (first) return [...intro, "先沿著小路走到「喜氣廣場」挑戰第一關吧！點地圖上的名牌就會走過去。"];
+  return [`下一關是第 ${open} 關「${next.place}」：在${next.game}${next.goal}，就能過關！`];
+}
+
+function Dialogue({ lines, onDone }: { lines: string[]; onDone: () => void }) {
+  const [line, setLine] = useState(0);
+  const [shown, setShown] = useState(0);
+  const text = lines[line];
+  useEffect(() => {
+    if (shown >= text.length) return;
+    const id = setTimeout(() => setShown((n) => n + 1), 28);
+    return () => clearTimeout(id);
+  }, [shown, text]);
+  const advance = () => {
+    if (shown < text.length) return setShown(text.length);
+    if (line + 1 < lines.length) {
+      setLine(line + 1);
+      setShown(0);
+    } else onDone();
+  };
+  const last = line + 1 === lines.length;
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <button
+        type="button"
+        onClick={advance}
+        className="sheet-in flex w-full max-w-sm items-start gap-3 rounded-3xl bg-white p-4 text-left shadow-2xl ring-2 ring-amber-300"
+      >
+        <svg viewBox="-20 -62 40 36" className="h-14 w-14 shrink-0 rounded-full bg-amber-100" aria-hidden="true">
+          <Avatar look={GUIDE_LOOK} />
+        </svg>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-extrabold text-amber-700">導覽員 阿福</span>
+          <span className="mt-1 block min-h-[3em] text-base leading-relaxed font-bold text-slate-800" aria-live="polite">
+            {text.slice(0, shown)}
+          </span>
+          <span className="mt-1 block text-right text-sm font-bold text-sky-800">
+            {shown < text.length ? "" : last ? "知道了 ✓" : "下一句 ▼"}
+          </span>
+        </span>
+      </button>
     </div>
   );
 }
 
 export default function Island() {
-  // Saved settings live in this browser only, so the server renders defaults.
-  const savedMode = useSyncExternalStore<ColorMode>(noSubscribe, () => readColorMode() ?? "normal", () => "normal");
+  const savedMode = useStored(() => readColorMode() ?? "normal", "normal") as ColorMode;
   const [pickedMode, setPickedMode] = useState<ColorMode | null>(null);
   const colorMode = pickedMode ?? savedMode;
-  const [showColorMode, setShowColorMode] = useState(false);
 
-  const savedLookText = useSyncExternalStore(noSubscribe, () => readPref(LOOK_KEY) ?? "", () => "");
+  const savedLook = useStored(() => readPref(LOOK_KEY) ?? "");
   const [pickedLook, setPickedLook] = useState<Look | null>(null);
-  const look = useMemo(() => pickedLook ?? parseLook(savedLookText), [pickedLook, savedLookText]);
-  const [showCloset, setShowCloset] = useState(false);
+  const look = useMemo(() => pickedLook ?? parseLook(savedLook), [pickedLook, savedLook]);
 
-  const savedPosText = useSyncExternalStore(noSubscribe, () => readSession(POS_KEY), () => "");
-  const [movedPos, setMovedPos] = useState<Point | null>(null);
-  const pos = useMemo(() => movedPos ?? parsePoint(savedPosText), [movedPos, savedPosText]);
-  const posRef = useRef(pos);
+  // Progress, read from storage; changes made on this page are kept in state.
+  const savedStamps = useStored(() => readStamps().join(","));
+  const stamps = useMemo(() => (savedStamps ? (savedStamps.split(",") as StampId[]) : []), [savedStamps]);
+  const savedBags = useStored(() => readBags().join(","));
+  const [bags, setBags] = useState<number[] | null>(null);
+  const foundBags = useMemo(() => bags ?? (savedBags ? savedBags.split(",").map(Number) : []), [bags, savedBags]);
+  const savedCard = useStored(() => (readCard() ? "1" : ""));
+  const [cardNow, setCardNow] = useState(false);
+  const card = cardNow || savedCard === "1";
+  const savedUnseen = useStored(() => unseenStamps().join(","));
+  const [celebrated, setCelebrated] = useState(false);
+  const toCelebrate = celebrated || !savedUnseen ? [] : (savedUnseen.split(",") as StampId[]);
+  const introSeen = useStored(() => readPref(INTRO_KEY) ?? "", "1") === "1";
+  const [guide, setGuide] = useState<string[] | null>(null);
+
+  const open = openStages(stamps);
+  /** Furthest route index the player may walk to. */
+  const reach = STOPS[Math.min(open, STOPS.length) - 1];
+
+  const savedSpot = useStored(() => readSession(POS_KEY), "0");
+  const startIdx = Math.min(Math.max(Number(savedSpot) || DOCK, 0), reach);
+  const [spot, setSpot] = useState<number | null>(null);
+  const atIdx = spot ?? startIdx;
+  const [pos, setPos] = useState<Point | null>(null);
+  const where = pos ?? ROUTE[atIdx];
+  const posRef = useRef(where);
   useEffect(() => {
-    posRef.current = pos;
-  }, [pos]);
+    posRef.current = where;
+  }, [where]);
+  const [walkPath, setWalkPath] = useState<number[] | null>(null);
+  const [facing, setFacing] = useState<1 | -1>(-1);
 
-  const [target, setTarget] = useState<(Point & { place: number | null }) | null>(null);
-  const [facing, setFacing] = useState<1 | -1>(1);
+  const [muted, setMuted] = useState(false);
   const [prompt, setPrompt] = useState<number | null>(null);
   const [bubble, setBubble] = useState<string | null>(null);
-  const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const landRef = useRef<SVGPathElement>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [ripples, setRipples] = useState<(Point & { id: number })[]>([]);
+  const [sheet, setSheet] = useState<"closet" | "book" | "color" | "card" | null>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const say = useCallback((text: string) => {
-    setBubble(text);
-    if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
-    bubbleTimer.current = setTimeout(() => setBubble(null), 1800);
+  const later = useCallback((fn: () => void, ms: number) => {
+    timers.current.push(setTimeout(fn, ms));
   }, []);
-  useEffect(
-    () => () => {
-      if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
-    },
-    []
-  );
-
-  const walkTo = useCallback(
-    (point: Point, place: number | null) => {
-      setPrompt(null);
-      setBubble(null);
-      const dx = point.x - posRef.current.x;
-      if (Math.abs(dx) > 1) setFacing(dx > 0 ? 1 : -1);
-      setTarget({ ...point, place });
-    },
-    []
-  );
-
-  const onLand = useCallback((x: number, y: number) => {
-    const land = landRef.current;
-    if (!land || typeof land.isPointInFill !== "function") return true;
-    return land.isPointInFill(new DOMPoint(x, y));
-  }, []);
-
-  // Walk one step a frame toward the target.
   useEffect(() => {
-    if (!target) return;
+    const list = timers.current;
+    return () => list.forEach(clearTimeout);
+  }, []);
+
+  const play = useCallback(
+    (fn: () => void) => {
+      if (!muted) fn();
+    },
+    [muted]
+  );
+
+  const say = useCallback(
+    (text: string) => {
+      setBubble(text);
+      later(() => setBubble((b) => (b === text ? null : b)), 2000);
+    },
+    [later]
+  );
+  const showToast = useCallback(
+    (text: string) => {
+      setToast(text);
+      later(() => setToast((t) => (t === text ? null : t)), 2400);
+    },
+    [later]
+  );
+
+  // First visit: the guide introduces the island.
+  const showIntro = !introSeen && guide === null && toCelebrate.length === 0;
+  const guideNow = guide ?? (showIntro ? guideLines(stamps, card, true) : null);
+
+  const isUnlocked = useCallback(
+    (need: Need | undefined) => {
+      if (!need) return true;
+      if (need === "bags") return foundBags.length >= BAG_COUNT;
+      if (need === "card") return card;
+      return stamps.includes(need);
+    },
+    [foundBags.length, card, stamps]
+  );
+
+  // Keep the character in view: jump there on arrival, follow while walking.
+  const follow = useCallback((p: Point, smooth: boolean) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const box = map.getBoundingClientRect();
+    const top = Math.max(0, window.scrollY + box.top + (p.y / MAP_H) * box.height - window.innerHeight * 0.5);
+    window.scrollTo({ top: smooth ? window.scrollY + (top - window.scrollY) * 0.08 : top });
+  }, []);
+  // Runs again once the saved spot is read on the client.
+  useEffect(() => {
+    if (spot === null) follow(ROUTE[startIdx], false);
+  }, [follow, startIdx, spot]);
+
+  const arrive = useCallback(
+    (idx: number) => {
+      writeSession(POS_KEY, String(idx));
+      const stage = STOPS.indexOf(idx);
+      if (stage < 0) return;
+      if (stage === STAGES.length) {
+        if (!card) {
+          receiveCard();
+          setCardNow(true);
+          play(sound.win);
+        }
+        setSheet("card");
+      } else setPrompt(stage);
+    },
+    [card, play]
+  );
+
+  // Walk along the route, one waypoint after another.
+  useEffect(() => {
+    if (!walkPath || walkPath.length === 0) return;
     let last = performance.now();
+    let queue = walkPath;
     let raf = requestAnimationFrame(function step(now) {
       const dt = Math.min(now - last, 50) / 1000;
       last = now;
       const cur = posRef.current;
-      const dx = target.x - cur.x;
-      const dy = target.y - cur.y;
+      const goal = ROUTE[queue[0]];
+      const dx = goal.x - cur.x;
+      const dy = goal.y - cur.y;
       const dist = Math.hypot(dx, dy);
       const stride = SPEED * dt;
+      if (Math.abs(dx) > 0.5) setFacing(dx > 0 ? 1 : -1);
+      let next: Point;
       if (dist <= stride) {
-        const end = { x: target.x, y: target.y };
-        posRef.current = end;
-        setMovedPos(end);
-        setTarget(null);
-        writeSession(POS_KEY, JSON.stringify(end));
-        const near = target.place ?? PLACES.findIndex((p) => Math.hypot(door(p).x - end.x, door(p).y - end.y) < NEAR);
-        if (near !== null && near >= 0) {
-          if (PLACES[near].href) setPrompt(near);
-          else say("這裡還在蓋，敬請期待！");
+        next = goal;
+        const reached = queue[0];
+        setSpot(reached);
+        queue = queue.slice(1);
+        if (queue.length === 0) {
+          posRef.current = next;
+          setPos(next);
+          setWalkPath(null);
+          arrive(reached);
+          return;
         }
-        return;
+      } else {
+        next = { x: cur.x + (dx / dist) * stride, y: cur.y + (dy / dist) * stride };
       }
-      const next = { x: cur.x + (dx / dist) * stride, y: cur.y + (dy / dist) * stride };
       posRef.current = next;
-      setMovedPos(next);
+      setPos(next);
+      follow(next, true);
       raf = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(raf);
-  }, [target, say]);
+  }, [walkPath, arrive, follow]);
 
-  const onMapTap = (e: React.PointerEvent<HTMLDivElement>) => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const box = svg.getBoundingClientRect();
-    const x = ((e.clientX - box.left) / box.width) * W;
-    const y = ((e.clientY - box.top) / box.height) * H;
-    const place = placeAt(x, y);
-    if (place !== null) return walkTo(door(PLACES[place]), place);
-    if (!onLand(x, y)) return say("那邊是海，過不去喔！");
-    walkTo({ x, y }, null);
+  const walkTo = (target: number) => {
+    setPrompt(null);
+    setBubble(null);
+    if (target > reach) {
+      say("要先過前面的關卡，才能往前走喔！");
+      target = reach;
+    }
+    // Interrupting a walk starts again from the last waypoint passed.
+    const from = atIdx;
+    if (target === from) {
+      if (walkPath) setWalkPath([target]);
+      else arrive(target);
+      return;
+    }
+    const path: number[] = [];
+    if (target > from) for (let i = from + 1; i <= target; i++) path.push(i);
+    else for (let i = from - 1; i >= target; i--) path.push(i);
+    setWalkPath(path);
   };
 
-  // Arrow keys walk a short way, for players on a computer.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (showCloset || showColorMode) return;
-      const step: Record<string, Point> = {
-        ArrowLeft: { x: -36, y: 0 },
-        ArrowRight: { x: 36, y: 0 },
-        ArrowUp: { x: 0, y: -36 },
-        ArrowDown: { x: 0, y: 36 },
-      };
-      const d = step[e.key];
-      if (!d) return;
-      e.preventDefault();
-      const next = { x: posRef.current.x + d.x, y: posRef.current.y + d.y };
-      if (onLand(next.x, next.y)) walkTo(next, null);
-      else say("那邊是海，過不去喔！");
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onLand, say, showCloset, showColorMode, walkTo]);
+  const mapPoint = (e: React.PointerEvent): Point | null => {
+    const map = mapRef.current;
+    if (!map) return null;
+    const box = map.getBoundingClientRect();
+    return { x: ((e.clientX - box.left) / box.width) * MAP_W, y: ((e.clientY - box.top) / box.height) * MAP_H };
+  };
 
-  const promptPlace = prompt === null ? null : PLACES[prompt];
-  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+  const poke = (el: Element, cls: string) => {
+    el.classList.remove(cls);
+    // Reading layout restarts the animation even if it is still running.
+    void el.getBoundingClientRect();
+    el.classList.add(cls);
+    later(() => el.classList.remove(cls), 800);
+  };
 
-  // Buildings nearer the bottom are drawn over the character, and vice versa.
-  const buildings = (front: boolean) =>
-    PLACES.map((p, i) => {
-      if (p.y + 22 > pos.y !== front) return null;
-      const Art = ART[i];
-      return (
-        <g key={p.place} transform={`translate(${p.x} ${p.y})`} opacity={p.href ? 1 : 0.85}>
-          <Art />
-        </g>
-      );
+  const onMapTap = (e: React.PointerEvent) => {
+    const p = mapPoint(e);
+    if (!p) return;
+    const hit = (e.target as Element).closest("[data-kind]");
+    const kind = hit?.getAttribute("data-kind");
+    if (kind === "bag") {
+      const next = collectBag(Number(hit!.getAttribute("data-bag")));
+      setBags(next);
+      play(sound.match);
+      showToast(next.length >= BAG_COUNT ? `找齊 ${BAG_COUNT} 個福袋！解鎖「彩虹氣球」` : `撿到福袋！（${next.length}/${BAG_COUNT}）`);
+      return;
+    }
+    if (kind === "tree") {
+      play(sound.click);
+      return poke(hit!, "isle-shake");
+    }
+    if (kind === "boat") return poke(hit!, "isle-boat-rock");
+    if (kind === "npc") return setGuide(guideLines(stamps, card, false));
+    if (kind === "building") return walkTo(STOPS[Number(hit!.getAttribute("data-stop"))]);
+    if (kind === "sea") {
+      const id = Date.now();
+      setRipples((r) => [...r, { ...p, id }]);
+      later(() => setRipples((r) => r.filter((x) => x.id !== id)), 900);
+      return;
+    }
+    // Anywhere else on land: walk to the nearest point on the route.
+    let best = 0;
+    ROUTE.forEach((r, i) => {
+      if (Math.hypot(r.x - p.x, r.y - p.y) < Math.hypot(ROUTE[best].x - p.x, ROUTE[best].y - p.y)) best = i;
     });
+    walkTo(best);
+  };
+
+  const closeGuide = () => {
+    if (!introSeen) writePref(INTRO_KEY, "1");
+    setGuide([]);
+  };
+
+  const pct = (n: number, of: number) => `${(n / of) * 100}%`;
+  const walking = walkPath !== null;
+  const stagePlace = prompt === null ? null : STAGES[prompt];
+
+  // Buildings below the character are drawn in front of it.
+  const building = (i: number) => {
+    const b = BUILDINGS[i];
+    const locked = i >= open;
+    const art = i === 0 ? <Plaza /> : i === 1 ? <Workshop /> : i === 2 ? <Station /> : <WishTree open={!locked} done={card} />;
+    return (
+      <g key={i} transform={`translate(${b.x} ${b.y})`}>
+        <g data-kind="building" data-stop={i} className={locked ? "isle-locked" : ""}>
+          {art}
+        </g>
+      </g>
+    );
+  };
+  const order = [0, 1, 2, 3];
+  const behind = order.filter((i) => BUILDINGS[i].y + 22 <= where.y);
+  const front = order.filter((i) => BUILDINGS[i].y + 22 > where.y);
+
+  const routeD = (from: number, to: number) =>
+    ROUTE.slice(from, to + 1)
+      .map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`)
+      .join("");
+
+  const celebrateStage = toCelebrate.length ? STAGES.findIndex((s) => s.id === toCelebrate[toCelebrate.length - 1]) : -1;
+  const finishCelebration = () => {
+    markStampsSeen();
+    setCelebrated(true);
+  };
 
   return (
-    <div data-color-mode={colorMode} className="min-h-dvh w-full touch-manipulation select-none bg-slate-100">
-      <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center p-3">
-        <header className="mb-3 text-center">
-          <h1 className="text-3xl font-extrabold tracking-wide text-slate-800">慈濟島</h1>
-          <p className="mt-1 text-sm text-slate-600">點地圖讓小人走過去，走到門口就能進去玩</p>
-        </header>
-
-        <div
-          className="relative w-full cursor-pointer overflow-hidden rounded-3xl shadow-xl ring-1 ring-slate-200"
-          style={{ aspectRatio: `${W} / ${H}` }}
-          onPointerDown={onMapTap}
-        >
-          <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
-            <rect width={W} height={H} style={{ fill: "var(--isle-sea)" }} />
-            {[
-              [30, 40],
-              [300, 30],
-              [20, 500],
-              [310, 495],
-              [170, 515],
-            ].map(([x, y]) => (
-              <path key={`${x}-${y}`} d={`M${x} ${y}q8 -6 16 0t16 0`} fill="none" style={{ stroke: "var(--isle-wave)" }} strokeWidth={2.5} strokeLinecap="round" className="isle-wave" />
+    <div data-color-mode={colorMode} className="min-h-dvh w-full touch-manipulation bg-[var(--isle-sea)] select-none">
+      {/* Top bar: progress at a glance. */}
+      <header className="sticky top-0 z-30 bg-white/95 shadow-md backdrop-blur">
+        <div className="mx-auto flex max-w-md items-center justify-between gap-2 px-3 py-2">
+          <h1 className="text-xl font-extrabold tracking-wide text-slate-800">慈濟島</h1>
+          <button
+            onClick={() => setSheet("book")}
+            className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 active:scale-95"
+            aria-label={`集章冊，已蓋 ${stamps.length} 個印章`}
+          >
+            {STAGES.map((s) => (
+              <span
+                key={s.id}
+                className={`h-4 w-4 rounded-full border-2 ${stamps.includes(s.id) ? "border-red-600 bg-red-500" : "border-dashed border-slate-400"}`}
+              />
             ))}
-            <path d={ISLAND} transform="translate(180 262) scale(1.07) translate(-180 -262)" style={{ fill: "var(--isle-sand)" }} />
-            <path ref={landRef} d={ISLAND} style={{ fill: "var(--isle-grass)" }} stroke="#334155" strokeWidth={2} />
+            <span className="ml-0.5 text-sm font-extrabold text-slate-700 tabular-nums">
+              {stamps.length}/{STAGES.length}
+            </span>
+          </button>
+          <span
+            className="flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1.5 text-sm font-extrabold text-red-700 tabular-nums"
+            aria-label={`福袋 ${foundBags.length} 個`}
+          >
+            <svg viewBox="-10 -12 20 22" className="h-4 w-4" aria-hidden="true">
+              <Bag />
+            </svg>
+            {foundBags.length}/{BAG_COUNT}
+          </span>
+          <button
+            onClick={() => setMuted((m) => !m)}
+            aria-label={muted ? "開啟音效" : "關閉音效"}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-95"
+          >
+            {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-md pb-20">
+        <div ref={mapRef} className="relative w-full" style={{ aspectRatio: `${MAP_W} / ${MAP_H}` }} onPointerDown={onMapTap}>
+          <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
+            <Terrain />
+            {/* The route: soft dirt under stepping stones; the locked part is faded. */}
+            <path d={routeD(0, reach)} fill="none" style={{ stroke: "var(--isle-path)" }} strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" />
             <path
-              d="M108 182C150 205 200 205 258 237M108 182C100 240 100 290 110 362M110 362C160 377 200 397 252 412M258 237C262 300 258 345 252 412"
+              d={routeD(0, reach)}
               fill="none"
-              style={{ stroke: "var(--isle-path)" }}
-              strokeWidth={9}
+              style={{ stroke: "var(--isle-stone)" }}
+              strokeWidth={7}
               strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray="0.1 13"
             />
-            <Tree x={70} y={250} />
-            <Tree x={86} y={268} r={7} />
-            <Tree x={300} y={300} />
-            <Tree x={196} y={110} r={8} />
-            <Tree x={214} y={124} r={6} />
-            <Tree x={180} y={440} r={8} />
-            <Tree x={300} y={150} r={7} />
-            {/* A small boat, so it reads as an island at a glance. */}
-            <g transform="translate(40 470)">
-              <path d="M-16 0h32l-6 9h-20z" fill="#b45309" stroke="#334155" strokeWidth={1.5} strokeLinejoin="round" />
-              <path d="M0 0v-22l12 18z" fill="#ffffff" stroke="#334155" strokeWidth={1.5} strokeLinejoin="round" />
+            {reach < ROUTE.length - 1 && (
+              <path
+                d={routeD(reach, ROUTE.length - 1)}
+                fill="none"
+                stroke="#ffffff"
+                strokeOpacity={0.6}
+                strokeWidth={5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray="2 10"
+              />
+            )}
+            {/* Bridge over the river. */}
+            <g transform="translate(184 410) rotate(-62)">
+              <rect x="-17" y="-9" width="34" height="18" rx="2" fill="#c08a52" stroke="#2f3b4c" strokeWidth={1.6} />
+              {[-11, -4, 3, 10].map((x) => (
+                <path key={x} d={`M${x} -9v18`} stroke="#2f3b4c" strokeWidth={0.9} />
+              ))}
+              <path d="M-17 -9h34M-17 9h34" stroke="#7c5a3a" strokeWidth={3} />
             </g>
-            {buildings(false)}
-            <g transform={`translate(${pos.x} ${pos.y}) scale(0.95)`}>
-              <Avatar look={look} walking={target !== null} facing={facing} />
+            <Scenery />
+            {BAGS.map((b, i) =>
+              foundBags.includes(i) ? null : (
+                <g key={i} transform={`translate(${b.x} ${b.y})`}>
+                  <g data-kind="bag" data-bag={i}>
+                    <Bag />
+                  </g>
+                </g>
+              )
+            )}
+            <Boat rocking={false} />
+            {behind.map(building)}
+            {/* The guide at the dock. */}
+            <g transform={`translate(${NPC.x} ${NPC.y}) scale(0.95)`}>
+              <g data-kind="npc">
+                <Avatar look={GUIDE_LOOK} facing={1} />
+                <circle cx="0" cy="-30" r="34" fill="transparent" />
+                <g transform="translate(8 -80)">
+                  <g className="isle-bounce">
+                    <circle r="8" fill="#facc15" stroke="#2f3b4c" strokeWidth={1.4} />
+                    <text y="4.5" textAnchor="middle" fontSize="12" fontWeight="900" fill="#2f3b4c">
+                      !
+                    </text>
+                  </g>
+                </g>
+              </g>
             </g>
-            {buildings(true)}
+            <g transform={`translate(${where.x} ${where.y})`}>
+              <Avatar look={look} walking={walking} facing={facing} />
+            </g>
+            {front.map(building)}
+            {ripples.map((r) => (
+              <circle key={r.id} cx={r.x} cy={r.y} r="4" fill="none" stroke="#ffffff" strokeWidth={2} className="isle-ripple" />
+            ))}
+            <Clouds />
           </svg>
 
-          {PLACES.map((p, i) => (
-            // Only the label itself takes taps; the box around it is just for placing it.
-            <div
-              key={p.place}
-              className="pointer-events-none absolute flex -translate-x-1/2 flex-col items-center justify-end"
-              style={{ left: pct(p.x, W), top: pct(p.y - 96, H), width: "34%", height: pct(52, H) }}
-            >
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => walkTo(door(p), i)}
-                aria-label={p.href ? `走去${p.place}，玩${p.game}` : `${p.place}：${p.game}`}
-                className={`pointer-events-auto rounded-xl px-2.5 py-1 text-center shadow-md transition active:scale-95 ${p.href ? "bg-white" : "bg-white/80"}`}
+          {/* Stage signs: the main way to pick where to go. */}
+          {STOPS.map((stop, i) => {
+            const b = BUILDINGS[i];
+            const locked = i >= open;
+            const summit = i === STAGES.length;
+            const done = summit ? card : stamps.includes(STAGES[i].id);
+            return (
+              <div
+                key={stop}
+                className="pointer-events-none absolute flex -translate-x-1/2 justify-center"
+                style={{ left: pct(b.x, MAP_W), top: pct(b.y - (summit ? 132 : 96), MAP_H), width: "50%" }}
               >
-                <span className="block text-[11px] leading-tight font-bold text-slate-500">{p.place}</span>
-                <span className={`block text-sm leading-tight font-extrabold ${p.href ? "text-slate-800" : "text-slate-500"}`}>{p.game}</span>
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => walkTo(stop)}
+                  className={`pointer-events-auto flex items-center gap-2 rounded-2xl px-2.5 py-1.5 text-left shadow-lg ring-1 ring-black/5 transition active:scale-95 ${
+                    locked ? "bg-white/80" : "bg-white"
+                  }`}
+                  aria-label={
+                    summit
+                      ? `山頂心願大樹${locked ? "，集滿印章才能上去" : ""}`
+                      : `第 ${i + 1} 關 ${STAGES[i].place}，${STAGES[i].game}${done ? "，已過關" : locked ? "，還沒開放" : ""}`
+                  }
+                >
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
+                      done ? "bg-red-600 text-white" : locked ? "bg-slate-200 text-slate-500" : "bg-amber-500 text-slate-900"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {done ? "✓" : locked ? "🔒" : summit ? "★" : i + 1}
+                  </span>
+                  <span>
+                    <span className={`block text-[11px] leading-tight font-bold ${locked ? "text-slate-400" : "text-slate-500"}`}>
+                      {summit ? "山頂" : `第 ${i + 1} 關・${STAGES[i].place}`}
+                    </span>
+                    <span className={`block text-sm leading-tight font-extrabold ${locked ? "text-slate-500" : "text-slate-800"}`}>
+                      {summit ? "心願大樹" : STAGES[i].game}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            );
+          })}
 
           {bubble && (
             <div
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
-              style={{ left: pct(pos.x, W), top: pct(pos.y - 58, H) }}
+              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full"
+              style={{ left: pct(Math.min(Math.max(where.x, 100), MAP_W - 100), MAP_W), top: pct(where.y - 68, MAP_H) }}
               role="status"
             >
-              <span className="block rounded-xl bg-white px-3 py-1.5 text-sm font-bold whitespace-nowrap text-slate-800 shadow-lg ring-1 ring-slate-200">
+              <span className="bubble-pop block rounded-xl bg-white px-3 py-1.5 text-sm font-bold whitespace-nowrap text-slate-800 shadow-lg ring-1 ring-slate-200">
                 {bubble}
               </span>
             </div>
           )}
-
-          {promptPlace && (
-            <div
-              className="absolute inset-x-3 bottom-3 rounded-2xl bg-white p-4 text-center shadow-xl ring-1 ring-slate-200"
-              onPointerDown={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-label={`${promptPlace.place}`}
-            >
-              <p className="text-xs font-bold text-slate-500">{promptPlace.place}</p>
-              <p className="mt-0.5 text-lg font-extrabold text-slate-800">要進去玩「{promptPlace.game}」嗎？</p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <button onClick={() => setPrompt(null)} className="rounded-full bg-slate-100 py-2.5 font-bold text-slate-700 active:scale-95">
-                  再逛逛
-                </button>
-                <Link href={promptPlace.href!} className="rounded-full bg-amber-500 py-2.5 font-extrabold text-slate-900 active:scale-95">
-                  進去玩
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            onClick={() => setShowCloset(true)}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-white py-3 font-extrabold text-slate-800 shadow-md ring-1 ring-slate-200 transition active:scale-95"
-          >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden="true">
-              <path d="M8 3l4 3 4-3 5 4-3 4-2-1v11H8V10l-2 1-3-4z" />
-            </svg>
-            換衣服
-          </button>
-          <button
-            onClick={() => setShowColorMode(true)}
-            className="flex items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-bold text-slate-600 shadow-md ring-1 ring-slate-200 transition active:scale-95"
-          >
-            <EyeIcon className="h-5 w-5" />
-            色弱色盲模式
-          </button>
         </div>
       </main>
-      {showCloset && (
+
+      {toast && (
+        <div className="pointer-events-none fixed inset-x-0 top-16 z-40 flex justify-center px-4" role="status">
+          <span className="bubble-pop rounded-full bg-red-600 px-4 py-2 text-sm font-extrabold text-white shadow-lg">{toast}</span>
+        </div>
+      )}
+
+      {/* Bottom bar. */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 bg-white/95 shadow-[0_-4px_12px_rgb(0_0_0/0.08)] backdrop-blur" aria-label="島上功能">
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-1 px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))]">
+          {[
+            { label: "集章冊", icon: "📖", onClick: () => setSheet("book") },
+            { label: "換衣服", icon: "👕", onClick: () => setSheet("closet") },
+            { label: "問阿福", icon: "💬", onClick: () => setGuide(guideLines(stamps, card, false)) },
+            { label: "色彩模式", icon: null, onClick: () => setSheet("color") },
+          ].map((b) => (
+            <button
+              key={b.label}
+              onClick={b.onClick}
+              className="flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-slate-700 active:scale-95 active:bg-slate-100"
+            >
+              <span className="flex h-6 items-center text-xl leading-none" aria-hidden="true">
+                {b.icon ?? <EyeIcon className="h-6 w-6" />}
+              </span>
+              <span className="text-xs font-bold">{b.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {stagePlace && prompt !== null && (
+        <Sheet title={`第 ${prompt + 1} 關・${stagePlace.place}`} onClose={() => setPrompt(null)}>
+          <div className="mt-3 flex items-center gap-4 rounded-2xl bg-amber-50 p-4">
+            <Stamp place={stagePlace.place} faded={!stamps.includes(stagePlace.id)} />
+            <div className="text-sm leading-relaxed text-slate-700">
+              <p className="text-lg font-extrabold text-slate-800">{stagePlace.game}</p>
+              <p>
+                過關條件：<b>{stagePlace.goal}</b>
+              </p>
+              <p>
+                過關獎勵：<b>{stagePlace.reward}</b>
+              </p>
+            </div>
+          </div>
+          {stamps.includes(stagePlace.id) && <p className="mt-2 text-center text-sm font-bold text-red-600">已經過關囉！還可以再玩</p>}
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button onClick={() => setPrompt(null)} className="rounded-full bg-slate-100 py-3 font-bold text-slate-700 active:scale-95">
+              再逛逛
+            </button>
+            <Link href={stagePlace.href} className="rounded-full bg-amber-500 py-3 text-center font-extrabold text-slate-900 active:scale-95">
+              進去挑戰
+            </Link>
+          </div>
+        </Sheet>
+      )}
+
+      {sheet === "book" && (
+        <Sheet title="集章冊" onClose={() => setSheet(null)}>
+          <ul className="mt-3 space-y-3">
+            {STAGES.map((s, i) => {
+              const done = stamps.includes(s.id);
+              const locked = i >= open;
+              return (
+                <li key={s.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <Stamp place={s.place} faded={!done} size={56} />
+                  <div className="min-w-0 flex-1 text-sm leading-snug text-slate-700">
+                    <p className="font-extrabold text-slate-800">
+                      第 {i + 1} 關・{s.game}
+                    </p>
+                    <p>過關條件：{s.goal}</p>
+                    <p>獎勵：{s.reward}</p>
+                    <p className={`mt-0.5 font-bold ${done ? "text-red-600" : locked ? "text-slate-400" : "text-amber-700"}`}>
+                      {done ? "✓ 已過關" : locked ? "🔒 先完成前一關" : "挑戰中"}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+            <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center">
+                <svg viewBox="-12 -14 24 26" className="h-12 w-12" aria-hidden="true">
+                  <Bag />
+                </svg>
+              </span>
+              <div className="text-sm leading-snug text-slate-700">
+                <p className="font-extrabold text-slate-800">
+                  找福袋 {foundBags.length}/{BAG_COUNT}
+                </p>
+                <p>找齊獎勵：彩虹氣球</p>
+              </div>
+            </li>
+          </ul>
+          <div className="mt-4 rounded-2xl border-2 border-dashed border-amber-300 p-3 text-center text-sm text-slate-700">
+            {card ? (
+              <button onClick={() => setSheet("card")} className="font-extrabold text-sky-800 underline underline-offset-4">
+                看我的通關賀卡
+              </button>
+            ) : (
+              <>
+                集滿 {STAGES.length} 個印章，走到山頂心願大樹，就能領取<b>通關賀卡</b>
+              </>
+            )}
+          </div>
+          <button onClick={() => setSheet(null)} className="mt-4 w-full rounded-full bg-amber-500 py-3 font-extrabold text-slate-900 active:scale-95">
+            關閉
+          </button>
+        </Sheet>
+      )}
+
+      {sheet === "card" && (
+        <Sheet title="通關賀卡" onClose={() => setSheet(null)}>
+          <div className="relative mt-3 overflow-hidden rounded-2xl border-4 border-double border-amber-400 bg-gradient-to-b from-amber-50 to-white p-4 text-center">
+            <p className="text-sm font-bold tracking-[0.3em] text-amber-700">慈濟島</p>
+            <p className="mt-1 text-2xl font-extrabold text-red-700">闖關成功</p>
+            <svg viewBox="-36 -80 72 84" className="mx-auto mt-2 h-32" aria-hidden="true">
+              <Avatar look={{ ...look, accessory: "medal" }} />
+            </svg>
+            <div className="mt-2 flex justify-center gap-2">
+              {STAGES.map((s) => (
+                <Stamp key={s.id} place={s.place} size={52} />
+              ))}
+            </div>
+            <p className="mt-3 text-sm leading-relaxed font-bold text-slate-700">恭喜你走完慈濟島三個關卡，把滿滿的福氣帶回家！</p>
+            <p className="mt-2 text-xs text-slate-500">{new Date().toLocaleDateString("zh-TW")}</p>
+          </div>
+          <p className="mt-3 text-center text-sm text-slate-600">可以截圖留念喔！也解鎖了配件「通關金牌」。</p>
+          <button onClick={() => setSheet(null)} className="mt-4 w-full rounded-full bg-amber-500 py-3 font-extrabold text-slate-900 active:scale-95">
+            太好了
+          </button>
+        </Sheet>
+      )}
+
+      {sheet === "closet" && (
         <Closet
           look={look}
-          onClose={() => setShowCloset(false)}
+          isUnlocked={isUnlocked}
+          onClose={() => setSheet(null)}
           onDone={(next) => {
             setPickedLook(next);
             writePref(LOOK_KEY, JSON.stringify(next));
-            setShowCloset(false);
+            setSheet(null);
           }}
         />
       )}
-      {showColorMode && (
+
+      {sheet === "color" && (
         <ColorModeModal
           mode={colorMode}
           onChange={(mode) => {
             setPickedMode(mode);
             writePref(COLOR_MODE_KEY, mode);
           }}
-          onClose={() => setShowColorMode(false)}
+          onClose={() => setSheet(null)}
         />
+      )}
+
+      {celebrateStage >= 0 && (
+        <Sheet title="過關囉！" onClose={finishCelebration}>
+          <div className="mt-4 flex flex-col items-center text-center">
+            <div className="stamp-slam">
+              <Stamp place={STAGES[celebrateStage].place} size={110} />
+            </div>
+            <p className="mt-4 text-lg font-extrabold text-slate-800">得到「{STAGES[celebrateStage].place}」印章！</p>
+            <p className="mt-1 text-sm text-slate-600">
+              解鎖：<b>{STAGES[celebrateStage].reward}</b>（到「換衣服」試穿）
+            </p>
+            <p className="mt-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-700">
+              {open > STAGES.length ? "印章集滿了！快去山頂心願大樹領通關賀卡！" : `第 ${open} 關「${STAGES[open - 1].place}」開放了！`}
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              finishCelebration();
+              play(sound.click);
+            }}
+            className="mt-5 w-full rounded-full bg-amber-500 py-3 font-extrabold text-slate-900 active:scale-95"
+          >
+            太好了
+          </button>
+        </Sheet>
+      )}
+
+      {guideNow && guideNow.length > 0 && !sheet && prompt === null && celebrateStage < 0 && (
+        <Dialogue key={guideNow.join("|")} lines={guideNow} onDone={closeGuide} />
       )}
     </div>
   );

@@ -10,6 +10,7 @@ import QuizModal from "./QuizModal";
 import RankBadge from "./RankBadge";
 import RegisterModal from "./RegisterModal";
 import ShareModal from "./ShareModal";
+import StampEarned from "./StampEarned";
 import StartScreen from "./StartScreen";
 import { EyeIcon, QuestionIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
 import {
@@ -25,6 +26,7 @@ import {
 import { fetchBoard, submitResult, type BoardData } from "../lib/entries";
 import { QUESTIONS } from "../lib/questions";
 import { rankFor } from "../lib/rank";
+import { earnStamp } from "../lib/island";
 import { COLOR_MODE_KEY, readPref, writePref } from "../lib/prefs";
 import { sound } from "../lib/sound";
 
@@ -462,6 +464,8 @@ export default function MatchGame() {
   const [score, setScore] = useState(0);
   const [gameStatus, setGameStatus] = useState<"playing" | "won" | "lost">("playing");
   const [muted, setMuted] = useState(false);
+  /** True right after this win earned the 慈濟島 stamp for the first time. */
+  const [newStamp, setNewStamp] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [ready, setReady] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
@@ -647,6 +651,7 @@ export default function MatchGame() {
         () => {}
       );
       setGameStatus("won");
+      setNewStamp(earnStamp("match"));
       play(sound.win);
     } else if (finalTray.length >= TRAY_SIZE || isDeadlocked(newBoard, finalTray, newStorage)) {
       setGameStatus("lost");
@@ -1094,6 +1099,7 @@ export default function MatchGame() {
               entryBoard={entryBoard}
               onRegister={() => setShowRegister(true)}
               onLeaderboard={openLeaderboard}
+              newStamp={newStamp && gameStatus === "won"}
             />
           )}
           {showShare && <ShareModal challenge={{ level, seed, result }} onClose={() => setShowShare(false)} />}
@@ -1309,7 +1315,9 @@ function ResultModal({
   entryBoard,
   onRegister,
   onLeaderboard,
+  newStamp,
 }: {
+  newStamp: boolean;
   status: "won" | "lost";
   score: number;
   cleared: number;
@@ -1334,6 +1342,7 @@ function ResultModal({
         </div>
         <h2 className="text-2xl font-extrabold text-blue-900">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
         <p className="mt-1 text-sm text-blue-600">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
+        {newStamp && <StampEarned place="喜氣廣場" />}
         {rows && result && rival ? (
           <div className="mt-3 rounded-xl bg-amber-50 p-3">
             <p className="text-lg font-extrabold text-slate-800">{OUTCOME_TEXT[compareResults(result, rival)]}</p>

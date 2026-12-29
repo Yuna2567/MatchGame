@@ -22,7 +22,9 @@ import {
   type Board,
   type Piece,
 } from "../lib/blocks";
+import { BLOCKS_GOAL_LINES, earnStamp } from "../lib/island";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
+import StampEarned from "./StampEarned";
 import { sound } from "../lib/sound";
 
 const BEST_KEY = "blockgame:best";
@@ -159,6 +161,8 @@ export default function BlockGame() {
   const [muted, setMuted] = useState(false);
   const [best, setBest] = useState(0);
   const [newBest, setNewBest] = useState(false);
+  /** Set when this game earned the 慈濟島 stamp; shown at game over. */
+  const [newStamp, setNewStamp] = useState(false);
   const [blessing, setBlessing] = useState<string | null>(null);
   const [, setFrame] = useState(0);
   // Placeholder until the first start: random numbers can't be drawn while
@@ -216,6 +220,7 @@ export default function BlockGame() {
     const n = result.cleared.length;
     if (n > 0) {
       g.lines += n;
+      if (g.lines >= BLOCKS_GOAL_LINES && earnStamp("blocks")) setNewStamp(true);
       g.score += linePoints(n, level);
       g.flash += 1;
       play(n >= 4 ? sound.win : sound.match);
@@ -372,6 +377,7 @@ export default function BlockGame() {
     game.current = newGame();
     setBlessing(null);
     setNewBest(false);
+    setNewStamp(false);
     play(sound.click);
     go("playing");
     // Restarting mid-game keeps the screen at "playing", so draw explicitly.
@@ -579,6 +585,7 @@ export default function BlockGame() {
                   <p className="text-sm text-slate-600">
                     消了 {g.lines} 行・第 {level} 級
                   </p>
+                  {newStamp && <StampEarned place="福氣工坊" />}
                   {newBest ? (
                     <p className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600">新紀錄！</p>
                   ) : (

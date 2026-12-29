@@ -6,7 +6,9 @@ import ColorModeModal from "./ColorModeModal";
 import { BinArt, ItemArt } from "./recycleIcons";
 import type { ColorMode } from "./icons";
 import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import { RECYCLE_GOAL_RIGHT, earnStamp } from "../lib/island";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
+import StampEarned from "./StampEarned";
 import {
   BINS,
   POINTS,
@@ -48,6 +50,7 @@ export default function RecycleGame() {
   const [newRecord, setNewRecord] = useState<number | null>(null);
   const best = Math.max(savedBest, newRecord ?? 0);
   const [newBest, setNewBest] = useState(false);
+  const [newStamp, setNewStamp] = useState(false);
   const [queue, setQueue] = useState<Item[]>([]);
   const [score, setScore] = useState(0);
   const [right, setRight] = useState(0);
@@ -67,6 +70,7 @@ export default function RecycleGame() {
 
   const finish = useCallback(() => {
     play(sound.win);
+    setNewStamp(right >= RECYCLE_GOAL_RIGHT && earnStamp("recycle"));
     const previous = Number(readPref(BEST_KEY)) || 0;
     if (score > previous) {
       writePref(BEST_KEY, String(score));
@@ -76,7 +80,7 @@ export default function RecycleGame() {
       setNewBest(false);
     }
     setScreen("over");
-  }, [play, score]);
+  }, [play, score, right]);
   // The clock calls the latest finish(), which knows the final score.
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -256,6 +260,7 @@ export default function RecycleGame() {
         <p className="mt-1 text-sm text-slate-600">
           答對 {right} 題・共 {asked} 題
         </p>
+        {newStamp && <StampEarned place="環保站" />}
         {newBest ? (
           <p className="mx-auto mt-2 w-fit rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-600">新紀錄！</p>
         ) : (

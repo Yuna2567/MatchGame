@@ -306,3 +306,79 @@ body {
   .avatar-walk .avatar-leg-l, .avatar-walk .avatar-leg-r,
   .avatar-walk .avatar-arm-l, .avatar-walk .avatar-arm-r { animation: none; }
 }
+
+/* 慈濟島 v2: extra terrain colors. */
+:root {
+  --isle-sea-top: #5fb3e0;
+  --isle-shallow: #a5dcef;
+  --isle-hill: #8cc677;
+  --isle-hill-top: #a3d68c;
+  --isle-river: #6cc0e5;
+  --isle-forest: #2f7d4a;
+  --isle-stone: #d9c49a;
+  --isle-station-roof: #3f8f4f;
+}
+[data-color-mode="soft"] {
+  --isle-sea-top: #6aa9d6;
+  --isle-shallow: #bfdcef;
+  --isle-hill: #b3c9ad;
+  --isle-hill-top: #c4d6bf;
+  --isle-river: #7fb6dc;
+  --isle-forest: #4f6f64;
+  --isle-stone: #d8c8a6;
+  --isle-station-roof: #0072b2;
+}
+[data-color-mode="mono"] {
+  --isle-sea-top: #a8a8a8;
+  --isle-shallow: #d0d0d0;
+  --isle-hill: #dadada;
+  --isle-hill-top: #e6e6e6;
+  --isle-river: #b4b4b4;
+  --isle-forest: #6b6b6b;
+  --isle-stone: #bdbdbd;
+  --isle-station-roof: #4a4a4a;
+}
+
+.isle-cloud { animation: isle-cloud 46s linear infinite; }
+@keyframes isle-cloud { from { transform: translateX(-120px); } to { transform: translateX(420px); } }
+
+.isle-tree, .isle-boat, .isle-boat-rock, .isle-lantern, .isle-wish, .isle-bag, .isle-bounce {
+  transform-box: fill-box;
+}
+.isle-shake { transform-origin: 50% 100%; animation: isle-shake 0.6s ease-in-out; }
+@keyframes isle-shake {
+  20% { transform: rotate(-7deg); }
+  40% { transform: rotate(6deg); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(2deg); }
+}
+.isle-boat { animation: isle-boat 3s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes isle-boat { from { transform: rotate(-3deg); } to { transform: rotate(3deg) translateY(1px); } }
+.isle-boat-rock { animation: isle-boat-rock 0.7s ease-in-out; transform-origin: 50% 100%; }
+@keyframes isle-boat-rock { 25% { transform: rotate(-10deg); } 60% { transform: rotate(8deg); } }
+.isle-lantern { transform-origin: 50% 0; animation: isle-lantern 2.4s ease-in-out infinite alternate; }
+@keyframes isle-lantern { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.isle-wish { transform-origin: 50% 0; animation: isle-lantern 1.8s ease-in-out infinite alternate; }
+.isle-smoke { animation: isle-smoke 2.4s ease-out infinite; }
+@keyframes isle-smoke { from { opacity: 0.9; transform: translateY(0); } to { opacity: 0; transform: translateY(-10px); } }
+.isle-glow { animation: isle-glow 2.6s ease-in-out infinite alternate; }
+@keyframes isle-glow { from { opacity: 0.5; } to { opacity: 1; } }
+.isle-bag { animation: isle-bag 1.4s ease-in-out infinite alternate; cursor: pointer; }
+@keyframes isle-bag { to { transform: translateY(-3px); } }
+.isle-bounce { animation: isle-bag 0.7s ease-in-out infinite alternate; }
+.isle-ripple { animation: isle-ripple 0.9s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes isle-ripple { to { transform: scale(5); opacity: 0; } }
+.isle-locked { filter: grayscale(0.85); opacity: 0.6; }
+
+.sheet-in { animation: sheet-in 0.25s ease-out; }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+.bubble-pop { animation: bubble-pop 0.25s ease-out; }
+@keyframes bubble-pop { from { transform: scale(0.7); opacity: 0; } }
+.stamp-slam { animation: stamp-slam 0.55s cubic-bezier(0.3, 1.6, 0.6, 1); }
+@keyframes stamp-slam { from { transform: scale(2.4) rotate(14deg); opacity: 0; } 60% { opacity: 1; } }
+.stamp-pop { animation: bubble-pop 0.35s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .isle-cloud, .isle-shake, .isle-boat, .isle-boat-rock, .isle-lantern, .isle-wish, .isle-smoke,
+  .isle-glow, .isle-bag, .isle-bounce, .sheet-in, .bubble-pop, .stamp-slam, .stamp-pop { animation: none; }
+}
