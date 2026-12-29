@@ -7,7 +7,7 @@ const description = "方塊排滿一整行就消除！玩一局小遊戲，收�
 export const metadata: Metadata = {
   title,
   description,
-  openGraph: { title, description, siteName: "新春小遊戲", locale: "zh_TW", type: "website" },
+  openGraph: { title, description, siteName: "慈濟島", locale: "zh_TW", type: "website" },
 };
 
 export default function BlocksPage() {

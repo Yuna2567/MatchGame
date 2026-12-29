@@ -191,3 +191,83 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .block-flash { animation: none; }
 }
+
+/* 環保小達人: bin colors. Every bin also carries its name and a mark. */
+:root {
+  --bin-paper: #2563eb;
+  --bin-plastic: #f59e0b;
+  --bin-metal: #64748b;
+  --bin-glass: #10b981;
+  --bin-trash: #57534e;
+}
+[data-color-mode="soft"] {
+  --bin-paper: #0072b2;
+  --bin-plastic: #e69f00;
+  --bin-metal: #56b4e9;
+  --bin-glass: #009e73;
+  --bin-trash: #222222;
+}
+[data-color-mode="mono"] {
+  --bin-paper: #3b3b3b;
+  --bin-plastic: #6b6b6b;
+  --bin-metal: #8a8a8a;
+  --bin-glass: #4a4a4a;
+  --bin-trash: #222222;
+}
+[data-color-mode="mono"] .recycle-art {
+  filter: grayscale(1);
+}
+
+.recycle-shake {
+  animation: recycle-shake 0.4s ease-in-out;
+}
+@keyframes recycle-shake {
+  25% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+  75% { transform: translateX(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recycle-shake { animation: none; }
+}
+
+/* 慈濟島 map. */
+:root {
+  --isle-sea: #7cc7e8;
+  --isle-wave: #e0f4fb;
+  --isle-sand: #f6deb0;
+  --isle-grass: #a8d98a;
+  --isle-grass-dark: #3f8f4f;
+  --isle-tree: #4f9d5d;
+  --isle-path: #f3e3bf;
+  --isle-roof: #d9433b;
+}
+[data-color-mode="soft"] {
+  --isle-sea: #8fc1e3;
+  --isle-wave: #e6f1f9;
+  --isle-sand: #f3dcb2;
+  --isle-grass: #c9d9c4;
+  --isle-grass-dark: #0072b2;
+  --isle-tree: #6b8f80;
+  --isle-path: #f6ead0;
+  --isle-roof: #d55e00;
+}
+[data-color-mode="mono"] {
+  --isle-sea: #bdbdbd;
+  --isle-wave: #e8e8e8;
+  --isle-sand: #e2e2e2;
+  --isle-grass: #f1f1f1;
+  --isle-grass-dark: #4a4a4a;
+  --isle-tree: #8c8c8c;
+  --isle-path: #d4d4d4;
+  --isle-roof: #3b3b3b;
+}
+
+.isle-wave {
+  animation: isle-wave 3s ease-in-out infinite alternate;
+}
+@keyframes isle-wave {
+  to { transform: translateX(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .isle-wave { animation: none; }
+}

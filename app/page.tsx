@@ -1,5 +1,5 @@
-import GameHub from "./components/GameHub";
+import Island from "./components/Island";
 
 export default function Home() {
-  return <GameHub />;
+  return <Island />;
 }

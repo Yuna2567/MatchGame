@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   openGraph: {
     title,
     description,
-    siteName: "新春小遊戲",
+    siteName: "慈濟島",
     locale: "zh_TW",
     type: "website",
     images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "喜氣對對碰：三個一樣就消除，換你來挑戰！" }],

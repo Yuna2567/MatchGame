@@ -12,8 +12,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const title = "新春小遊戲";
-const description = "喜氣對對碰、福氣方塊，挑一個來玩，收下新年祝福。";
+const title = "慈濟島";
+const description = "喜氣對對碰、福氣方塊、環保小達人，來慈濟島玩小遊戲。";
 
 // The preview image comes from app/opengraph-image.png. Each game page sets
 // its own title and description.

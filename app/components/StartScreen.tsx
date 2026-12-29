@@ -72,7 +72,7 @@ export default function StartScreen({
             href="/"
             className="absolute top-3 left-3 z-20 flex h-9 items-center rounded-full bg-white px-3 text-sm font-bold text-slate-600 shadow-md transition hover:bg-slate-100 active:scale-95"
           >
-            ← 所有遊戲
+            ← 回慈濟島
           </Link>
           <button
             onClick={onToggleMute}
