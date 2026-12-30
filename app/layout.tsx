@@ -30,7 +30,7 @@ const description = "喜氣對對碰、福氣方塊、環保小達人，來慈�
 // The preview image comes from app/opengraph-image.png. Each game page sets
 // its own title and description.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://matchgame-five.vercel.app"),
+  metadataBase: new URL("https://matchgamevv.vercel.app"),
   title,
   description,
   openGraph: { title, description, siteName: title, locale: "zh_TW", type: "website" },

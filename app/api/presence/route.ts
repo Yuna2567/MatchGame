@@ -125,6 +125,8 @@ export async function POST(request: Request) {
       total: others.length,
       room,
       everyone: here.length + (me ? 0 : 1),
+      // Which list this server uses, to check the setup (no secrets).
+      shared: store !== memoryStore,
     });
   } catch {
     return fail(503, "presence unavailable");
