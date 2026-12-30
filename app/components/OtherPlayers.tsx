@@ -120,8 +120,10 @@ export function OtherPlayersLayer({ others, me }: { others: Shown[]; me?: { x: n
       x = o.x + (tries % 2 === 0 ? 1 : -1) * 14 * Math.ceil((tries + 1) / 2);
       y = o.y + 3;
     }
+    // Name tags of people close together stack upward instead of overlapping.
+    const lift = placed.filter((p) => Math.abs(p.x - x) < 46 && Math.abs(p.y - y) < 14).length;
     placed.push({ x, y });
-    return { x, y, far: !!me && Math.hypot(o.x - me.x, o.y - me.y) > NEAR };
+    return { x, y, lift, far: !!me && Math.hypot(o.x - me.x, o.y - me.y) > NEAR };
   });
   return (
     <g aria-hidden="true">
@@ -134,7 +136,7 @@ export function OtherPlayersLayer({ others, me }: { others: Shown[]; me?: { x: n
           <g opacity={spots[i].far ? 0.45 : 0.92} transform={`scale(${MAP_CHAR_SCALE})`}>
             <Avatar look={o.look} walking={o.walking} facing={o.facing} />
           </g>
-          {!spots[i].far && <g transform={`translate(0 ${-(MAP_CHAR_H + 7)}) scale(0.85)`}>
+          {!spots[i].far && <g transform={`translate(0 ${-(MAP_CHAR_H + 7 + spots[i].lift * 11)}) scale(0.85)`}>
             <rect x={-o.nick.length * 4.2 - 5} y="-7" width={o.nick.length * 8.4 + 10} height="12" rx="6" fill="#ffffff" opacity={0.95} />
             <text y="2.4" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="var(--tc-blue, #3561cf)">
               {o.nick}

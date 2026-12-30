@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import {
   ACCESSORIES,
   Avatar,
@@ -29,6 +29,7 @@ import {
   DayLight,
   Fx,
   HOSPITAL,
+  ISLAND_PATH,
   IslandBackground,
   LanternFlare,
   MAP_CHAR_H,
@@ -151,11 +152,18 @@ const SIGN_BLUE = signColor("var(--tc-blue)", "#ffffff");
 /** The 懶人包's pink / cream / blue boards, one per place sign in STAGES order, then 靜思精舍. */
 const SIGN_STYLES = [SIGN_PINK, SIGN_CREAM, SIGN_BLUE, SIGN_CREAM, SIGN_PINK, SIGN_BLUE, signColor("var(--tc-coral)", "#ffffff")];
 
-/**
- * Computer layout (lg and up): the map column and a side panel, centred.
- * Fixed overlays reuse it so they line up with the map column.
- */
-const DESK_GRID = "lg:mx-auto lg:grid lg:max-w-[1200px] lg:grid-cols-[minmax(0,600px)_340px] lg:items-start lg:justify-center lg:gap-7 lg:px-6";
+/** True on the computer layout (Tailwind lg), where the map is a full-screen stage with a camera. */
+const isDesk = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+/** The time-of-day wash, as DayLight lays it on the map; repeated on the open sea around it. */
+const SEA_TINT: Record<DayPhase, { fill: string; opacity: number } | null> = {
+  morning: { fill: "#ffe2c2", opacity: 0.14 },
+  day: null,
+  dusk: { fill: "#f0a184", opacity: 0.16 },
+  night: { fill: "#2f4b6e", opacity: 0.24 },
+};
+/** How wide the side panel is on a computer, with its margins; the map centres in what is left. */
+const PANEL_OPEN = "384px";
+const PANEL_SHUT = "76px";
 
 /** Keyboard walking: arrow keys or WASD. */
 const MOVE_KEYS: Record<string, Point> = {
@@ -844,11 +852,11 @@ function Dialogue({ lines, onDone }: { lines: string[]; onDone: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className={`hd-font pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-3 pr-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] lg:pb-6 ${DESK_GRID}`}>
+    <div className="hd-font pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-3 pr-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] lg:right-(--isle-panel) lg:pb-6">
       <button
         type="button"
         onClick={advance}
-        className="hd-note sheet-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[26px]! p-4 pt-5 text-left text-(--hd-text) lg:max-w-[460px] lg:justify-self-center"
+        className="hd-note sheet-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[26px]! p-4 pt-5 text-left text-(--hd-text) lg:max-w-[460px]"
       >
         <svg viewBox="-22 -68 44 42" className="hd-portrait h-14 w-14 shrink-0 bg-white!" aria-hidden="true">
           <Avatar look={GUIDE_LOOK} />
@@ -897,6 +905,81 @@ function TalkIcon() {
     </svg>
   );
 }
+
+/** A few calm wave marks, scattered over one tile of open sea. */
+const SEA_WAVES = [
+  [40, 46, 1],
+  [214, 98, 0.8],
+  [118, 210, 0.9],
+  [296, 262, 1],
+  [58, 336, 0.8],
+]
+  .map(([x, y, k]) => `M${x - 6 * k} ${y}q${3 * k} ${-3 * k} ${6 * k} 0q${3 * k} ${-3 * k} ${6 * k} 0`)
+  .join("");
+/** The island scaled about its middle, as the sea bands around it are drawn. */
+const aroundIsland = (sx: number, sy: number) => `translate(180 575) scale(${sx} ${sy}) translate(-180 -575)`;
+/** The river's line, drawn the way the map draws it, run on a little past both map edges. */
+const RIVER_D = (() => {
+  const [a, b] = [RIVER[0], RIVER[1]];
+  const [y, z] = [RIVER[RIVER.length - 2], RIVER[RIVER.length - 1]];
+  const past = (p: Point, q: Point) => `${q.x + (q.x - p.x)} ${q.y + (q.y - p.y)}`;
+  return (
+    RIVER.slice(1).reduce((d, q, i) => {
+      const p = RIVER[i];
+      return d + `Q${p.x} ${p.y} ${(p.x + q.x) / 2} ${(p.y + q.y) / 2}`;
+    }, `M${past(b, a)}L${a.x} ${a.y}`) + `L${z.x} ${z.y}L${past(y, z)}`
+  );
+})();
+
+/**
+ * On a computer the sea goes on past the map's sides, where the river used to
+ * run off the screen. This hides the river where it reaches out into open
+ * water, so it ends at the shore instead of at a straight cut. Phone: unused.
+ */
+function RiverMouths() {
+  return (
+    <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block" aria-hidden="true">
+      <defs>
+        <mask id="isle-open-sea" maskUnits="userSpaceOnUse" x={-60} y={0} width={MAP_W + 120} height={MAP_H}>
+          <rect x={-60} width={MAP_W + 120} height={MAP_H} fill="#fff" />
+          <path d={ISLAND_PATH} transform={aroundIsland(1.17, 1.1)} fill="#000" />
+        </mask>
+        <mask id="isle-sea-band" maskUnits="userSpaceOnUse" x={-60} y={0} width={MAP_W + 120} height={MAP_H}>
+          <path d={ISLAND_PATH} transform={aroundIsland(1.17, 1.1)} fill="#fff" />
+          <path d={ISLAND_PATH} transform={aroundIsland(1.09, 1.058)} fill="#000" />
+        </mask>
+      </defs>
+      <path d={RIVER_D} fill="none" stroke="var(--isle-sea-deep)" strokeWidth={40} mask="url(#isle-open-sea)" />
+      <path d={RIVER_D} fill="none" stroke="var(--isle-sea)" strokeWidth={40} mask="url(#isle-sea-band)" />
+    </svg>
+  );
+}
+
+/**
+ * The open sea around the map on a computer: the same deep blue, the lighter
+ * band hugging the island (so it runs on past the map's edges) and a few calm
+ * wave marks. Drawn in map units, two map-widths out on each side.
+ */
+const SeaAround = memo(function SeaAround({ tint }: { tint: { fill: string; opacity: number } | null }) {
+  return (
+    <svg
+      viewBox={`${-2 * MAP_W} 0 ${5 * MAP_W} ${MAP_H}`}
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute top-0 -left-[200%] hidden h-full w-[500%] lg:block"
+      aria-hidden="true"
+    >
+      <defs>
+        <pattern id="isle-sea-waves" width="360" height="380" patternUnits="userSpaceOnUse">
+          <path d={SEA_WAVES} fill="none" stroke="var(--isle-wave)" strokeWidth={1.5} strokeOpacity={0.9} strokeLinecap="round" />
+        </pattern>
+      </defs>
+      <rect x={-2 * MAP_W} width={5 * MAP_W} height={MAP_H} fill="var(--isle-sea-deep)" />
+      <path d={ISLAND_PATH} transform={aroundIsland(1.17, 1.1)} fill="var(--isle-sea)" />
+      <rect x={-2 * MAP_W} width={5 * MAP_W} height={MAP_H} fill="url(#isle-sea-waves)" />
+      {tint && <rect x={-2 * MAP_W} width={5 * MAP_W} height={MAP_H} fill={tint.fill} opacity={tint.opacity} />}
+    </svg>
+  );
+});
 
 // ---------------------------------------------------------------- the island
 
@@ -950,6 +1033,8 @@ export default function Island() {
   const [facing, setFacing] = useState<1 | -1>(-1);
 
   const [muted, setMuted] = useState(false);
+  /** The computer side panel can fold to a slim tab, to see more of the map. */
+  const [panelOpen, setPanelOpen] = useState(true);
   const [prompt, setPrompt] = useState<number | null>(null);
   const [bubble, setBubble] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -1090,14 +1175,87 @@ export default function Island() {
     [foundBags.length, card, stamps, questsDone]
   );
 
-  // Keep the character in view: jump there on arrival, follow while walking.
-  const follow = useCallback((p: Point, smooth: boolean) => {
+  // On a computer the page doesn't scroll: a camera slides the map up and down
+  // under a fixed stage. It is moved straight on the element, outside React.
+  const camRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  const cam = useRef({ y: 0, target: 0, raf: 0, last: 0 });
+  const camMax = useCallback(() => {
     const map = mapRef.current;
-    if (!map) return;
-    const box = map.getBoundingClientRect();
-    const top = Math.max(0, window.scrollY + box.top + (p.y / MAP_H) * box.height - window.innerHeight * 0.5);
-    window.scrollTo({ top: smooth ? window.scrollY + (top - window.scrollY) * 0.08 : top });
+    return map ? Math.max(0, map.offsetHeight - window.innerHeight) : 0;
   }, []);
+  const camApply = useCallback(() => {
+    const el = camRef.current;
+    if (!el) return;
+    const dpr = window.devicePixelRatio || 1;
+    el.style.transform = `translate3d(0, ${-Math.round(cam.current.y * dpr) / dpr}px, 0)`;
+  }, []);
+  /** Points the camera at y (pixels from the top of the map), gliding there or jumping. */
+  const camTo = useCallback(
+    (y: number, jump: boolean) => {
+      const c = cam.current;
+      c.target = Math.min(Math.max(y, 0), camMax());
+      if (jump) {
+        cancelAnimationFrame(c.raf);
+        c.raf = 0;
+        c.y = c.target;
+        return camApply();
+      }
+      if (c.raf) return;
+      c.last = performance.now();
+      c.raf = requestAnimationFrame(function glide(now) {
+        const dt = Math.min(now - c.last, 50) / 1000;
+        c.last = now;
+        const gap = c.target - c.y;
+        c.y = Math.abs(gap) < 0.4 ? c.target : c.y + gap * (1 - Math.exp(-dt * 7));
+        camApply();
+        c.raf = c.y === c.target ? 0 : requestAnimationFrame(glide);
+      });
+    },
+    [camApply, camMax]
+  );
+
+  // Keep the character in view: jump there on arrival, follow while walking.
+  const follow = useCallback(
+    (p: Point, smooth: boolean) => {
+      const map = mapRef.current;
+      if (!map) return;
+      if (isDesk()) return camTo((p.y / MAP_H) * map.offsetHeight - window.innerHeight * 0.5, !smooth);
+      const box = map.getBoundingClientRect();
+      const top = Math.max(0, window.scrollY + box.top + (p.y / MAP_H) * box.height - window.innerHeight * 0.5);
+      window.scrollTo({ top: smooth ? window.scrollY + (top - window.scrollY) * 0.08 : top });
+    },
+    [camTo]
+  );
+  // A computer window resized (or crossing to the phone layout): re-aim, or drop the camera.
+  useEffect(() => {
+    const onResize = () => {
+      if (isDesk()) follow(posRef.current, false);
+      else if (camRef.current) {
+        cancelAnimationFrame(cam.current.raf);
+        cam.current.raf = 0;
+        camRef.current.style.transform = "";
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [follow]);
+  // Folding the side panel resizes the map: aim again.
+  useEffect(() => {
+    if (isDesk()) follow(posRef.current, false);
+  }, [panelOpen, follow]);
+  // The mouse wheel or trackpad looks around; walking brings the camera back.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!isDesk() || e.ctrlKey) return;
+      const dy = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+      camTo(cam.current.target + dy, false);
+    };
+    stage.addEventListener("wheel", onWheel, { passive: true });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [camTo]);
   // Runs again once the saved spot is read on the client.
   useEffect(() => {
     if (pos === null) follow(start, false);
@@ -1624,7 +1782,11 @@ export default function Island() {
   };
 
   return (
-    <div data-color-mode={colorMode} className="isle-page hd-font hd-desk min-h-dvh w-full touch-manipulation text-(--hd-text) select-none">
+    <div
+      data-color-mode={colorMode}
+      className="isle-page hd-font hd-desk min-h-dvh w-full touch-manipulation text-(--hd-text) select-none lg:h-dvh lg:overflow-hidden"
+      style={{ "--isle-panel": panelOpen ? PANEL_OPEN : PANEL_SHUT } as CSSProperties}
+    >
       {/* Top bar: progress at a glance. */}
       <header className="hd-paper hd-bar-top sticky top-0 z-30 lg:hidden">
         <div className="mx-auto flex max-w-md items-center justify-between gap-1.5 px-2.5 pt-1.5 min-[360px]:px-3.5">
@@ -1707,11 +1869,14 @@ export default function Island() {
         </div>
       </header>
 
-      <div className={DESK_GRID}>
-      <main className="mx-auto w-full max-w-md pb-20 lg:max-w-none lg:py-6">
+      <div>
+      {/* On a computer: a full-screen stage of sea; the camera slides the map under it. */}
+      <main ref={stageRef} className="isle-stage mx-auto w-full max-w-md pb-20 lg:fixed lg:inset-0 lg:max-w-none lg:overflow-hidden lg:pb-0">
+        <div ref={camRef} className="isle-cam relative">
+        <SeaAround tint={colorMode === "mono" ? null : SEA_TINT[phase]} />
         <div
           ref={mapRef}
-          className="isle-map hd-map-frame relative w-full lg:overflow-hidden lg:rounded-[22px]"
+          className="isle-map hd-map-frame relative w-full"
           style={{ aspectRatio: `${MAP_W} / ${MAP_H}` }}
           onPointerDown={onMapTap}
         >
@@ -1719,6 +1884,7 @@ export default function Island() {
           <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
             <IslandBackground lit={stamps.length} />
           </svg>
+          <RiverMouths />
           {/* Time of day: a soft wash, and stars and glowing lanterns at night. */}
           <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
             <DayLight phase={phase} mono={colorMode === "mono"} lit={stamps.length} />
@@ -1891,36 +2057,34 @@ export default function Island() {
             </div>
           )}
         </div>
+        </div>
       </main>
 
-      {/* Side panel on a computer: everything the phone keeps in the top and bottom bars. */}
-      <aside
-        className="hd-paper hidden lg:sticky lg:top-6 lg:my-6 lg:flex lg:max-h-[calc(100dvh-3rem)] lg:flex-col lg:gap-3.5 lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:py-2"
-        aria-label="島上功能"
-        onPointerUp={dropPanelFocus}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="hd-hand flex items-center gap-1 text-[34px] leading-none tracking-[0.08em]" style={{ color: NAVY }}>
+      {/* Computer HUD over the sea: the name and stamps top left, points, bags and sound top right. */}
+      <div className="pointer-events-none fixed top-5 left-5 z-30 hidden lg:flex">
+        <div className="hd-paper pointer-events-auto flex items-center gap-3 py-2 pr-2.5 pl-5" onPointerUp={dropPanelFocus}>
+          <h1 className="hd-hand flex items-center gap-1 text-[32px] leading-none tracking-[0.08em]" style={{ color: NAVY }}>
             慈濟島
             <Sparkle className="h-4 w-4 -translate-y-3" />
             <Sparkle className="h-2.5 w-2.5 -translate-y-5" />
           </h1>
-          <button
-            onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? "開啟音效" : "關閉音效"}
-            className="hd-icon hd-press h-10 w-10"
-          >
-            {muted ? <SpeakerOffIcon className="h-[18px] w-[18px]" /> : <SpeakerOnIcon className="h-[18px] w-[18px]" />}
+          <button type="button" onClick={() => setSheet("book")} className="hd-press flex h-10 items-center" aria-label={`集章冊，已蓋 ${stamps.length} 個章`}>
+            <span className="hd-chip hd-chip-pink flex h-9 items-center gap-2 pr-3.5 pl-3">
+              <span className="flex items-center gap-[4px]">
+                {STAGES.map((s) => (
+                  <span key={s.id} className={`h-[11px] w-[11px] rounded-full ${stamps.includes(s.id) ? "bg-(--tc-coral)" : "bg-white"}`} />
+                ))}
+              </span>
+              <span className="text-[15px] text-(--hd-navy) tabular-nums">
+                {stamps.length}/{STAGES.length}
+              </span>
+            </span>
           </button>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSheet("closet")}
-            aria-label={`福氣點 ${points} 點，去換衣服`}
-            className="hd-press flex h-9 items-center"
-          >
+      </div>
+      <div className="pointer-events-none fixed top-5 right-5 z-30 hidden lg:flex">
+        <div className="hd-paper pointer-events-auto flex items-center gap-2 rounded-full! p-1.5" onPointerUp={dropPanelFocus}>
+          <button type="button" onClick={() => setSheet("closet")} aria-label={`福氣點 ${points} 點，去換衣服`} className="hd-press flex h-9 items-center">
             <PointsPill points={points} className="h-9 text-[14px]" />
           </button>
           <span
@@ -1933,6 +2097,54 @@ export default function Island() {
             </svg>
             福袋 {foundBags.length}/{BAG_COUNT}
           </span>
+          <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "開啟音效" : "關閉音效"} className="hd-icon hd-press h-9 w-9">
+            {muted ? <SpeakerOffIcon className="h-[18px] w-[18px]" /> : <SpeakerOnIcon className="h-[18px] w-[18px]" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Key hints, bottom left. */}
+      <div className="hd-paper pointer-events-none fixed bottom-5 left-5 z-20 hidden items-center gap-x-3 rounded-full! py-2 pr-4 pl-2.5 text-[13px] text-(--hd-navy) lg:flex" aria-hidden="true">
+        <span><kbd className="isle-kbd px-1.5">方向鍵</kbd> / <kbd className="isle-kbd px-1.5">WASD</kbd> 走路</span>
+        <span><kbd className="isle-kbd px-1.5">Enter</kbd> 進去</span>
+        <span><kbd className="isle-kbd px-1.5">E</kbd> 說話</span>
+        <span className="text-(--hd-text)/60">滾輪看看四周</span>
+      </div>
+
+      {/* Side panel on a computer: everything the phone keeps in the top and bottom bars. Folds to a tab. */}
+      {!panelOpen && (
+        <button
+          type="button"
+          onClick={() => setPanelOpen(true)}
+          className="hd-paper hd-press fixed top-[84px] right-5 z-30 hidden w-11 flex-col items-center gap-2 py-4 text-[15px] text-(--hd-navy) lg:flex"
+          aria-label="打開島上功能"
+          aria-expanded={false}
+        >
+          <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
+            <path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="tracking-[0.2em] [writing-mode:vertical-rl]">島上功能</span>
+        </button>
+      )}
+      <aside
+        className={`hd-paper hidden lg:fixed lg:top-[84px] lg:right-5 lg:bottom-5 lg:z-30 lg:w-[344px] lg:flex-col lg:gap-3.5 lg:overflow-y-auto lg:overscroll-contain lg:p-3 ${panelOpen ? "lg:flex" : ""}`}
+        aria-label="島上功能"
+        onPointerUp={dropPanelFocus}
+      >
+        <div className="-mb-1 flex items-center justify-between pl-1">
+          <span className="text-sm text-(--hd-text)/60">島上功能</span>
+          <button
+            type="button"
+            onClick={() => setPanelOpen(false)}
+            className="flex h-8 items-center gap-1 rounded-full px-3 text-sm text-(--hd-navy) transition duration-150 hover:bg-(--tc-cream-card)"
+            aria-label="收起島上功能"
+            aria-expanded={true}
+          >
+            收起
+            <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
+              <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
 
         <section className={`p-4 ${noteBox}`}>
@@ -2041,25 +2253,12 @@ export default function Island() {
           ))}
         </div>
 
-        <div className="px-2 pt-1 pb-2 text-xs leading-relaxed text-(--hd-text)/80">
-          <span className="hd-rule mb-2 w-24" aria-hidden="true" />
-          <p className="text-[13px] text-(--hd-navy)">方向鍵或 WASD 走路，Enter 進去</p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>
-              <kbd className="isle-kbd">E</kbd> 跟旁邊的人說話
-            </span>
-            <span>
-              <kbd className="isle-kbd">Esc</kbd> 關閉
-            </span>
-          </p>
-          <p className="mt-1">也可以用滑鼠點地上走過去。</p>
-        </div>
       </aside>
       </div>
 
       {toast && (
-        <div className={`hd-font pointer-events-none fixed inset-x-0 top-16 z-40 flex justify-center px-4 lg:top-8 ${DESK_GRID}`} role="status">
-          <span className="hd-coral bubble-pop flex items-center gap-2 py-2.5 pr-5 pl-3.5 text-[15px] lg:justify-self-center">
+        <div className="hd-font pointer-events-none fixed inset-x-0 top-16 z-40 flex justify-center px-4 lg:top-24 lg:right-(--isle-panel)" role="status">
+          <span className="hd-coral bubble-pop flex items-center gap-2 py-2.5 pr-5 pl-3.5 text-[15px]">
             <Sparkle className="h-3.5 w-3.5 shrink-0" color="var(--hd-mark)" />
             {toast}
           </span>

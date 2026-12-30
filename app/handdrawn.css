@@ -277,10 +277,29 @@
   border-radius: 0 0 2px 2px;
 }
 
-/* The map on a computer: soft rounded corners, nothing around it. */
+/*
+ * The map on a computer: a full-screen game stage. The sea fills the window;
+ * the map is drawn tall (about 470 map units fill the height) and centred in
+ * the room the side panel leaves. A camera (a transform set from Island.tsx)
+ * slides it up and down.
+ */
 @media (min-width: 1024px) {
-  .hd-map-frame {
-    border-radius: 32px;
+  .isle-stage {
+    background: var(--isle-sea-deep);
+  }
+  .isle-cam {
+    --cam-w: min(calc(100dvh * 360 / 470), calc(100vw - var(--isle-panel, 384px) - 48px));
+    position: absolute;
+    top: 0;
+    left: max(20px, calc((100vw - var(--isle-panel, 384px)) / 2 - var(--cam-w) / 2));
+    width: var(--cam-w);
+    will-change: transform;
+    transition: left 0.35s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .isle-cam {
+      transition: none;
+    }
   }
 }
 
