@@ -9,7 +9,7 @@ export type Board = number[][];
 
 export interface Piece {
   kind: number;
-  /** Square matrix of 0/1; rotating turns the whole matrix. */
+  /** Square matrix of 0/1, or 2 for a 福 block; rotating turns the whole matrix. */
   cells: number[][];
   x: number;
   y: number;
@@ -73,9 +73,17 @@ export function newBag(random: () => number = Math.random): number[] {
   return bag;
 }
 
-/** A new piece at the top middle, its first filled row on the top row. */
-export function spawn(kind: number): Piece {
-  const cells = shapeOf(kind);
+/**
+ * A new piece at the top middle, its first filled row on the top row. With
+ * `fu`, one of its blocks is a 福 block, which clears its whole row on landing.
+ */
+export function spawn(kind: number, fu = false): Piece {
+  let cells = shapeOf(kind);
+  if (fu) {
+    // Copy before marking: the shape tables are shared.
+    let seen = 0;
+    cells = cells.map((row) => row.map((v) => (v && ++seen === 2 ? 2 : v)));
+  }
   const firstRow = cells.findIndex((row) => row.some(Boolean));
   return { kind, cells, x: Math.floor((COLS - cells.length) / 2), y: -firstRow };
 }
@@ -135,27 +143,35 @@ export function dropped(board: Board, p: Piece): Piece {
  * when part of the piece is left above the top edge: the stack has reached
  * the top and the game is over.
  */
-export function lock(board: Board, p: Piece): { board: Board; cleared: number[]; toppedOut: boolean } {
+export function lock(
+  board: Board,
+  p: Piece
+): { board: Board; cleared: number[]; toppedOut: boolean; fuRows: number[] } {
   const next = board.map((row) => [...row]);
   let toppedOut = false;
+  const fuRows: number[] = [];
   p.cells.forEach((row, r) =>
     row.forEach((filled, c) => {
       if (!filled) return;
       const y = p.y + r;
       if (y < 0) toppedOut = true;
-      else next[y][p.x + c] = p.kind;
+      else {
+        next[y][p.x + c] = p.kind;
+        if (filled === 2) fuRows.push(y);
+      }
     })
   );
-  const cleared = next.flatMap((row, y) => (row.every(Boolean) ? [y] : []));
-  const kept = next.filter((row) => !row.every(Boolean));
+  const gone = (row: number[], y: number) => row.every(Boolean) || fuRows.includes(y);
+  const cleared = next.flatMap((row, y) => (gone(row, y) ? [y] : []));
+  const kept = next.filter((row, y) => !gone(row, y));
   const fresh = Array.from({ length: cleared.length }, () => Array(COLS).fill(0));
-  return { board: [...fresh, ...kept], cleared, toppedOut };
+  return { board: [...fresh, ...kept], cleared, toppedOut, fuRows };
 }
 
 const LINE_POINTS = [0, 100, 300, 500, 800];
 
 export function linePoints(lines: number, level: number): number {
-  return LINE_POINTS[lines] * level;
+  return LINE_POINTS[Math.min(lines, 4)] * level;
 }
 
 export const LINES_PER_LEVEL = 10;
@@ -164,7 +180,22 @@ export function levelFor(lines: number): number {
   return Math.floor(lines / LINES_PER_LEVEL) + 1;
 }
 
-/** Milliseconds per row of falling; starts gentle and speeds up per level. */
-export function fallInterval(level: number): number {
-  return Math.max(90, Math.round(850 * Math.pow(0.85, level - 1)));
+/**
+ * Milliseconds per row of falling. Each level is faster than the last, and it
+ * also creeps up a little within a level. Every third level starts with a
+ * short breather that is a touch slower before it catches up.
+ */
+export function fallInterval(level: number, linesIntoLevel = 0): number {
+  const base = 850 * Math.pow(0.85, level - 1);
+  const creep = 1 - 0.02 * Math.min(linesIntoLevel, LINES_PER_LEVEL);
+  const breather = level % 3 === 0 && linesIntoLevel < 3 ? 1.15 : 1;
+  return Math.max(90, Math.round(base * creep * breather));
 }
+
+/** Pieces before the first 福 block can show up, and the chance after that. */
+export const FU_AFTER = 6;
+export const FU_CHANCE = 0.1;
+
+/** Whether the next piece carries a 福 block. Event handlers / game loop only. */
+export const rollFu = (piecesSoFar: number, random: () => number = Math.random) =>
+  piecesSoFar >= FU_AFTER && random() < FU_CHANCE;

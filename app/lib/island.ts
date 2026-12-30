@@ -1,8 +1,11 @@
 // 慈濟島 progress: stamps earned in the games, lucky bags found on the map,
 // and which rewards that unlocks. Kept in this browser's localStorage only.
+import { ACCESSORIES, DEFAULT_LOOK, OUTFITS, parseLook } from "../components/Avatar";
+import { BAG_POINTS, POINTS_KEYS, STAMP_POINTS, earnPoints } from "./points";
 import { readPref, writePref } from "./prefs";
+import { QUEST_KEYS } from "./quests";
 
-export type StampId = "match" | "blocks" | "recycle";
+export type StampId = "match" | "blocks" | "recycle" | "bamboo" | "kitchen" | "relief";
 
 export interface Stage {
   id: StampId;
@@ -15,13 +18,19 @@ export interface Stage {
 }
 
 export const STAGES: Stage[] = [
-  { id: "match", place: "喜氣廣場", game: "喜氣對對碰", href: "/match", goal: "通過任何一關", reward: "小燈籠" },
+  { id: "match", place: "靜思堂", game: "喜氣對對碰", href: "/match", goal: "通過任何一關", reward: "小燈籠" },
   { id: "blocks", place: "福氣工坊", game: "福氣方塊", href: "/blocks", goal: "一局消除 5 行", reward: "福氣唐裝" },
   { id: "recycle", place: "環保站", game: "環保小達人", href: "/recycle", goal: "一局答對 8 題", reward: "環保袋" },
+  { id: "bamboo", place: "竹林小屋", game: "竹筒歲月", href: "/bamboo", goal: "一局存到 100 元", reward: "小竹筒" },
+  { id: "kitchen", place: "香積廚房", game: "蔬食便當", href: "/kitchen", goal: "一局做好 5 份便當", reward: "香積圍裙" },
+  { id: "relief", place: "物資倉庫", game: "物資打包", href: "/relief", goal: "一局打包 6 箱", reward: "救援背包" },
 ];
 
 export const BLOCKS_GOAL_LINES = 5;
 export const RECYCLE_GOAL_RIGHT = 8;
+export const BAMBOO_GOAL_COINS = 100;
+export const KITCHEN_GOAL_MEALS = 5;
+export const RELIEF_GOAL_BOXES = 6;
 export const BAG_COUNT = 5;
 
 const STAMPS_KEY = "island:stamps";
@@ -44,11 +53,12 @@ export function readStamps(): StampId[] {
   return readList(STAMPS_KEY).filter(isStamp);
 }
 
-/** Records a stamp; true when it is new, so the game can say so. */
+/** Records a stamp; true when it is new, so the game can say so. A new stamp gives STAMP_POINTS 福氣點. */
 export function earnStamp(id: StampId): boolean {
   const have = readStamps();
   if (have.includes(id)) return false;
   writePref(STAMPS_KEY, JSON.stringify([...have, id]));
+  earnPoints(STAMP_POINTS);
   return true;
 }
 
@@ -73,6 +83,7 @@ export function collectBag(i: number): number[] {
   if (bags.includes(i)) return bags;
   const next = [...bags, i];
   writePref(BAGS_KEY, JSON.stringify(next.map(String)));
+  earnPoints(BAG_POINTS);
   return next;
 }
 
@@ -90,4 +101,36 @@ export function receiveCard() {
  */
 export function openStages(stamps: StampId[]): number {
   return STAGES.every((s) => stamps.includes(s.id)) ? STAGES.length + 1 : STAGES.length;
+}
+
+const LOOK_KEY = "island:look";
+
+/**
+ * Starts the island over: clears stamps, lucky bags, errands, the certificate,
+ * 福氣點 and the clothes bought with them. The rest of the chosen look, colour
+ * mode and game best scores are kept.
+ */
+export function resetIsland() {
+  try {
+    const saved = readPref(LOOK_KEY);
+    if (saved) {
+      const look = parseLook(saved);
+      const boughtOutfit = OUTFITS.find((o) => o.id === look.outfit)?.price;
+      const keep = look.accessories.filter((id) => !ACCESSORIES.find((a) => a.id === id)?.price);
+      if (boughtOutfit || keep.length !== look.accessories.length) {
+        writePref(
+          LOOK_KEY,
+          JSON.stringify({
+            ...look,
+            outfit: boughtOutfit ? DEFAULT_LOOK.outfit : look.outfit,
+            accessories: keep,
+          })
+        );
+      }
+    }
+    for (const key of [STAMPS_KEY, SEEN_KEY, BAGS_KEY, CARD_KEY, "island:intro", ...QUEST_KEYS, ...POINTS_KEYS]) localStorage.removeItem(key);
+    sessionStorage.removeItem("island:pos");
+  } catch {
+    // Storage blocked: nothing to clear.
+  }
 }

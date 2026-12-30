@@ -53,44 +53,44 @@ export default function Tutorial({
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/60" />
+      <div className="fixed inset-0 z-40 bg-[#303c44]/60" />
       <div className={`pointer-events-none fixed inset-0 z-[60] flex justify-center p-4 ${position}`}>
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="tutorial-title"
           aria-describedby="tutorial-body"
-          className="pointer-events-auto w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
+          className="pointer-events-auto w-full max-w-sm rounded-[28px] bg-(--g-card) p-5"
         >
-          <p className="text-sm font-bold text-slate-500">
+          <p className="text-sm font-bold text-(--g-muted)">
             {index + 1} / {STEPS.length}
           </p>
-          <h2 id="tutorial-title" className="mt-1 text-xl font-extrabold text-slate-800">
+          <h2 id="tutorial-title" className="mt-1 tc-title text-2xl">
             {step.title}
           </h2>
-          <p id="tutorial-body" className="mt-2 text-base leading-relaxed text-slate-700">
+          <p id="tutorial-body" className="mt-2 text-base leading-relaxed text-(--g-text)">
             {step.body}
           </p>
           {step.demo && (
             <div className="mt-3 flex items-center gap-2" aria-hidden="true">
               {[0, 1, 2].map((i) => (
-                <span key={i} className="h-11 w-11 rounded-lg border border-slate-300 bg-white p-1">
+                <span key={i} className="h-11 w-11 rounded-xl bg-white p-1">
                   <TileFace type="praying_hands" />
                 </span>
               ))}
-              <span className="ml-1 text-base font-bold text-slate-800">→ 消除，+30 分</span>
+              <span className="ml-1 text-base font-bold text-(--g-text)">→ 消除，+30 分</span>
             </div>
           )}
           <div className="mt-4 flex items-center gap-2">
             {!isLast && (
-              <button onClick={onFinish} className="mr-auto px-2 py-2.5 text-sm font-bold text-slate-500 hover:text-slate-700">
+              <button onClick={onFinish} className="mr-auto px-2 py-2.5 text-sm font-bold text-(--g-muted) hover:text-(--g-text)">
                 跳過教學
               </button>
             )}
             {index > 0 && (
               <button
                 onClick={() => goTo(index - 1)}
-                className={`rounded-full bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95 ${isLast ? "ml-auto" : ""}`}
+                className={`rounded-full bg-(--g-tint) px-4 py-2.5 text-sm font-bold text-(--g-text) transition hover:bg-(--g-line) active:scale-95 ${isLast ? "ml-auto" : ""}`}
               >
                 上一步
               </button>
@@ -98,7 +98,7 @@ export default function Tutorial({
             <button
               autoFocus
               onClick={() => (isLast ? onFinish() : goTo(index + 1))}
-              className="rounded-full bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-900 transition hover:bg-amber-400 active:scale-95"
+              className="tc-btn px-5 py-2.5 text-sm"
             >
               {isLast ? "開始玩" : "下一步"}
             </button>

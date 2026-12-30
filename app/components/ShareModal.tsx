@@ -41,53 +41,51 @@ export default function ShareModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#303c44]/50 p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-title"
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 text-center shadow-xl"
+        className="max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5 text-center"
       >
-        <h2 id="share-title" className="text-xl font-extrabold text-slate-800">
+        <h2 id="share-title" className="tc-title text-2xl">
           {result ? "向朋友下戰帖" : "請朋友幫忙破關"}
         </h2>
-        <p className="mt-1 text-sm text-slate-600">朋友會玩到跟你一模一樣的盤面</p>
+        <p className="mt-1 text-sm text-(--g-text)">朋友會玩到跟你一模一樣的盤面</p>
 
-        <div className="mt-4 flex items-center gap-3 rounded-xl bg-amber-50 p-3 text-left">
-          <span className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 bg-white p-1.5">
+        <div className="mt-4 flex items-center gap-3 rounded-xl bg-(--g-tint) p-3 text-left">
+          <span className="h-14 w-14 shrink-0 rounded-xl bg-white p-1.5">
             <TileFace type={tile.id} />
           </span>
           <span className="flex-1">
-            <span className="block text-xs text-slate-600">送出的祝福</span>
-            <span className="block text-lg font-bold text-slate-800">{tile.name}</span>
+            <span className="block text-xs text-(--g-text)">送出的祝福</span>
+            <span className="block text-lg font-bold text-(--g-text)">{tile.name}</span>
           </span>
           <button
             onClick={() => {
               setBlessing((b) => (b + 1) % TILE_DEFS.length);
               setStatus("idle");
             }}
-            className="rounded-full bg-white px-3 py-2 text-sm font-bold text-slate-700 ring-1 ring-slate-300 transition hover:bg-slate-50 active:scale-95"
+            className="rounded-full bg-white px-3 py-2 text-sm font-bold text-(--g-navy) ring-2 ring-(--g-blush) transition hover:bg-(--g-tint) active:scale-95"
           >
             換一句
           </button>
         </div>
 
-        <p className="mt-3 rounded-xl bg-slate-100 p-3 text-left text-sm leading-relaxed text-slate-700">{text}</p>
+        <p className="mt-3 rounded-xl bg-(--g-tint) p-3 text-left text-sm leading-relaxed text-(--g-text)">{text}</p>
 
         {canShare && (
           <button
             onClick={handleShare}
-            className="mt-4 w-full rounded-full bg-amber-500 py-3 text-base font-bold text-slate-900 transition hover:bg-amber-400 active:scale-95"
+            className="mt-4 w-full tc-btn py-3 text-base"
           >
             選擇 App 分享
           </button>
         )}
         <button
           onClick={handleCopy}
-          className={`w-full rounded-full py-3 text-base font-bold transition active:scale-95 ${
-            canShare ? "mt-2 bg-slate-100 text-slate-700 hover:bg-slate-200" : "mt-4 bg-amber-500 text-slate-900 hover:bg-amber-400"
-          }`}
+          className={`w-full py-3 text-base ${canShare ? "tc-btn-3 mt-2" : "tc-btn mt-4"}`}
         >
           {status === "copied" ? "✓ 已複製，貼給朋友吧" : "複製訊息和連結"}
         </button>
@@ -98,10 +96,10 @@ export default function ShareModal({
             value={`${text}\n${url}`}
             onFocus={(e) => e.currentTarget.select()}
             aria-label="無法自動複製，請長按選取文字"
-            className="mt-2 w-full rounded-lg border border-slate-300 p-2 text-sm text-slate-700 select-text"
+            className="mt-2 w-full rounded-lg border border-(--g-line) p-2 text-sm text-(--g-text) select-text"
           />
         )}
-        <button onClick={onClose} className="mt-3 text-sm font-bold text-slate-500 hover:text-slate-700">
+        <button onClick={onClose} className="mt-3 text-sm font-bold text-(--g-muted) hover:text-(--g-text)">
           關閉
         </button>
       </div>

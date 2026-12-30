@@ -4,13 +4,13 @@ import type { ReactNode } from "react";
 import { CAMPAIGN } from "../lib/campaign";
 
 function Fill({ value, label }: { value: string | null; label: string }) {
-  return value ? <>{value}</> : <mark className="bg-amber-50 font-bold text-slate-900">〔待填：{label}〕</mark>;
+  return value ? <>{value}</> : <mark className="bg-(--g-tint) font-bold text-(--g-ink)">〔待填：{label}〕</mark>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mt-5 mb-1.5 text-base font-bold text-slate-800">{title}</h3>
+      <h3 className="mt-5 mb-1.5 text-base font-bold text-(--g-text)">{title}</h3>
       <div className="space-y-1.5">{children}</div>
     </section>
   );
@@ -18,16 +18,16 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export default function PrivacyModal({ onClose }: { onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#303c44]/50 p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="privacy-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-xl"
+        className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[28px] bg-(--g-card)"
       >
-        <div className="overflow-y-auto p-5 text-left text-sm leading-relaxed text-slate-700">
-          <h2 id="privacy-title" className="text-center text-xl font-extrabold text-slate-800">
+        <div className="overflow-y-auto p-5 text-left text-sm leading-relaxed text-(--g-text)">
+          <h2 id="privacy-title" className="text-center tc-title text-2xl">
             個資與活動說明
           </h2>
 
@@ -65,10 +65,10 @@ export default function PrivacyModal({ onClose }: { onClose: () => void }) {
             </ul>
           </Section>
         </div>
-        <div className="border-t border-slate-200 p-4">
+        <div className="border-t border-(--g-line) p-4">
           <button
             onClick={onClose}
-            className="w-full rounded-full bg-sky-700 py-2.5 font-bold text-white transition hover:bg-sky-800 active:scale-95"
+            className="w-full tc-btn py-2.5"
           >
             我知道了
           </button>

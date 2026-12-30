@@ -46,11 +46,11 @@ body {
   }
 }
 
-.rank-1 { background: #b45309; color: #ffffff; }
-.rank-2 { background: #94a3b8; color: #0f172a; }
-.rank-3 { background: #fbbf24; color: #0f172a; }
-.rank-4 { background: #0f766e; color: #ffffff; }
-.rank-5 { background: #1d4ed8; color: #ffffff; }
+.rank-1 { background: #b07a5c; color: #fffff3; }
+.rank-2 { background: #c6a993; color: #303c44; }
+.rank-3 { background: #f2c94e; color: #303c44; }
+.rank-4 { background: #5f9a5c; color: #fffff3; }
+.rank-5 { background: #33557a; color: #fffff3; }
 
 /*
  * Color modes restyle the whole interface by redefining the Tailwind color
@@ -134,25 +134,94 @@ body {
   color: #ffffff;
 }
 
+/*
+ * Game screens (喜氣對對碰, 福氣方塊, 環保小達人): flat pastel look.
+ * Used as Tailwind arbitrary values, e.g. bg-(--g-navy).
+ */
+:root {
+  --g-page: #eccfd3;
+  --g-tint: #f4dfe1;
+  --g-card: #fffff3;
+  --g-line: #efd5d6;
+  --g-coral: #d4686a;
+  --g-coral-dark: #bd5658;
+  --g-blush: #ea9493;
+  --g-navy: #33557a;
+  --g-navy-deep: #2f4b6e;
+  --g-blue: #3f6ba3;
+  --g-forest: #5f9a5c;
+  --g-on-navy: #fffff3;
+  --g-text: #3f5060;
+  --g-ink: #303c44;
+  --g-muted: #7a8894;
+  --g-shadow: 0 4px 18px rgb(74 93 109 / 0.07);
+  --g-pow-1: #dbe4ee;
+  --g-pow-2: #acd7e8;
+  --g-pow-3: #f9d6d5;
+  --g-pow-4: #c4e2a8;
+}
+[data-color-mode="soft"] {
+  --g-page: #e3edf5;
+  --g-tint: #f1f6fa;
+  --g-card: #ffffff;
+  --g-line: #d3e1ec;
+  --g-coral: #b84f0b;
+  --g-coral-dark: #93400a;
+  --g-blush: #f3c9a5;
+  --g-navy: #0b4f80;
+  --g-navy-deep: #083b61;
+  --g-blue: #0072b2;
+  --g-forest: #111827;
+  --g-on-navy: #ffffff;
+  --g-text: #2f3b45;
+  --g-ink: #111827;
+  --g-muted: #5b6875;
+  --g-pow-1: #dde3e9;
+  --g-pow-2: #bfdcef;
+  --g-pow-3: #f6d6b8;
+  --g-pow-4: #e6e6e6;
+}
+[data-color-mode="mono"] {
+  --g-page: #e6e6e6;
+  --g-tint: #f3f3f3;
+  --g-card: #ffffff;
+  --g-line: #d8d8d8;
+  --g-coral: #3b3b3b;
+  --g-coral-dark: #2b2b2b;
+  --g-blush: #bdbdbd;
+  --g-navy: #222222;
+  --g-navy-deep: #111111;
+  --g-blue: #4a4a4a;
+  --g-forest: #141414;
+  --g-on-navy: #ffffff;
+  --g-text: #383838;
+  --g-ink: #111111;
+  --g-muted: #636363;
+  --g-pow-1: #e8e8e8;
+  --g-pow-2: #d0d0d0;
+  --g-pow-3: #bdbdbd;
+  --g-pow-4: #f6f6f6;
+}
+
 /* Start screen picture panel. */
-.start-panel { background: linear-gradient(160deg, #ffe7ad, #ffc25c); }
-[data-color-mode="soft"] .start-panel { background: linear-gradient(160deg, #d9ebf7, #8fc1e3); }
-[data-color-mode="mono"] .start-panel { background: linear-gradient(160deg, #ededed, #bdbdbd); }
+.start-panel { background: #eccfd3; }
+[data-color-mode="soft"] .start-panel { background: #d9ebf7; }
+[data-color-mode="mono"] .start-panel { background: #e2e2e2; }
 
 /*
  * Falling-block game (福氣方塊): one color per piece. Shape is what matters
  * in play, so "mono" only needs shades that keep neighbouring blocks apart.
  */
 :root {
-  --piece-1: #e8a317;
-  --piece-2: #d9433b;
-  --piece-3: #2f8f6b;
-  --piece-4: #3a6fb0;
-  --piece-5: #e0699a;
-  --piece-6: #f07a2a;
-  --piece-7: #8a5a3c;
-  --block-well: #fff8ea;
-  --block-grid: #f3e6c8;
+  --piece-1: #f2c14e;
+  --piece-2: #d4686a;
+  --piece-3: #78ad62;
+  --piece-4: #3f6ba3;
+  --piece-5: #e79fc4;
+  --piece-6: #f0a062;
+  --piece-7: #a08fcb;
+  --block-well: #fffff3;
+  --block-grid: #f3e3e4;
 }
 [data-color-mode="soft"] {
   --piece-1: #e69f00;
@@ -179,7 +248,7 @@ body {
 
 .block-cell {
   border-radius: 22%;
-  box-shadow: inset 0 -0.18em 0 rgb(0 0 0 / 0.22), inset 0 0.12em 0 rgb(255 255 255 / 0.35);
+  box-shadow: inset 0 -0.16em 0 rgb(0 0 0 / 0.12);
 }
 
 .block-flash {
@@ -194,11 +263,11 @@ body {
 
 /* 環保小達人: bin colors. Every bin also carries its name and a mark. */
 :root {
-  --bin-paper: #2563eb;
-  --bin-plastic: #f59e0b;
-  --bin-metal: #64748b;
-  --bin-glass: #10b981;
-  --bin-trash: #57534e;
+  --bin-paper: #3f6ba3;
+  --bin-plastic: #eaa93e;
+  --bin-metal: #9aabbb;
+  --bin-glass: #6fae6a;
+  --bin-trash: #3f5060;
 }
 [data-color-mode="soft"] {
   --bin-paper: #0072b2;
@@ -230,36 +299,93 @@ body {
   .recycle-shake { animation: none; }
 }
 
-/* 慈濟島 map. */
+/* 慈濟島 map: flat 懶人包 palette (terrain). */
 :root {
-  --isle-sea: #7cc7e8;
-  --isle-wave: #e0f4fb;
-  --isle-sand: #f6deb0;
-  --isle-grass: #a8d98a;
-  --isle-grass-dark: #3f8f4f;
-  --isle-tree: #4f9d5d;
-  --isle-path: #f3e3bf;
-  --isle-roof: #d9433b;
+  --isle-sea: #a9cbe8;
+  --isle-sea-deep: #8db8e0;
+  --isle-shallow: #c3dcf1;
+  --isle-wave: #ffffff;
+  --isle-sand: #f2e7d6;
+  --isle-sand-dark: #e8d9c2;
+  --isle-grass: #cfe3b4;
+  --isle-grass-dark: #b9d59b;
+  --isle-grass-light: #dcebc8;
+  --isle-grass-deep: #97c07a;
+  --isle-hill: #d8e9c1;
+  --isle-hill-top: #e2efcf;
+  --isle-path: #f7efe0;
+  --isle-path-dark: #e6d7bf;
+  --isle-river: #a9cbe8;
+  --isle-tree: #9fca82;
+  --isle-tree-dark: #86b76b;
+  --isle-leaf-light: #bddc9f;
+  --isle-forest: #7fb796;
+  --isle-forest-dark: #6aa483;
+  --isle-trunk: #b98f6e;
+  --isle-wood: #e8cfae;
+  --isle-wood-dark: #cfac88;
+  --isle-bamboo: #ecdcae;
+  --isle-bamboo-dark: #d8c48c;
+  --isle-stone: #ebe7e1;
+  --isle-stone-dark: #d6d0c7;
 }
 [data-color-mode="soft"] {
-  --isle-sea: #8fc1e3;
-  --isle-wave: #e6f1f9;
-  --isle-sand: #f3dcb2;
-  --isle-grass: #c9d9c4;
-  --isle-grass-dark: #0072b2;
-  --isle-tree: #6b8f80;
-  --isle-path: #f6ead0;
-  --isle-roof: #d55e00;
+  --isle-sea: #9fcbea;
+  --isle-sea-deep: #84bce4;
+  --isle-shallow: #bfdcf1;
+  --isle-wave: #ffffff;
+  --isle-sand: #f4e8d2;
+  --isle-sand-dark: #ead9bd;
+  --isle-grass: #d4e5bd;
+  --isle-grass-dark: #bcd6a2;
+  --isle-grass-light: #e0edcd;
+  --isle-grass-deep: #8fb87a;
+  --isle-hill: #dbeac6;
+  --isle-hill-top: #e4f0d4;
+  --isle-path: #f8f0e1;
+  --isle-path-dark: #e7d8c0;
+  --isle-river: #9fcbea;
+  --isle-tree: #93c08a;
+  --isle-tree-dark: #78a874;
+  --isle-leaf-light: #b2d4a8;
+  --isle-forest: #6fa98f;
+  --isle-forest-dark: #5b957c;
+  --isle-trunk: #b0906f;
+  --isle-wood: #e6d0b0;
+  --isle-wood-dark: #c9ac8a;
+  --isle-bamboo: #ecdcb0;
+  --isle-bamboo-dark: #d6c48e;
+  --isle-stone: #ebe7e1;
+  --isle-stone-dark: #d6d0c7;
 }
 [data-color-mode="mono"] {
-  --isle-sea: #bdbdbd;
-  --isle-wave: #e8e8e8;
-  --isle-sand: #e2e2e2;
-  --isle-grass: #f1f1f1;
-  --isle-grass-dark: #4a4a4a;
-  --isle-tree: #8c8c8c;
-  --isle-path: #d4d4d4;
-  --isle-roof: #3b3b3b;
+  --isle-sea: #c4c4c4;
+  --isle-sea-deep: #b0b0b0;
+  --isle-shallow: #d6d6d6;
+  --isle-wave: #f7f7f7;
+  --isle-sand: #f5f5f5;
+  --isle-sand-dark: #dddddd;
+  --isle-grass: #e6e6e6;
+  --isle-grass-dark: #d2d2d2;
+  --isle-grass-light: #eeeeee;
+  --isle-grass-deep: #9a9a9a;
+  --isle-hill: #ececec;
+  --isle-hill-top: #f7f7f7;
+  --isle-path: #ffffff;
+  --isle-path-dark: #c8c8c8;
+  --isle-river: #c4c4c4;
+  --isle-tree: #a9a9a9;
+  --isle-tree-dark: #8c8c8c;
+  --isle-leaf-light: #c8c8c8;
+  --isle-forest: #999999;
+  --isle-forest-dark: #7f7f7f;
+  --isle-trunk: #8a8a8a;
+  --isle-wood: #d0d0d0;
+  --isle-wood-dark: #acacac;
+  --isle-bamboo: #e4e4e4;
+  --isle-bamboo-dark: #c4c4c4;
+  --isle-stone: #e8e8e8;
+  --isle-stone-dark: #c8c8c8;
 }
 
 .isle-wave {
@@ -307,36 +433,111 @@ body {
   .avatar-walk .avatar-arm-l, .avatar-walk .avatar-arm-r { animation: none; }
 }
 
-/* 慈濟島 v2: extra terrain colors. */
+/* 慈濟島 map: buildings and accents. */
 :root {
-  --isle-sea-top: #5fb3e0;
-  --isle-shallow: #a5dcef;
-  --isle-hill: #8cc677;
-  --isle-hill-top: #a3d68c;
-  --isle-river: #6cc0e5;
-  --isle-forest: #2f7d4a;
-  --isle-stone: #d9c49a;
-  --isle-station-roof: #3f8f4f;
+  --isle-wall: #f4f4f4;
+  --isle-white: #fbfbfb;
+  --isle-wall-shade: #d8d8d8;
+  --isle-roof-grey: #a6a6a6;
+  --isle-roof-dark: #8f8f8f;
+  --isle-tile: #d3d3d3;
+  --isle-door: #d2baa8;
+  --isle-door-dark: #c2a793;
+  --isle-door-grey: #dde2e8;
+  --isle-grille: #e6d6a8;
+  --isle-grille-dark: #c4a86c;
+  --isle-plaque: #7c5f50;
+  --isle-window: #d6e5f6;
+  --isle-window-dark: #bfd4ee;
+  --isle-card: #f4edd7;
+  --isle-post: #a9b4c4;
+  --isle-lantern: #ed836b;
+  --isle-lantern-off: #e6e0d8;
+  --isle-coral: #dd7b7c;
+  --isle-coral-dark: #c9696b;
+  --isle-pink: #f9acac;
+  --isle-pink-dark: #ec9393;
+  --isle-blue: #3561cf;
+  --isle-blue-dark: #2a4fae;
+  --isle-navy: #3b5679;
+  --isle-yellow: #f4d949;
+  --isle-yellow-dark: #e2c33a;
+  --isle-beige: #dbc27b;
+  --isle-beige-dark: #c6aa5e;
+  --isle-beige-light: #ecdcae;
+  --isle-accent: #dd7b7c;
+  --isle-ink: #303c44;
+  --isle-shade: #3b5679;
 }
 [data-color-mode="soft"] {
-  --isle-sea-top: #6aa9d6;
-  --isle-shallow: #bfdcef;
-  --isle-hill: #b3c9ad;
-  --isle-hill-top: #c4d6bf;
-  --isle-river: #7fb6dc;
-  --isle-forest: #4f6f64;
-  --isle-stone: #d8c8a6;
-  --isle-station-roof: #0072b2;
+  --isle-wall: #f4f4f4;
+  --isle-white: #fbfbfb;
+  --isle-wall-shade: #d8d8d8;
+  --isle-roof-grey: #a6a6a6;
+  --isle-roof-dark: #8f8f8f;
+  --isle-tile: #d3d3d3;
+  --isle-door: #d2baa8;
+  --isle-door-dark: #c2a793;
+  --isle-door-grey: #dde2e8;
+  --isle-grille: #e6d6a8;
+  --isle-grille-dark: #c4a86c;
+  --isle-plaque: #7c5f50;
+  --isle-window: #d6e8f5;
+  --isle-window-dark: #bed8ec;
+  --isle-card: #f7ebd9;
+  --isle-post: #a9b4c4;
+  --isle-lantern: #e69f00;
+  --isle-lantern-off: #e6e0d8;
+  --isle-coral: #d55e00;
+  --isle-coral-dark: #b85000;
+  --isle-pink: #f3c98b;
+  --isle-pink-dark: #e3b06a;
+  --isle-blue: #0072b2;
+  --isle-blue-dark: #005a8c;
+  --isle-navy: #2f4f6f;
+  --isle-yellow: #f0d64a;
+  --isle-yellow-dark: #dcbf34;
+  --isle-beige: #dbc27b;
+  --isle-beige-dark: #c6aa5e;
+  --isle-beige-light: #ecdcae;
+  --isle-accent: #d55e00;
+  --isle-ink: #303c44;
+  --isle-shade: #2f4f6f;
 }
 [data-color-mode="mono"] {
-  --isle-sea-top: #a8a8a8;
-  --isle-shallow: #d0d0d0;
-  --isle-hill: #dadada;
-  --isle-hill-top: #e6e6e6;
-  --isle-river: #b4b4b4;
-  --isle-forest: #6b6b6b;
-  --isle-stone: #bdbdbd;
-  --isle-station-roof: #4a4a4a;
+  --isle-wall: #f6f6f6;
+  --isle-white: #ffffff;
+  --isle-wall-shade: #d4d4d4;
+  --isle-roof-grey: #a0a0a0;
+  --isle-roof-dark: #808080;
+  --isle-tile: #cecece;
+  --isle-door: #bdbdbd;
+  --isle-door-dark: #a8a8a8;
+  --isle-door-grey: #dedede;
+  --isle-grille: #d8d8d8;
+  --isle-grille-dark: #9c9c9c;
+  --isle-plaque: #5c5c5c;
+  --isle-window: #e2e2e2;
+  --isle-window-dark: #cdcdcd;
+  --isle-card: #f3f3f3;
+  --isle-post: #9a9a9a;
+  --isle-lantern: #6a6a6a;
+  --isle-lantern-off: #dcdcdc;
+  --isle-coral: #6e6e6e;
+  --isle-coral-dark: #5a5a5a;
+  --isle-pink: #c4c4c4;
+  --isle-pink-dark: #acacac;
+  --isle-blue: #4a4a4a;
+  --isle-blue-dark: #3a3a3a;
+  --isle-navy: #3a3a3a;
+  --isle-yellow: #d6d6d6;
+  --isle-yellow-dark: #bdbdbd;
+  --isle-beige: #bfbfbf;
+  --isle-beige-dark: #a6a6a6;
+  --isle-beige-light: #dadada;
+  --isle-accent: #5a5a5a;
+  --isle-ink: #2e2e2e;
+  --isle-shade: #333333;
 }
 
 .isle-cloud { animation: isle-cloud 46s linear infinite; }
@@ -412,4 +613,119 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .isle-twinkle, .isle-foam, .isle-gull, .isle-fly, .isle-flap, .isle-fish, .isle-target, .isle-flag, .isle-burst, .isle-sign { animation: none; }
   .isle-fish, .isle-burst { opacity: 0; }
+}
+
+/* Island v4: hand-drawn style extras. */
+.isle-petal { animation: isle-petal 5s linear infinite; }
+@keyframes isle-petal { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(14px, 80px) rotate(220deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .isle-petal { animation: none; opacity: 0; } }
+
+/* Island v5: villagers, tap surprises, lantern flare, Abode lights. */
+.isle-flower, .isle-hop, .isle-sway, .isle-pop, .isle-flee, .isle-loop { transform-box: fill-box; }
+.isle-hop { transform-origin: 50% 100%; animation: isle-hop 0.55s ease-out; }
+@keyframes isle-hop { 30% { transform: translateY(-5px) scaleY(1.04); } 60% { transform: translateY(0) scaleY(0.96); } }
+.isle-sway { transform-origin: 50% 100%; animation: isle-sway 0.8s ease-in-out; }
+@keyframes isle-sway { 30% { transform: skewX(-8deg); } 70% { transform: skewX(5deg); } }
+.isle-pop { transform-origin: center; animation: isle-pop 0.6s ease-out; }
+@keyframes isle-pop { 30% { transform: scale(1.6) rotate(40deg); } 70% { transform: scale(0.9) rotate(72deg); } 100% { transform: rotate(72deg); } }
+.isle-flee { transform-origin: center; animation: isle-flee 0.8s ease-in-out; }
+@keyframes isle-flee { 40% { transform: translate(10px, -22px); opacity: 0.4; } 100% { transform: translate(0, 0); opacity: 1; } }
+.isle-loop { transform-origin: center; animation: isle-loop 0.8s ease-in-out; }
+@keyframes isle-loop { 25% { transform: translate(8px, -8px); } 50% { transform: translate(0, -14px); } 75% { transform: translate(-8px, -8px); } }
+.isle-stroll { animation: isle-stroll 0.45s ease-in-out infinite alternate; }
+@keyframes isle-stroll { to { transform: translateY(-1.4px) rotate(1.5deg); } }
+.isle-flare { animation: isle-flare 1s ease-in-out 3; transform-box: fill-box; transform-origin: center; opacity: 0; }
+@keyframes isle-flare { 0% { opacity: 0; transform: scale(0.6); } 50% { opacity: 0.85; transform: scale(1.8); } 100% { opacity: 0; transform: scale(2.4); } }
+.isle-flare-ring { animation: isle-flare-ring 1s ease-out 3; transform-box: fill-box; transform-origin: center; opacity: 0; }
+@keyframes isle-flare-ring { from { opacity: 0.9; transform: scale(0.8); } to { opacity: 0; transform: scale(3.4); } }
+.isle-lamp-new { animation: isle-lamp-new 0.9s ease-in-out 4 alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes isle-lamp-new { from { opacity: 0.2; transform: scale(0.6); } to { opacity: 1; transform: scale(1.5); } }
+.isle-float { animation: isle-float 4.2s ease-in-out infinite; opacity: 0; }
+@keyframes isle-float { 0% { opacity: 0; transform: translateY(6px); } 30% { opacity: 0.95; } 100% { opacity: 0; transform: translate(4px, -26px); } }
+.isle-jump { animation: isle-jump 1.1s ease-in-out forwards; opacity: 0; }
+@keyframes isle-jump {
+  0% { opacity: 0; transform: translate(-8px, 4px) rotate(-40deg); }
+  20% { opacity: 1; }
+  50% { opacity: 1; transform: translate(2px, -14px) rotate(0deg); }
+  80% { opacity: 1; transform: translate(12px, -2px) rotate(40deg); }
+  100% { opacity: 0; transform: translate(14px, 6px) rotate(60deg); }
+}
+.isle-leaf { animation: isle-leaf 1.4s ease-in forwards; }
+@keyframes isle-leaf { from { opacity: 1; transform: translate(0, -20px) rotate(0); } to { opacity: 0; transform: translate(10px, 8px) rotate(200deg); } }
+.isle-spark { animation: isle-spark 0.9s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes isle-spark { from { opacity: 1; transform: translateY(0) scale(0.4); } to { opacity: 0; transform: translateY(-14px) scale(1.2); } }
+.isle-cross { animation: isle-cross 6s linear forwards; }
+@keyframes isle-cross { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: 1; } 50% { transform: translate(-180px, -16px) scaleY(0.6); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(-380px, 4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .isle-hop, .isle-sway, .isle-pop, .isle-flee, .isle-loop, .isle-stroll, .isle-float, .isle-lamp-new { animation: none; }
+  .isle-flare, .isle-flare-ring, .isle-jump, .isle-leaf, .isle-spark, .isle-cross { animation: none; opacity: 0; }
+}
+
+/* Errand items on the island: a pulsing ring and a bobbing arrow. */
+.isle-quest-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: isle-quest-ping 1.6s ease-out infinite;
+}
+@keyframes isle-quest-ping {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.isle-quest-arrow {
+  animation: isle-quest-arrow 1s ease-in-out infinite;
+}
+@keyframes isle-quest-arrow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .isle-quest-ping, .isle-quest-arrow { animation: none; }
+}
+
+/* 慈濟島 UI chrome: soft entrances for backdrops and sheet contents. */
+.ui-fade { animation: ui-fade 0.2s ease-out; }
+@keyframes ui-fade { from { opacity: 0; } }
+.ui-rise { animation: ui-rise 0.35s ease-out backwards; }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(6px); } }
+.ui-tail { animation: ui-fade 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .ui-fade, .ui-rise, .ui-tail { animation: none; }
+}
+
+/* Island on a computer: pointer cursor and a gentle lift on things you can click. */
+.isle-kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 6px;
+  background: #fffff3;
+  box-shadow: inset 0 -1.5px 0 rgb(212 104 106 / 0.25), 0 0 0 1px rgb(234 148 147 / 0.45);
+  color: #33557a;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.6;
+  text-align: center;
+}
+@media (hover: hover) and (pointer: fine) {
+  .isle-page button:not(:disabled),
+  .isle-page a[href],
+  .isle-map [data-kind]:not([data-kind="sea"]) {
+    cursor: pointer;
+  }
+  .isle-map :is([data-kind="bag"], [data-kind="villager"], [data-kind="quest"], [data-kind="npc"], [data-kind="building"], [data-kind="hospital"]) {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transition: transform 0.18s ease-out;
+  }
+  .isle-map :is([data-kind="bag"], [data-kind="villager"], [data-kind="quest"], [data-kind="npc"]):hover {
+    transform: translateY(-1.5px) scale(1.08);
+  }
+  .isle-map :is([data-kind="building"], [data-kind="hospital"]):hover {
+    transform: translateY(-1px) scale(1.03);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .isle-map [data-kind]:hover {
+    transform: none !important;
+  }
 }

@@ -1,0 +1,283 @@
+/*
+ * The six mini-games, dressed like the owner's 懶人包 infographics: white page,
+ * big soft flat cards in pink / cream (no borders, no shadows), royal-blue
+ * 粉圓 headings, coral titles and tilted title pills, blue pill buttons,
+ * yellow marker highlights, white glyphs in blue circles.
+ * Every colour comes from the --tc-* tokens in theme.css, which carry their
+ * own soft / mono overrides, so the colour-blind modes keep working.
+ * Loaded after globals.css, so the --g-* game tokens defined there are
+ * re-pointed here. They sit on [data-color-mode] too: each game root carries
+ * that attribute, and the vars must resolve against that element's --tc-*.
+ */
+:root,
+[data-color-mode] {
+  --g-page: #ffffff;
+  --g-card: var(--tc-cream-card);
+  --g-tint: var(--tc-pink-card);
+  --g-line: color-mix(in srgb, var(--tc-cream-card), var(--tc-ink) 8%);
+  --g-coral: var(--tc-coral);
+  --g-coral-dark: var(--tc-coral-2);
+  --g-blush: var(--tc-line);
+  --g-navy: var(--tc-blue);
+  --g-navy-deep: color-mix(in srgb, var(--tc-blue), #000 14%);
+  --g-blue: var(--tc-blue);
+  --g-on-navy: #ffffff;
+  --g-text: var(--tc-blue);
+  --g-ink: var(--tc-ink);
+  --g-muted: color-mix(in srgb, var(--tc-text) 74%, #ffffff);
+  --g-shadow: 0 0 #0000;
+  --g-pow-1: var(--tc-pink-card);
+  --g-pow-2: var(--tc-pink-card);
+  --g-pow-3: var(--tc-pink-card);
+  --g-pow-4: var(--tc-pink-card);
+}
+
+/* Default palette only (soft / mono keep their own sets from globals.css):
+ * block pieces and recycling bins in 懶人包 tones. */
+:root,
+[data-color-mode="normal"] {
+  --piece-1: #f2c94c;
+  --piece-2: #dd7b7c;
+  --piece-3: #8fbf8a;
+  --piece-4: #3561cf;
+  --piece-5: #f2a7b5;
+  --piece-6: #ec9a62;
+  --piece-7: #8d7bc7;
+  --block-well: #ffffff;
+  --block-grid: #f3dedf;
+  --bin-paper: #3561cf;
+  --bin-plastic: #f0b54a;
+  --bin-metal: #9aa8b9;
+  --bin-glass: #7fb68b;
+  --bin-trash: #3b5679;
+}
+[data-color-mode="soft"],
+[data-color-mode="mono"] {
+  --block-well: #ffffff;
+}
+
+/* ---- Page ---- */
+.tc-game {
+  background: #ffffff;
+  color: var(--tc-blue);
+  font-family: var(--font-display);
+  /* 粉圓 has one weight; a faked bold smears its round strokes. */
+  font-synthesis: none;
+}
+.tc-game :is(button, a, input, kbd) {
+  font-family: inherit;
+}
+.tc-game .start-panel {
+  background: var(--tc-pink-card);
+}
+
+/* Components sit in Tailwind's components layer, so utilities (ring, bg-…)
+ * on the same element still win. */
+@layer components {
+  /* Big coral title (the 懶人包's emotional headline). */
+  .tc-title {
+    color: var(--tc-coral);
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    line-height: 1.15;
+    /* A touch of same-colour stroke gives the round face the headline weight
+       the 懶人包 titles have, without the smear of a synthesised bold. */
+    -webkit-text-stroke: 0.035em currentColor;
+    paint-order: stroke fill;
+  }
+  /* Royal-blue heading. */
+  .tc-head {
+    color: var(--tc-blue);
+    font-family: var(--font-display);
+    font-weight: 400;
+  }
+
+  /* Coral title pill, tilted, white text, tiny speech-bubble tail. */
+  .tc-pill {
+    position: relative;
+    display: inline-block;
+    border-radius: 999px;
+    background: var(--tc-coral-2);
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.2;
+    padding: 0.32em 0.95em 0.36em;
+    transform: rotate(-5deg);
+    letter-spacing: 0.05em;
+    -webkit-text-stroke: 0.02em currentColor;
+  }
+  .tc-pill::after {
+    content: "";
+    position: absolute;
+    left: 16%;
+    bottom: -0.42em;
+    width: 0.7em;
+    height: 0.6em;
+    background: inherit;
+    clip-path: polygon(0 0, 100% 0, 8% 100%);
+  }
+
+  /* Yellow marker behind the lower half of key words. */
+  .tc-mark {
+    background: linear-gradient(to bottom, transparent 52%, var(--tc-yellow) 52%, var(--tc-yellow) 96%, transparent 96%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    padding: 0 0.08em;
+    color: inherit;
+  }
+
+  /* How-to list: soft blue dots instead of browser bullets. */
+  .tc-list {
+    list-style: none;
+    padding-left: 0;
+  }
+  .tc-list > li {
+    position: relative;
+    padding-left: 1.05em;
+  }
+  .tc-list > li::before {
+    content: "";
+    position: absolute;
+    left: 0.1em;
+    top: 0.62em;
+    width: 0.42em;
+    height: 0.42em;
+    border-radius: 50%;
+    background: var(--tc-coral);
+    opacity: 0.75;
+  }
+
+  /* Buttons: solid royal-blue pill (primary), cream / pink pill (secondary). */
+  .tc-btn,
+  .tc-btn-2,
+  .tc-btn-3 {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border: 0;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    transition: transform 0.08s ease, filter 0.12s ease, background-color 0.12s ease;
+  }
+  .tc-btn {
+    background: var(--tc-blue);
+    color: #ffffff;
+  }
+  .tc-btn-2 {
+    background: var(--tc-pink-card);
+    color: var(--tc-blue);
+  }
+  .tc-btn-3 {
+    background: #ffffff;
+    color: var(--tc-blue);
+  }
+  .tc-btn:not(:disabled):active,
+  .tc-btn-2:not(:disabled):active,
+  .tc-btn-3:not(:disabled):active {
+    transform: scale(0.96);
+  }
+  .tc-btn:disabled,
+  .tc-btn-2:disabled,
+  .tc-btn-3:disabled {
+    opacity: 0.45;
+  }
+  @media (hover: hover) {
+    .tc-btn:not(:disabled):hover {
+      filter: brightness(1.12);
+    }
+    .tc-btn-2:not(:disabled):hover {
+      background: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 14%);
+    }
+    .tc-btn-3:not(:disabled):hover {
+      background: var(--tc-pink-card);
+    }
+  }
+  .tc-btn:focus-visible,
+  .tc-btn-2:focus-visible,
+  .tc-btn-3:focus-visible,
+  .tc-ico:focus-visible {
+    outline: 3px solid var(--tc-yellow);
+    outline-offset: 2px;
+  }
+
+  /* White glyph in a solid royal-blue circle. */
+  .tc-ico {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--tc-blue);
+    color: #ffffff;
+    transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  button.tc-ico:not(:disabled):active {
+    transform: scale(0.94);
+  }
+  @media (hover: hover) {
+    button.tc-ico:not(:disabled):hover {
+      filter: brightness(1.12);
+    }
+  }
+
+  /* HUD numbers. */
+  .tc-num {
+    -webkit-text-stroke: 0.025em currentColor;
+    color: var(--tc-blue);
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Flat cards. */
+  .tc-card-pink {
+    border-radius: 28px;
+    background: var(--tc-pink-card);
+  }
+  .tc-card-cream {
+    border-radius: 28px;
+    background: var(--tc-cream-card);
+  }
+
+  /* Timer track and fill. */
+  .tc-track {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 10%);
+  }
+
+  /* Little decorations. */
+  .tc-deco {
+    pointer-events: none;
+    color: var(--tc-coral);
+  }
+  .tc-wave {
+    pointer-events: none;
+    color: var(--tc-line);
+  }
+
+  /* 喜氣對對碰 tiles: white, a flat coral-pink band underneath for depth. */
+  .tc-tile {
+    background: #ffffff;
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--tc-line) 70%, #ffffff);
+  }
+  .tc-tile-off {
+    background: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 12%);
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 24%);
+  }
+  @media (hover: hover) {
+    button.tc-tile:not(:disabled):hover {
+      box-shadow: 0 5px 0 var(--tc-line);
+    }
+  }
+}
+
+/* Keyboard keys: a white rounded chip, no border. */
+.tc-game kbd {
+  border: 0;
+  background: #ffffff;
+  color: var(--tc-blue);
+}

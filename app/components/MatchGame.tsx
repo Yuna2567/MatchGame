@@ -10,8 +10,10 @@ import QuizModal from "./QuizModal";
 import RankBadge from "./RankBadge";
 import RegisterModal from "./RegisterModal";
 import ShareModal from "./ShareModal";
+import { PointsGained } from "./PointsGained";
 import StampEarned from "./StampEarned";
 import StartScreen from "./StartScreen";
+import { Mark, Sparkle, TitlePill } from "./gameDeco";
 import { EyeIcon, QuestionIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
 import {
   compareResults,
@@ -27,6 +29,7 @@ import { fetchBoard, submitResult, type BoardData } from "../lib/entries";
 import { QUESTIONS } from "../lib/questions";
 import { rankFor } from "../lib/rank";
 import { earnStamp } from "../lib/island";
+import { earnRoundPoints } from "../lib/points";
 import { COLOR_MODE_KEY, readPref, writePref } from "../lib/prefs";
 import { sound } from "../lib/sound";
 
@@ -483,6 +486,10 @@ export default function MatchGame() {
   const [seed, setSeed] = useState(0);
   const [toolsUsed, setToolsUsed] = useState(0);
   const [result, setResult] = useState<LevelResult | null>(null);
+  /** 福氣點 from the level that just ended. */
+  const [gained, setGained] = useState(0);
+  /** The board a lost level already paid out for, so reviving and losing again adds nothing. */
+  const lossPaid = useRef("");
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [showShare, setShowShare] = useState(false);
   // Play time runs from the first tile picked, minus time spent on videos and questions.
@@ -652,9 +659,13 @@ export default function MatchGame() {
       );
       setGameStatus("won");
       setNewStamp(earnStamp("match"));
+      setGained(earnRoundPoints("match", level));
       play(sound.win);
     } else if (finalTray.length >= TRAY_SIZE || isDeadlocked(newBoard, finalTray, newStorage)) {
       setGameStatus("lost");
+      const tried = `${level}:${seed}`;
+      setGained(lossPaid.current === tried ? 0 : earnRoundPoints("match", level, { quit: true }));
+      lossPaid.current = tried;
       play(sound.lose);
     }
   }
@@ -805,7 +816,7 @@ export default function MatchGame() {
   // Lifts the part of the screen the tutorial is describing above its dark
   // overlay, without letting it be clicked by accident.
   const tourClass = (target: TourTarget) =>
-    showTutorial && tourTarget === target ? "pointer-events-none relative z-50 ring-4 ring-amber-400" : "";
+    showTutorial && tourTarget === target ? "pointer-events-none relative z-50 ring-4 ring-(--g-coral)" : "";
 
   const colorModeModal = showColorMode && (
     <ColorModeModal mode={colorMode} onChange={handleColorModeChange} onClose={() => setShowColorMode(false)} />
@@ -847,8 +858,8 @@ export default function MatchGame() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-slate-100">
-        <p className="text-lg font-bold text-slate-700">喜氣對對碰載入中...</p>
+      <div className="tc-game flex min-h-screen w-full items-center justify-center bg-(--g-page)">
+        <p className="text-lg text-(--g-text)">喜氣對對碰載入中...</p>
       </div>
     );
   }
@@ -856,7 +867,7 @@ export default function MatchGame() {
   if (!gameStarted) {
     return (
       <ColorModeContext.Provider value={colorMode}>
-        <div data-color-mode={colorMode} className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
+        <div data-color-mode={colorMode} className="tc-game min-h-screen w-full touch-manipulation select-none bg-(--g-page) [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer">
           <StartScreen
             challenge={challenge}
             muted={muted}
@@ -884,20 +895,22 @@ export default function MatchGame() {
 
   return (
     <ColorModeContext.Provider value={colorMode}>
-    <div data-color-mode={colorMode} className="min-h-screen w-full touch-manipulation select-none bg-slate-100">
-      <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6">
+    <div data-color-mode={colorMode} className="tc-game min-h-screen w-full touch-manipulation select-none bg-(--g-page) [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer">
+      <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6 lg:p-8">
+        {/* Phones: one column. Computers (lg): the board on the left, everything else beside it. */}
         <div
-          className="flex w-full max-w-sm flex-col rounded-3xl bg-white p-4 shadow-xl ring-1 ring-slate-200 sm:p-6"
+          className="flex w-full max-w-sm flex-col rounded-[28px] bg-(--g-card) p-4 sm:p-6 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-8 lg:p-8"
           style={{
             marginTop: "max(0.75rem, env(safe-area-inset-top))",
             marginBottom: "max(0.75rem, env(safe-area-inset-bottom))",
           }}
         >
+          <div className="lg:col-start-2 lg:row-start-1">
           {/* top bar */}
           <header className="flex items-center justify-between">
             <button
               onClick={handleBackToHome}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95"
+              className="tc-ico h-9 w-9"
               aria-label="返回首頁"
             >
               <ChevronLeftIcon className="h-5 w-5" />
@@ -906,7 +919,7 @@ export default function MatchGame() {
             <button
               data-tour="display"
               onClick={() => setShowColorMode(true)}
-              className={`flex h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95 ${tourClass("display")}`}
+              className={`tc-btn-2 h-9 gap-1.5 px-3 text-sm ${tourClass("display")}`}
             >
               <EyeIcon className="h-5 w-5" />
               色彩：{COLOR_MODES.find((m) => m.id === colorMode)?.name}
@@ -915,26 +928,24 @@ export default function MatchGame() {
 
           {/* status bar: score, level, help/mute all in one conventional row */}
           <div className="mt-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 rounded-full bg-slate-100 py-1.5 pr-3 pl-1.5">
-              <span className="h-6 w-6">
+            <div className="flex items-center gap-1.5 rounded-full bg-white py-1 pr-3.5 pl-1">
+              <span className="h-7 w-7">
                 <ICONS.praying_hands className="h-full w-full" />
               </span>
-              <span className="text-sm font-bold text-slate-800">{score}</span>
+              <span className="tc-num text-lg leading-none">{score}</span>
             </div>
-            <div className="rounded-full bg-amber-500 px-6 py-2">
-              <p className="text-base font-bold whitespace-nowrap text-white">第 {level} 關</p>
-            </div>
+            <p className="tc-pill text-lg whitespace-nowrap">第 {level} 關</p>
             <div className="flex gap-2">
               <button
                 onClick={() => setShowHelp(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95"
+                className="tc-ico h-9 w-9"
                 aria-label="玩法"
               >
                 <QuestionIcon className="h-5 w-5" />
               </button>
               <button
                 onClick={() => setMuted((m) => !m)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 active:scale-95"
+                className="tc-ico h-9 w-9"
                 aria-label="音效開關"
               >
                 {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
@@ -943,18 +954,19 @@ export default function MatchGame() {
           </div>
 
           {challenge && (
-            <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-center text-sm font-bold text-slate-700">
+            <p className="mt-3 rounded-2xl bg-(--g-tint) px-3 py-2 text-center text-sm text-(--g-text)">
               {challenge.result
                 ? `朋友：${formatTools(challenge.result.tools)}・${formatSeconds(challenge.result.seconds)}`
                 : "朋友卡關了，幫忙破關！"}
-              <span className="ml-2 text-slate-500">你已用 {toolsUsed} 個</span>
+              <span className="ml-2 text-(--g-muted)">你已用 {toolsUsed} 個</span>
             </p>
           )}
+          </div>
 
           {/* board */}
-          <div data-tour="board" className={`mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 ${tourClass("board")}`}>
-            <p aria-live="polite" className="mb-3 flex items-center justify-center gap-1 text-sm font-bold text-slate-600">
-              <span className="text-amber-500">◈</span>{" "}
+          <div data-tour="board" className={`mt-4 rounded-3xl bg-(--g-tint) p-3 sm:p-4 lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:flex lg:flex-col lg:justify-center lg:p-6 ${tourClass("board")}`}>
+            <p aria-live="polite" className="mb-3 flex items-center justify-center gap-1 text-sm text-(--g-text)">
+              <span className="text-(--g-coral)">◈</span>{" "}
               {noHint
                 ? "現在湊不到 3 個，試試洗牌或保管"
                 : hintUids.length > 0
@@ -965,8 +977,8 @@ export default function MatchGame() {
           </div>
 
           {/* storage row — 3 independent slots, each just the one tile it actually holds */}
-          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 pb-2 pt-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-3xl bg-(--g-tint) px-3 pb-2 pt-4 lg:col-start-2 lg:row-start-2 lg:mt-4 lg:self-start">
+            <span className="tc-ico h-9 w-9">
               <StorageIcon className="h-5 w-5" />
             </span>
             <div className="flex items-end gap-2">
@@ -985,10 +997,10 @@ export default function MatchGame() {
                     <button
                       onClick={() => bottomTile && handleStorageRetrieve(bottomTile.uid)}
                       disabled={!clickable}
-                      className={`absolute inset-x-0 bottom-0 flex h-11 items-center justify-center rounded-lg border p-1 transition active:scale-95 ${
+                      className={`absolute inset-x-0 bottom-0 flex h-11 items-center justify-center rounded-xl p-1 transition active:scale-95 ${
                         bottomTile
-                          ? "border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 disabled:hover:bg-white"
-                          : "border-dashed border-slate-300 bg-white"
+                          ? "tc-tile disabled:opacity-60"
+                          : "bg-white/60"
                       } ${bottomTile && hintUids.includes(bottomTile.uid) ? HINT_CLASS : ""}`}
                       aria-label={bottomTile ? "取出保管的方塊" : "空的保管欄"}
                     >
@@ -1007,7 +1019,7 @@ export default function MatchGame() {
                           onClick={() => stackedClickable && handleStorageRetrieve(topTile.uid)}
                           disabled={!stackedClickable}
                           style={{ bottom: `${STORAGE_OVERFLOW_PEEK_PX}px`, zIndex: 1 }}
-                          className={`absolute inset-x-0 flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white p-1 shadow-sm transition active:scale-95 disabled:opacity-60 ${hintUids.includes(topTile.uid) ? HINT_CLASS : ""}`}
+                          className={`tc-tile absolute inset-x-0 flex h-11 items-center justify-center rounded-xl p-1 transition active:scale-95 disabled:opacity-60 ${hintUids.includes(topTile.uid) ? HINT_CLASS : ""}`}
                           aria-label="取出保管的方塊"
                         >
                           <TileFace type={topTile.type} />
@@ -1020,21 +1032,33 @@ export default function MatchGame() {
             </div>
           </div>
 
+          {/* computers only: the rules stay in view beside the board */}
+          <div className="relative mt-5 hidden self-start rounded-3xl bg-(--g-tint) p-5 pt-6 text-sm leading-relaxed text-(--g-text) lg:col-start-2 lg:row-start-3 lg:block">
+            <TitlePill className="absolute -top-3 left-4 text-base">玩法說明</TitlePill>
+            <Sparkle className="absolute -top-2.5 right-6 h-5 w-5" />
+            <ul className="tc-list space-y-1.5">
+              <li>盤面上所有方塊都看得見圖案，但只有「<Mark>沒有被壓住</Mark>」的方塊才能點擊。</li>
+              <li>點擊可點的方塊，圖案會收進下方的收集欄。</li>
+              <li>收集欄<Mark>湊滿 3 個相同圖案</Mark>即可消除，獲得功德分數。</li>
+              <li>收集欄最多放 7 個方塊，放滿還沒消除就挑戰失敗。</li>
+            </ul>
+          </div>
+
           {/* tray */}
-          <div data-tour="tray" className={`mt-3 rounded-2xl bg-sky-600 p-2.5 sm:p-3 ${tourClass("tray")}`}>
+          <div data-tour="tray" className={`mt-3 rounded-3xl bg-(--g-blush) p-2.5 sm:p-3 lg:col-start-1 lg:row-start-4 lg:mt-4 lg:p-3 ${tourClass("tray")}`}>
             <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
               {Array.from({ length: TRAY_SIZE }).map((_, i) => {
                 const tile = tray[i];
                 return (
                   <div
                     key={i}
-                    className="flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-white p-1"
+                    className="flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-white p-1"
                   >
                     {tile ? (
                       <TileFace type={tile.type} />
                     ) : (
                       <svg viewBox="0 0 100 100" className="h-1/2 w-1/2 opacity-20">
-                        <circle cx="50" cy="58" r="11" fill="#0369a1" />
+                        <circle cx="50" cy="58" r="11" style={{ fill: "var(--g-navy)" }} />
                       </svg>
                     )}
                   </div>
@@ -1044,11 +1068,11 @@ export default function MatchGame() {
           </div>
 
           {/* power-ups */}
-          <div data-tour="powers" className={`mt-3 grid grid-cols-4 gap-2 rounded-xl ${tourClass("powers")}`}>
+          <div data-tour="powers" className={`mt-3 grid grid-cols-4 gap-2 rounded-xl lg:col-start-2 lg:row-start-4 lg:mt-4 lg:self-end ${tourClass("powers")}`}>
             <PowerButton
               label="回上一步"
               count={usesLeft.undo}
-              gradientClass="bg-slate-500 border-slate-600"
+              gradientClass="bg-(--g-pow-1)"
               icon={<UndoIcon className="h-6 w-6" />}
               onClick={() => handlePowerClick("undo")}
               disabled={gameStatus === "won" || (usesLeft.undo > 0 && history.length === 0)}
@@ -1056,7 +1080,7 @@ export default function MatchGame() {
             <PowerButton
               label="洗牌"
               count={usesLeft.shuffle}
-              gradientClass="bg-sky-500 border-sky-600"
+              gradientClass="bg-(--g-pow-2)"
               icon={<ShuffleIcon className="h-6 w-6" />}
               onClick={() => handlePowerClick("shuffle")}
               disabled={gameStatus !== "playing"}
@@ -1064,7 +1088,7 @@ export default function MatchGame() {
             <PowerButton
               label="保管"
               count={usesLeft.storage}
-              gradientClass="bg-amber-500 border-amber-600"
+              gradientClass="bg-(--g-pow-3)"
               icon={<StorageIcon className="h-6 w-6" />}
               onClick={() => handlePowerClick("storage")}
               disabled={
@@ -1075,7 +1099,7 @@ export default function MatchGame() {
             <PowerButton
               label="提示"
               count={usesLeft.hint}
-              gradientClass="bg-emerald-600 border-emerald-700"
+              gradientClass="bg-(--g-pow-4)"
               icon={<BulbIcon className="h-6 w-6" />}
               onClick={() => handlePowerClick("hint")}
               disabled={gameStatus !== "playing"}
@@ -1100,6 +1124,7 @@ export default function MatchGame() {
               onRegister={() => setShowRegister(true)}
               onLeaderboard={openLeaderboard}
               newStamp={newStamp && gameStatus === "won"}
+              points={gained}
             />
           )}
           {showShare && <ShareModal challenge={{ level, seed, result }} onClose={() => setShowShare(false)} />}
@@ -1134,7 +1159,7 @@ export default function MatchGame() {
 }
 
 // A thick ring plus a pulse, so the hint never relies on color alone.
-const HINT_CLASS = "ring-4 ring-amber-500 hint-pulse";
+const HINT_CLASS = "ring-4 ring-(--g-coral) hint-pulse";
 
 function PyramidBoard({
   shape,
@@ -1181,10 +1206,10 @@ function PyramidBoard({
               // its neighbors from hiding the hint ring.
               zIndex: hinted ? 1000 : tile.layer + 1,
             }}
-            className={`absolute flex items-center justify-center rounded-lg border p-[2%] shadow-sm transition ${
+            className={`absolute flex items-center justify-center rounded-[22%] p-[2%] transition ${
               covered
-                ? "border-slate-200 bg-slate-100"
-                : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md active:translate-y-0 active:scale-95 disabled:opacity-60"
+                ? "tc-tile-off"
+                : "tc-tile enabled:hover:-translate-y-0.5 active:translate-y-0 active:scale-95 disabled:opacity-60"
             } ${hinted ? HINT_CLASS : ""}`}
           >
             <TileFace type={tile.type} dimmed={covered} />
@@ -1214,17 +1239,17 @@ function PowerButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`relative flex flex-col items-center gap-1 rounded-xl border py-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md hover:brightness-110 active:translate-y-0 active:opacity-80 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-sm disabled:hover:brightness-100 ${gradientClass}`}
+      className={`relative flex flex-col items-center gap-1.5 rounded-3xl py-2.5 transition hover:-translate-y-0.5 active:translate-y-0 active:opacity-80 disabled:opacity-50 disabled:hover:translate-y-0 ${gradientClass}`}
     >
-      <span className="flex h-8 w-8 items-center justify-center text-white">{icon}</span>
-      <span className="text-xs font-bold text-white drop-shadow">{label}</span>
+      <span className="tc-ico h-10 w-10 [&_svg]:h-5 [&_svg]:w-5">{icon}</span>
+      <span className="text-xs text-(--g-text)">{label}</span>
       {count > 0 ? (
-        <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-white">
+        <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-(--g-coral-dark) text-[10px] font-bold text-(--g-on-navy) ring-2 ring-(--g-card)">
           {count}
         </span>
       ) : (
         !disabled && (
-          <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white ring-2 ring-white">
+          <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-(--g-coral-dark) text-(--g-on-navy) ring-2 ring-(--g-card)">
             <span className="text-xs leading-none font-bold">?</span>
           </span>
         )
@@ -1235,13 +1260,13 @@ function PowerButton({
 
 function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/50 p-6" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+        className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5"
       >
-        <h2 className="mb-3 text-center text-xl font-extrabold text-blue-900">玩法說明</h2>
-        <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-blue-800">
+        <h2 className="tc-title mb-3 text-center text-2xl">玩法說明</h2>
+        <ul className="tc-list mb-4 space-y-1.5 text-sm leading-relaxed text-(--g-text)">
           <li>盤面上所有方塊都看得見圖案，但只有「沒有被壓住」的方塊才能點擊。</li>
           <li>點擊可點的方塊，圖案會收進下方的收集欄。</li>
           <li>收集欄湊滿 3 個相同圖案即可消除，獲得功德分數。</li>
@@ -1261,18 +1286,18 @@ function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: (
                 <div className="h-10 w-10">
                   <TileFace type={def.id} />
                 </div>
-                <span className="text-center text-[10px] leading-tight text-blue-600">{def.name}</span>
+                <span className="text-center text-[10px] leading-tight text-(--g-text)">{def.name}</span>
               </div>
             );
           })}
         </div>
         <button
           onClick={onTutorial}
-          className="mt-4 w-full rounded-2xl bg-slate-100 py-2 font-bold text-slate-700 transition hover:bg-slate-200 active:scale-95"
+          className="tc-btn-3 mt-4 w-full py-2.5"
         >
           重看教學引導
         </button>
-        <button onClick={onClose} className="mt-2 w-full rounded-2xl bg-sky-600 py-2 font-bold text-white transition hover:bg-sky-700 active:scale-95">
+        <button onClick={onClose} className="tc-btn mt-2 w-full py-2.5">
           關閉
         </button>
       </div>
@@ -1283,8 +1308,8 @@ function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: (
 function RankSummary({ cleared, won }: { cleared: number; won: boolean }) {
   const { name, next, toNext, justReached } = rankFor(cleared);
   return (
-    <div className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-700">
-      <p className="flex items-center justify-center gap-2 text-base font-bold text-slate-800">
+    <div className="mt-3 rounded-3xl bg-(--g-tint) p-3 text-sm text-(--g-text)">
+      <p className="flex items-center justify-center gap-2 text-base text-(--g-text)">
         {name ? (
           <>
             {won ? (justReached ? "恭喜升級！" : "目前等級") : "最後等級"}
@@ -1316,8 +1341,10 @@ function ResultModal({
   onRegister,
   onLeaderboard,
   newStamp,
+  points,
 }: {
   newStamp: boolean;
+  points: number;
   status: "won" | "lost";
   score: number;
   cleared: number;
@@ -1335,18 +1362,21 @@ function ResultModal({
   const rival = challenge?.result;
   const rows = won && result && rival ? [{ who: "你", ...result }, { who: "朋友", ...rival }] : null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-      <div className="max-h-[90vh] w-full max-w-xs overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/50 p-6">
+      <div className="relative max-h-[90vh] w-full max-w-xs overflow-y-auto rounded-[28px] bg-(--g-card) p-6 text-center">
+        <Sparkle className="absolute top-5 right-6 h-5 w-5" />
+        <Sparkle className="absolute top-11 right-11 h-3 w-3" />
         <div className="mx-auto mb-3 h-16 w-16">
           <Icon className="h-full w-full" />
         </div>
-        <h2 className="text-2xl font-extrabold text-blue-900">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
-        <p className="mt-1 text-sm text-blue-600">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
-        {newStamp && <StampEarned place="喜氣廣場" />}
+        <h2 className="tc-title text-3xl">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
+        <p className="mt-1 text-sm text-(--g-text)">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
+        {newStamp && <StampEarned place="靜思堂" />}
+        <PointsGained n={points} />
         {rows && result && rival ? (
-          <div className="mt-3 rounded-xl bg-amber-50 p-3">
-            <p className="text-lg font-extrabold text-slate-800">{OUTCOME_TEXT[compareResults(result, rival)]}</p>
-            <table className="mt-1 w-full text-sm text-slate-700">
+          <div className="mt-3 rounded-3xl bg-(--g-tint) p-3">
+            <p className="text-lg text-(--g-coral)">{OUTCOME_TEXT[compareResults(result, rival)]}</p>
+            <table className="mt-1 w-full text-sm text-(--g-text)">
               <thead>
                 <tr>
                   <td />
@@ -1368,40 +1398,40 @@ function ResultModal({
         ) : (
           won &&
           result && (
-            <p className="mt-3 text-sm font-bold text-slate-700">
+            <p className="mt-3 text-sm text-(--g-text)">
               {formatTools(result.tools)}・{formatSeconds(result.seconds)}
             </p>
           )
         )}
         <RankSummary cleared={cleared} won={won} />
-        <p className="mt-3 text-lg font-bold text-blue-800">功德分數：{score}</p>
+        <p className="mt-3 text-lg text-(--g-text)">功德分數：<span className="tc-num text-2xl">{score}</span></p>
         {entryBoard?.mine ? (
-          <button onClick={onLeaderboard} className="mt-2 text-sm font-bold text-sky-800 underline underline-offset-4">
+          <button onClick={onLeaderboard} className="mt-2 text-sm text-(--g-navy) underline decoration-(--tc-yellow) decoration-4 underline-offset-2">
             排行榜第 {entryBoard.mine.place} 名，看排行榜
           </button>
         ) : (
           entryBoard?.open &&
           cleared > 0 && (
-            <button onClick={onRegister} className="mt-2 text-sm font-bold text-sky-800 underline underline-offset-4">
+            <button onClick={onRegister} className="mt-2 text-sm text-(--g-navy) underline decoration-(--tc-yellow) decoration-4 underline-offset-2">
               留下資料，登上排行榜並取得獎勵資格
             </button>
           )
         )}
         {!won && (
           <div className="mt-5">
-            <p className="mb-2 text-sm font-bold text-slate-700">選一種方式復活，繼續挑戰</p>
+            <p className="mb-2 text-sm text-(--g-text)">選一種方式復活，繼續挑戰</p>
             <RewardButtons onChoose={onRevive} />
           </div>
         )}
         <button
           onClick={onContinue}
-          className={`w-full rounded-2xl bg-gradient-to-b from-orange-400 to-orange-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5 ${won ? "mt-5" : "mt-2.5"}`}
+          className={`tc-btn w-full py-3 text-lg ${won ? "mt-5" : "mt-2.5"}`}
         >
           {won ? "下一關" : challenge ? "同一個盤面再試一次" : "回到第 1 關重新開始"}
         </button>
         <button
           onClick={onShare}
-          className="mt-2.5 w-full rounded-2xl bg-sky-700 py-3 text-base font-bold text-white shadow-md transition hover:bg-sky-800 active:translate-y-0.5"
+          className="tc-btn-3 mt-2.5 w-full py-3 text-base"
         >
           {!won ? "請朋友幫忙破關" : rival ? "回傳挑戰" : "分享給朋友挑戰"}
         </button>
@@ -1417,7 +1447,7 @@ function RewardButtons({ onChoose }: { onChoose: (method: RewardMethod) => void 
         <button
           key={method}
           onClick={() => onChoose(method)}
-          className="rounded-2xl bg-gradient-to-b from-rose-400 to-rose-500 py-3 text-base font-bold text-white shadow-md transition hover:brightness-105 hover:shadow-lg active:translate-y-0.5"
+          className="tc-btn-2 py-3 text-base"
         >
           {label}
         </button>
@@ -1436,18 +1466,18 @@ function RewardChoiceModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/50 p-6" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="reward-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xs rounded-2xl bg-white p-5 text-center shadow-xl"
+        className="w-full max-w-xs rounded-[28px] bg-(--g-card) p-5 text-center"
       >
-        <h2 id="reward-title" className="text-xl font-extrabold text-slate-800">{title}</h2>
-        <p className="mt-1.5 mb-4 text-sm text-slate-600">選一種方式就能獲得</p>
+        <h2 id="reward-title" className="tc-title text-2xl">{title}</h2>
+        <p className="mt-1.5 mb-4 text-sm text-(--g-text)">選一種方式就能獲得</p>
         <RewardButtons onChoose={onChoose} />
-        <button onClick={onClose} className="mt-4 w-full text-sm font-bold text-slate-500 hover:text-slate-700">
+        <button onClick={onClose} className="mt-4 w-full text-sm text-(--g-muted) hover:text-(--g-text)">
           取消
         </button>
       </div>
@@ -1479,9 +1509,9 @@ function RewardedVideoModal({
   const canSkip = secondsLeft <= 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-center shadow-xl">
-        <p className="mb-2 text-sm font-bold text-slate-700">{message}</p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/70 p-4">
+      <div className="w-full max-w-xs rounded-[28px] bg-(--g-card) p-4 text-center">
+        <p className="mb-2 text-sm text-(--g-text)">{message}</p>
         <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-xl bg-black">
           <iframe
             className="h-full w-full"
@@ -1494,11 +1524,11 @@ function RewardedVideoModal({
         <button
           onClick={() => canSkip && onComplete()}
           disabled={!canSkip}
-          className="mt-4 w-full rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+          className="tc-btn mt-4 w-full py-2.5 text-sm"
         >
           {canSkip ? "跳過並領取獎勵" : `請稍候 ${secondsLeft} 秒…`}
         </button>
-        <button onClick={onClose} className="mt-2 w-full text-xs text-slate-400">
+        <button onClick={onClose} className="mt-2 w-full text-xs text-(--g-muted) hover:text-(--g-text)">
           取消
         </button>
       </div>

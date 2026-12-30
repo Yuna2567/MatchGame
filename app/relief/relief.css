@@ -1,0 +1,378 @@
+/* 物資打包, in the 懶人包 look: white page, flat cream / pink cards, coral
+ * titles, royal-blue pills and text, no outlines, no shadows.
+ * Colours are variables so the colour-blind modes can swap them. */
+:root,
+[data-color-mode="normal"] {
+  --rf-bg: #eccfd3;
+  --rf-paper: #fffff3;
+  --rf-paper-2: #f4dfe1;
+  --rf-white: #ffffff;
+  --rf-note-bg: #fffff3;
+  --rf-line: #ea9493;
+  --rf-ink: #3f5060;
+  --rf-ink-soft: #6b7c8a;
+  --rf-head: #d4686a;
+  --rf-accent: #bd5658;
+  --rf-primary: #33557a;
+  --rf-on-primary: #fffff3;
+  --rf-timer: #33557a;
+  --rf-truck: #3f6ba3;
+  --rf-truck-dark: #2f4b6e;
+  --rf-navy: #33557a;
+  --rf-gold: #f8d774;
+  --rf-card: #e2c49d;
+  --rf-card-dark: #cfab7e;
+  --rf-tape: #f0d9b5;
+  --rf-shelf: #c6a993;
+  --rf-window: #acd7e8;
+  --rf-wheel: #3f5060;
+  --rf-hub: #d8c3a6;
+  --rf-road: #c6a993;
+  --rf-low: #d4686a;
+  --rf-done: #33557a;
+  --rf-done-ink: #fffff3;
+  --rf-blanket: #8fc6dd;
+  --rf-blanket-dark: #86bcd3;
+  --rf-rice: #efdcb6;
+  --rf-rice-dark: #c9ab7c;
+  --rf-water: #acd7e8;
+  --rf-water-dark: #8fc6dd;
+  --rf-food: #f0a070;
+  --rf-cracker: #f0d9b5;
+  --rf-cracker-dot: #d2a77a;
+  --rf-mat: #e48f9b;
+  --rf-mat-dark: #d98894;
+  --rf-strap: #fffff3;
+  --rf-med: #78ad62;
+  --rf-med-dark: #6fa35f;
+  --rf-light: #ffe8a0;
+  --rf-coat: #ea9493;
+  --rf-coat-dark: #dd8a89;
+  --rf-mask: #b9dcc9;
+  --rf-mask-dark: #8fbfa6;
+  --rf-flask: #c9b6dc;
+  --rf-flask-dark: #a690c2;
+  --rf-label: #3f5060;
+}
+[data-color-mode="soft"] {
+  --rf-bg: #f3f1ec;
+  --rf-paper: #fbf7ef;
+  --rf-paper-2: #f0e8d8;
+  --rf-white: #ffffff;
+  --rf-note-bg: #fbf7ef;
+  --rf-line: #c9c7bd;
+  --rf-ink: #2b2118;
+  --rf-ink-soft: #5c4d40;
+  --rf-head: #0b3a75;
+  --rf-accent: #0b3a75;
+  --rf-primary: #0b3a75;
+  --rf-on-primary: #ffffff;
+  --rf-timer: #0b3a75;
+  --rf-truck: #0b3a75;
+  --rf-truck-dark: #062449;
+  --rf-navy: #0b3a75;
+  --rf-gold: #e69f00;
+  --rf-card: #dcb683;
+  --rf-card-dark: #a77b48;
+  --rf-tape: #f5e6c4;
+  --rf-shelf: #8a5d33;
+  --rf-window: #e9eef2;
+  --rf-wheel: #2b2118;
+  --rf-hub: #e9e1cc;
+  --rf-road: #b9a48a;
+  --rf-low: #d55e00;
+  --rf-done: #007a5a;
+  --rf-done-ink: #ffffff;
+  --rf-blanket: #56b4e9;
+  --rf-blanket-dark: #2f8cc2;
+  --rf-rice: #f6f0e0;
+  --rf-rice-dark: #d6cbb0;
+  --rf-water: #bfe4f7;
+  --rf-water-dark: #8ccbea;
+  --rf-food: #e69f00;
+  --rf-cracker: #f5d58f;
+  --rf-cracker-dot: #8a5d33;
+  --rf-mat: #d55e00;
+  --rf-mat-dark: #a34800;
+  --rf-strap: #ffffff;
+  --rf-med: #009e73;
+  --rf-med-dark: #00704f;
+  --rf-light: #f0e442;
+  --rf-coat: #f0e442;
+  --rf-coat-dark: #c4b820;
+  --rf-mask: #e9eef2;
+  --rf-mask-dark: #8a9aa8;
+  --rf-flask: #cc79a7;
+  --rf-flask-dark: #a35a86;
+  --rf-label: #2b2118;
+}
+[data-color-mode="mono"] {
+  --rf-bg: #eeeeee;
+  --rf-paper: #f9f9f7;
+  --rf-paper-2: #e9e9e6;
+  --rf-white: #ffffff;
+  --rf-note-bg: #f9f9f7;
+  --rf-line: #c4c4c4;
+  --rf-ink: #1f1f1f;
+  --rf-ink-soft: #4d4d4d;
+  --rf-head: #1f1f1f;
+  --rf-accent: #1f1f1f;
+  --rf-primary: #333333;
+  --rf-on-primary: #ffffff;
+  --rf-timer: #3a3a3a;
+  --rf-truck: #6a6a6a;
+  --rf-truck-dark: #444444;
+  --rf-navy: #3a3a3a;
+  --rf-gold: #9a9a9a;
+  --rf-card: #cfcfcf;
+  --rf-card-dark: #9b9b9b;
+  --rf-tape: #ededed;
+  --rf-shelf: #6b6b6b;
+  --rf-window: #f2f2f2;
+  --rf-wheel: #2a2a2a;
+  --rf-hub: #d6d6d6;
+  --rf-road: #a8a8a8;
+  --rf-low: #1f1f1f;
+  --rf-done: #1f1f1f;
+  --rf-done-ink: #f7f7f5;
+  --rf-blanket: #c4c4c4;
+  --rf-blanket-dark: #9a9a9a;
+  --rf-rice: #f5f5f5;
+  --rf-rice-dark: #c8c8c8;
+  --rf-water: #e4e4e4;
+  --rf-water-dark: #b4b4b4;
+  --rf-food: #a8a8a8;
+  --rf-cracker: #dadada;
+  --rf-cracker-dot: #6b6b6b;
+  --rf-mat: #8c8c8c;
+  --rf-mat-dark: #666666;
+  --rf-strap: #f5f5f5;
+  --rf-med: #7a7a7a;
+  --rf-med-dark: #555555;
+  --rf-light: #e0e0e0;
+  --rf-coat: #d2d2d2;
+  --rf-coat-dark: #a6a6a6;
+  --rf-mask: #d9d9d9;
+  --rf-mask-dark: #8a8a8a;
+  --rf-flask: #8a8a8a;
+  --rf-flask-dark: #5e5e5e;
+  --rf-label: #1f1f1f;
+}
+
+/* Interface colours in every mode come from the shared --tc-* tokens
+ * (theme.css), which carry their own soft / mono values. */
+.rf-page,
+[data-color-mode] {
+  --rf-bg: #ffffff;
+  --rf-paper: var(--tc-cream-card);
+  --rf-paper-2: var(--tc-pink-card);
+  --rf-note-bg: var(--tc-cream-card);
+  --rf-line: var(--tc-line);
+  --rf-ink: var(--tc-blue);
+  --rf-ink-soft: color-mix(in srgb, var(--tc-text) 74%, #ffffff);
+  --rf-head: var(--tc-coral);
+  --rf-accent: var(--tc-blue);
+  --rf-primary: var(--tc-blue);
+  --rf-on-primary: #ffffff;
+  --rf-timer: var(--tc-blue);
+  --rf-low: var(--tc-coral);
+  --rf-done: var(--tc-blue);
+  --rf-done-ink: #ffffff;
+}
+
+.rf-page {
+  background: var(--rf-bg);
+  color: var(--rf-ink);
+}
+.rf-page h1,
+.rf-head {
+  color: var(--rf-head);
+}
+
+/* Rounded, borderless shapes (the names stay for the existing markup). */
+.rf-sketch {
+  border-radius: 999px;
+}
+.rf-sketch-alt {
+  border-radius: 28px;
+}
+.rf-shelf.rf-sketch {
+  border-radius: 24px;
+}
+.rf-note {
+  background: var(--rf-note-bg);
+}
+.rf-btn {
+  font-family: var(--font-display);
+  transition: transform 0.1s, background-color 0.12s, filter 0.12s;
+}
+.rf-btn:active {
+  transform: scale(0.95);
+}
+/* Primary pill: solid royal blue, white text. */
+.rf-primary {
+  background: var(--rf-primary);
+  color: var(--rf-on-primary);
+  letter-spacing: 0.06em;
+}
+/* Secondary pill: flat pink, royal-blue text, no edge. */
+.rf-secondary,
+.rf-plain {
+  border-radius: 999px;
+  background: var(--rf-paper-2);
+  color: var(--rf-accent);
+  letter-spacing: 0.05em;
+}
+.rf-plain:hover {
+  background: color-mix(in srgb, var(--rf-paper-2), var(--tc-coral) 14%);
+}
+.rf-muted { color: var(--rf-ink-soft); }
+.rf-gold-text { color: var(--rf-accent); }
+
+/* Time left. Under 10 s it turns coral, and in mono it gets stripes instead. */
+.rf-timer {
+  background: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 10%);
+}
+.rf-timer-fill {
+  background: var(--rf-timer);
+}
+.rf-timer-fill.rf-low {
+  background: var(--rf-low);
+}
+[data-color-mode="mono"] .rf-timer-fill.rf-low {
+  background: repeating-linear-gradient(-45deg, #1f1f1f 0 5px, #8a8a8a 5px 9px);
+}
+
+/* Shelf: a cream card, each row standing on a wooden plank. */
+.rf-shelf {
+  background: var(--rf-paper);
+}
+.rf-plank {
+  border-bottom: 6px solid var(--rf-shelf);
+}
+.rf-tag {
+  background: #ffffff;
+  border-radius: 999px;
+}
+
+.rf-slip-line-done {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  color: var(--rf-ink-soft);
+}
+.rf-tick {
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 16%);
+}
+.rf-tick-on {
+  background: var(--rf-done);
+  border-color: var(--rf-done);
+  color: var(--rf-done-ink);
+}
+
+/* Motion */
+.rf-shake { animation: rf-shake 0.35s ease-in-out; }
+@keyframes rf-shake {
+  20% { transform: translateX(-4px) rotate(-4deg); }
+  45% { transform: translateX(4px) rotate(3deg); }
+  70% { transform: translateX(-2px) rotate(-1deg); }
+}
+.rf-pop { animation: rf-pop 0.25s ease-out; transform-box: fill-box; }
+@keyframes rf-pop { from { opacity: 0; translate: 0 -14px; } }
+.rf-box-in { animation: rf-box-in 0.3s ease-out; }
+@keyframes rf-box-in { from { transform: translateY(-18px); opacity: 0; } }
+.rf-box-close { animation: rf-box-close 0.35s ease-out; }
+@keyframes rf-box-close { 40% { transform: scaleY(0.92); } }
+.rf-box-ship { animation: rf-box-ship 0.5s ease-in forwards; }
+@keyframes rf-box-ship { to { transform: translate(40%, 90%) scale(0.3); opacity: 0; } }
+.rf-bump { animation: rf-bump 0.4s ease-out; }
+@keyframes rf-bump { 40% { transform: translateY(-4px); } }
+.rf-note-in { animation: rf-note-in 0.2s ease-out; }
+@keyframes rf-note-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* Request tag on the slip, and the rush-box badge with its own little clock. */
+.rf-req {
+  background: var(--rf-paper-2);
+  border-radius: 999px;
+}
+.rf-urgent {
+  background: var(--rf-low);
+  color: var(--rf-on-primary);
+  border-radius: 999px;
+}
+.rf-urgent-bar {
+  background: var(--rf-paper-2);
+  border-radius: 999px;
+}
+.rf-urgent-fill {
+  background: var(--rf-low);
+  border-radius: 999px;
+}
+[data-color-mode="mono"] .rf-urgent-fill {
+  background: repeating-linear-gradient(-45deg, #1f1f1f 0 5px, #8a8a8a 5px 9px);
+}
+/* A delivery: the shelf gives a little hop as the goods move around. */
+.rf-restock { animation: rf-restock 0.5s ease-out; }
+@keyframes rf-restock {
+  0% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
+  60% { transform: translateY(2px); }
+}
+
+/* Mouse: a gentle hover on everything that can be pressed. */
+@media (hover: hover) {
+  .rf-primary:hover:not(:disabled) { filter: brightness(1.1); }
+  .rf-secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--rf-paper-2), var(--tc-coral) 14%); }
+  .rf-shelf .rf-btn:hover:not(:disabled) {
+    background: var(--rf-paper-2);
+    border-radius: 16px 16px 0 0;
+  }
+  .rf-shelf .rf-btn:hover:not(:disabled) > span:first-of-type { transform: translateY(-3px); }
+  .rf-shelf .rf-btn > span { transition: transform 0.12s; }
+}
+
+/* Slip, box and truck share one flat pink card. */
+.rf-stage {
+  border-radius: 28px;
+  background: var(--rf-paper-2);
+}
+.rf-stage .rf-note {
+  background: #ffffff;
+}
+
+/* The start picture sits on a flat pink card. */
+.rf-lg-art {
+  margin-top: 0.75rem;
+  border-radius: 28px;
+  background: var(--rf-paper-2);
+  padding: 0 0.75rem 0.75rem;
+  overflow: hidden;
+}
+/* Computer screens (lg): the end screen sits on a cream card. */
+@media (min-width: 64rem) {
+  .rf-lg-card {
+    border-radius: 28px;
+    background: var(--rf-paper);
+    padding: 2.5rem;
+  }
+  .rf-start-card {
+    border-radius: 28px;
+    background: var(--rf-paper);
+    padding: 2.5rem;
+  }
+  .rf-start-card .rf-note {
+    background: var(--rf-paper-2);
+  }
+  .rf-lg-art {
+    margin-top: 0;
+    padding: 0;
+    min-height: 26rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-shake, .rf-pop, .rf-box-in, .rf-box-close, .rf-bump, .rf-note-in, .rf-restock { animation: none; }
+  .rf-box-ship { animation: rf-fade 0.3s forwards; }
+}
+@keyframes rf-fade { to { opacity: 0; } }

@@ -1,0 +1,47 @@
+/* 慈濟島 colours after the owner's 懶人包 infographics. Shared by the island and every game. */
+:root {
+  --tc-blue: #3561cf;
+  --tc-blue-soft: #dfe6f8;
+  --tc-coral: #dd7b7c;
+  --tc-coral-2: #ed836b;
+  /* Coral dark enough for small writing on white. */
+  --tc-coral-text: #c65c5d;
+  --tc-pink: #f9acac;
+  --tc-pink-card: #f3dedf;
+  --tc-cream-card: #f4edd7;
+  --tc-beige: #f2e7d6;
+  --tc-line: #f1a7a5;
+  --tc-yellow: #f4d949;
+  --tc-navy: #3b5679;
+  --tc-ink: #303c44;
+  --tc-text: #3d3d3d;
+  --tc-purple: #553b96;
+  --tc-skin: #f9dec4;
+  --tc-white: #f9f9f9;
+  --font-display: var(--font-round), "PingFang TC", "Noto Sans TC", sans-serif;
+}
+/* Colour-blind friendly: blue/orange family instead of coral/pink reds. */
+[data-color-mode="soft"] {
+  --tc-blue: #0072b2;
+  --tc-blue-soft: #d9ebf5;
+  --tc-coral: #d55e00;
+  --tc-coral-2: #e69f00;
+  --tc-coral-text: #a8480a;
+  --tc-pink: #f3c98b;
+  --tc-pink-card: #f7ebd9;
+  --tc-line: #e69f00;
+}
+[data-color-mode="mono"] {
+  --tc-blue: #333333;
+  --tc-blue-soft: #e6e6e6;
+  --tc-coral: #555555;
+  --tc-coral-2: #666666;
+  --tc-coral-text: #444444;
+  --tc-pink: #cfcfcf;
+  --tc-pink-card: #eeeeee;
+  --tc-cream-card: #f3f3f3;
+  --tc-beige: #ececec;
+  --tc-line: #9a9a9a;
+  --tc-yellow: #d6d6d6;
+  --tc-navy: #3a3a3a;
+}

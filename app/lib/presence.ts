@@ -1,0 +1,47 @@
+// Who else is walking around 慈濟島 right now. Players only share a made-up
+// nickname, their character's look and where they stand: no real names,
+// no free text, so nothing personal ever leaves the phone.
+
+import type { Look } from "../components/Avatar";
+
+export interface Player {
+  id: string;
+  nick: string;
+  look: Look;
+  x: number;
+  y: number;
+  /** A preset greeting the player just sent, if any. */
+  wave?: Greeting;
+  /** Which copy of the island this player is on (1, 2, 3…). */
+  room: number;
+  /** When the server last heard from this player (ms). */
+  at: number;
+}
+
+export const GREETINGS = ["新年快樂", "感恩", "加油", "你好"] as const;
+export type Greeting = (typeof GREETINGS)[number];
+
+/** How often each phone reports in, and when a quiet player disappears. */
+export const BEAT_MS = 2500;
+export const GONE_MS = 10000;
+/**
+ * How many people share one island. When it's full, newcomers get their own
+ * copy (2 號島, 3 號島…) so nobody stands in a crowd. Raise for the real event.
+ */
+export const ISLAND_CAP = 5;
+/** The most other players drawn at once, to keep phones smooth. */
+export const MAX_SHOWN = ISLAND_CAP - 1;
+/** Farther than this (map units) and a player is drawn faint, without a name tag. */
+export const NEAR = 260;
+
+const NICK_A = ["開心的", "勤勞的", "溫暖的", "愛笑的", "認真的", "有福的", "熱心的", "安靜的"];
+const NICK_B = ["小慈", "小福", "小安", "小樂", "小善", "小勤", "小竹", "小米", "小豆", "小星"];
+
+/** A friendly random nickname; call from an event or effect, never during render. */
+export function randomNick(): string {
+  const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
+  return `${pick(NICK_A)}${pick(NICK_B)}`;
+}
+
+export const isNick = (text: unknown): text is string =>
+  typeof text === "string" && NICK_A.some((a) => text.startsWith(a) && NICK_B.includes(text.slice(a.length)));

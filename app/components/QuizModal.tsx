@@ -21,15 +21,15 @@ export default function QuizModal({
   const correct = picked === question.answer;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/70 p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="quiz-question"
-        className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+        className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5"
       >
-        <p className="text-center text-sm font-bold text-slate-500">回答就能獲得獎勵，答錯也沒關係</p>
-        <h2 id="quiz-question" className="mt-2 text-center text-xl leading-snug font-extrabold text-slate-800">
+        <p className="text-center text-sm font-bold text-(--g-muted)">回答就能獲得獎勵，答錯也沒關係</p>
+        <h2 id="quiz-question" className="mt-2 text-center tc-title text-xl leading-snug">
           {question.question}
         </h2>
         <div className="mt-4 space-y-2.5">
@@ -40,12 +40,12 @@ export default function QuizModal({
                 key={option}
                 disabled={answered}
                 onClick={() => setPicked(i)}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl border-2 px-4 py-3 text-left text-base font-bold text-slate-800 transition ${
+                className={`flex w-full items-center justify-between gap-2 rounded-2xl px-4 py-3 text-left text-base text-(--g-text) transition ${
                   !answered
-                    ? "border-slate-200 bg-white hover:border-slate-400 active:scale-[0.98]"
+                    ? "bg-white hover:bg-(--g-tint) active:scale-[0.98]"
                     : i === question.answer
-                      ? "border-sky-700 bg-sky-50"
-                      : "border-slate-200 bg-slate-50"
+                      ? "bg-white ring-3 ring-(--g-navy)"
+                      : "bg-(--g-tint)"
                 }`}
               >
                 {option}
@@ -55,22 +55,22 @@ export default function QuizModal({
           })}
         </div>
         {answered && (
-          <div role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-center">
-            <p className="text-lg font-extrabold text-slate-800">{correct ? "答對了！" : `正確答案是「${question.options[question.answer]}」`}</p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-700">{question.note}</p>
+          <div role="status" className="mt-4 rounded-xl bg-(--g-tint) p-3 text-center">
+            <p className="text-lg font-extrabold text-(--g-text)">{correct ? "答對了！" : `正確答案是「${question.options[question.answer]}」`}</p>
+            <p className="mt-1 text-sm leading-relaxed text-(--g-text)">{question.note}</p>
           </div>
         )}
         {answered && (
           <button
             autoFocus
             onClick={onDone}
-            className="mt-4 w-full rounded-full bg-amber-500 py-3 text-base font-bold text-slate-900 transition hover:bg-amber-400 active:scale-95"
+            className="mt-4 w-full tc-btn py-3 text-base"
           >
             {reward}
           </button>
         )}
         {!answered && (
-          <button onClick={onClose} className="mt-3 w-full text-sm font-bold text-slate-500 hover:text-slate-700">
+          <button onClick={onClose} className="mt-3 w-full text-sm font-bold text-(--g-muted) hover:text-(--g-text)">
             取消
           </button>
         )}

@@ -1,0 +1,325 @@
+/* 竹筒歲月: the 懶人包 look — white page, flat pink / cream cards, coral
+ * titles, royal-blue pills and text, no outlines, no shadows.
+ * Every colour is a --bb-* variable so the colour-blind modes can swap them.
+ * The defaults also sit on [data-color-mode] so the colour-mode previews
+ * (which carry their own data-color-mode) show the right palette. */
+.bb-root,
+[data-color-mode] {
+  --bb-page: #eccfd3;
+  --bb-paper: #fffff3;
+  --bb-paper-deep: #f4dfe1;
+  --bb-line: #ea9493;
+  --bb-ink: #3f5060;
+  --bb-ink-soft: #6b7c8a;
+  --bb-head: #d4686a;
+  --bb-accent: #bd5658;
+  --bb-main: #33557a;
+  --bb-on-main: #fffff3;
+  --bb-gold: #d4686a;
+  --bb-gold-line: #f9dccf;
+  --bb-hole: #2f4b6e;
+  --bb-bamboo: #86bd72;
+  --bb-bamboo-dark: #6aa265;
+  --bb-bamboo-light: #bcdb9a;
+  --bb-leaf: #5f9a5c;
+  --bb-leaf-vein: #bcdb9a;
+  --bb-ground: #bcdb9a;
+  --bb-ground-dark: #b5d69c;
+  --bb-field: #fffff3;
+  --bb-shade: #3f5060;
+  --bb-coin1: #eab089;
+  --bb-coin1-dark: #d6926a;
+  --bb-coin5: #d5e1ea;
+  --bb-coin5-dark: #a9bccb;
+  --bb-coin10: #f4d949;
+  --bb-coin10-dark: #e0bd2e;
+  --bb-coin-text: #303c44;
+  --bb-timer: #33557a;
+  --bb-timer-low: #d4686a;
+  --bb-bonus: #bd5658;
+  --bb-redbag: #dd7b7c;
+  --bb-redbag-dark: #c96566;
+  --bb-redbag-seal: #f4d949;
+  --bb-sparkle: #f4d949;
+  --bb-sparkle-glow: #fdf0c4;
+  --bb-petal: #f3b9c0;
+  --bb-petal-dark: #e0949c;
+  --bb-sky-morning: #fdf1d8;
+  --bb-sky-noon: #e3eef5;
+  --bb-sky-dusk: #f9dccf;
+  --bb-banner: #33557a;
+  --bb-on-banner: #fffff3;
+}
+
+/* Blue / orange / yellow, which stay apart for protan, deutan and tritan
+ * vision. The leaf (the one thing not to catch) turns deep blue. */
+[data-color-mode="soft"] {
+  --bb-page: #f3f1ec;
+  --bb-paper: #fffffa;
+  --bb-paper-deep: #ecebe3;
+  --bb-line: #c9c7bd;
+  --bb-ink: #22303b;
+  --bb-ink-soft: #55626d;
+  --bb-head: #0b3a6e;
+  --bb-accent: #0b3a6e;
+  --bb-main: #0b3a6e;
+  --bb-on-main: #ffffff;
+  --bb-gold: #e69f00;
+  --bb-gold-line: #fbe3b0;
+  --bb-hole: #22303b;
+  --bb-bamboo: #8fc0ad;
+  --bb-bamboo-dark: #5f9a86;
+  --bb-bamboo-light: #d4ebe2;
+  --bb-leaf: #1f5a99;
+  --bb-leaf-vein: #b9d3ee;
+  --bb-ground: #cfe0d8;
+  --bb-ground-dark: #aecbbd;
+  --bb-field: #fffffa;
+  --bb-shade: #22303b;
+  --bb-coin1: #e69f00;
+  --bb-coin1-dark: #b87d00;
+  --bb-coin5: #f2f2f2;
+  --bb-coin5-dark: #bdbdbd;
+  --bb-coin10: #f0e442;
+  --bb-coin10-dark: #c9bd1f;
+  --bb-coin-text: #1b1b1b;
+  --bb-timer: #0072b2;
+  --bb-timer-low: #b84f0b;
+  --bb-bonus: #93400a;
+  --bb-redbag: #d55e00;
+  --bb-redbag-dark: #a84a00;
+  --bb-redbag-seal: #f0e442;
+  --bb-sparkle: #56b4e9;
+  --bb-sparkle-glow: #d6ecf8;
+  --bb-petal: #e8d3c4;
+  --bb-petal-dark: #b89a86;
+  --bb-sky-morning: #fbf4dc;
+  --bb-sky-noon: #e4f0f7;
+  --bb-sky-dusk: #f6e6d8;
+  --bb-banner: #0b3a6e;
+  --bb-on-banner: #ffffff;
+}
+
+/* Grays only; coins are told apart by size and the number printed on them,
+ * the leaf by its shape and a dark fill. */
+[data-color-mode="mono"] {
+  --bb-page: #eeeeee;
+  --bb-paper: #fafafa;
+  --bb-paper-deep: #e9e9e9;
+  --bb-line: #c4c4c4;
+  --bb-ink: #222222;
+  --bb-ink-soft: #555555;
+  --bb-head: #222222;
+  --bb-accent: #222222;
+  --bb-main: #333333;
+  --bb-on-main: #ffffff;
+  --bb-gold: #8a8a8a;
+  --bb-gold-line: #d6d6d6;
+  --bb-hole: #333333;
+  --bb-bamboo: #a8a8a8;
+  --bb-bamboo-dark: #7a7a7a;
+  --bb-bamboo-light: #dadada;
+  --bb-leaf: #3d3d3d;
+  --bb-leaf-vein: #bdbdbd;
+  --bb-ground: #cfcfcf;
+  --bb-ground-dark: #b0b0b0;
+  --bb-field: #fafafa;
+  --bb-shade: #222222;
+  --bb-coin1: #c4c4c4;
+  --bb-coin1-dark: #9a9a9a;
+  --bb-coin5: #ececec;
+  --bb-coin5-dark: #b8b8b8;
+  --bb-coin10: #ffffff;
+  --bb-coin10-dark: #a6a6a6;
+  --bb-coin-text: #1a1a1a;
+  --bb-timer: #4a4a4a;
+  --bb-timer-low: #1a1a1a;
+  --bb-bonus: #222222;
+  --bb-redbag: #5e5e5e;
+  --bb-redbag-dark: #3d3d3d;
+  --bb-redbag-seal: #ffffff;
+  --bb-sparkle: #ffffff;
+  --bb-sparkle-glow: #9a9a9a;
+  --bb-petal: #d6d6d6;
+  --bb-petal-dark: #a0a0a0;
+  --bb-sky-morning: #f2f2f2;
+  --bb-sky-noon: #ececec;
+  --bb-sky-dusk: #e4e4e4;
+  --bb-banner: #333333;
+  --bb-on-banner: #ffffff;
+}
+
+/* Interface colours in every mode come from the shared --tc-* tokens
+ * (theme.css), which carry their own soft / mono values. */
+.bb-root,
+[data-color-mode] {
+  --bb-page: #ffffff;
+  --bb-paper: var(--tc-cream-card);
+  --bb-paper-deep: var(--tc-pink-card);
+  --bb-line: var(--tc-line);
+  --bb-ink: var(--tc-blue);
+  --bb-ink-soft: color-mix(in srgb, var(--tc-text) 74%, #ffffff);
+  --bb-head: var(--tc-coral);
+  --bb-accent: var(--tc-blue);
+  --bb-main: var(--tc-blue);
+  --bb-on-main: #ffffff;
+  --bb-timer: var(--tc-blue);
+  --bb-timer-low: var(--tc-coral);
+  --bb-bonus: var(--tc-coral);
+  --bb-banner: var(--tc-coral-2);
+  --bb-on-banner: #ffffff;
+  --bb-field: var(--tc-cream-card);
+  --bb-sky-morning: var(--tc-cream-card);
+  --bb-sky-noon: var(--tc-blue-soft);
+  --bb-sky-dusk: var(--tc-pink-card);
+}
+
+.bb-root {
+  background: var(--bb-page);
+  color: var(--bb-ink);
+}
+
+.bb-title {
+  color: var(--bb-head);
+  letter-spacing: 0.08em;
+}
+
+/* Secondary pill: flat pink, royal-blue text, no edge. */
+.bb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bb-paper-deep);
+  color: var(--bb-accent);
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  transition: transform 80ms ease, background-color 120ms ease, filter 120ms ease;
+}
+.bb-btn:hover { background: color-mix(in srgb, var(--bb-paper-deep), var(--tc-coral) 14%); }
+.bb-btn:active { transform: scale(0.95); }
+.bb-btn:focus-visible { outline: 3px solid var(--tc-yellow); outline-offset: 2px; }
+
+/* Primary pill: solid royal blue, white text. */
+.bb-btn-main {
+  background: var(--bb-main);
+  color: var(--bb-on-main);
+}
+.bb-btn-main:hover { background: var(--bb-main); filter: brightness(1.12); }
+
+.bb-note {
+  border-radius: 28px;
+  background: var(--bb-paper);
+}
+
+.bb-field {
+  background: var(--bb-field);
+  border-radius: 28px;
+  touch-action: none;
+}
+
+.bb-timer-track {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 10%);
+}
+
+.bb-muted { color: var(--bb-ink-soft); }
+.bb-bonus { color: var(--bb-bonus); }
+
+.bb-wobble {
+  animation: bb-wobble 0.35s ease-in-out;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes bb-wobble {
+  25% { transform: rotate(-5deg); }
+  60% { transform: rotate(4deg); }
+}
+
+.bb-bump {
+  animation: bb-bump 0.25s ease-out;
+}
+@keyframes bb-bump {
+  40% { transform: scale(1.15); }
+}
+
+/* Each round gets its own time of day: one flat tint for the whole field. */
+.bb-sky-morning { background: var(--bb-sky-morning); }
+.bb-sky-noon { background: var(--bb-sky-noon); }
+.bb-sky-dusk { background: var(--bb-sky-dusk); }
+
+/* A small sun or late-afternoon sun low in the corner. */
+.bb-sun {
+  border-radius: 50%;
+  background: #ffffff;
+}
+.bb-sky-dusk .bb-sun { background: #ffffff; }
+
+/* Petals drifting down behind everything, in some rounds. */
+.bb-petal {
+  animation: bb-petal linear infinite;
+  will-change: transform;
+}
+@keyframes bb-petal {
+  from { transform: translate(0, -10%) rotate(0deg); }
+  50% { transform: translate(18px, 260%) rotate(160deg); }
+  to { transform: translate(-6px, 560%) rotate(320deg); }
+}
+
+/* Short note at the top of the field when something happens. */
+.bb-banner {
+  border-radius: 999px;
+  background: var(--bb-banner);
+  color: var(--bb-on-banner);
+  animation: bb-banner 2.2s ease-out forwards;
+}
+@keyframes bb-banner {
+  0% { transform: translate(-50%, -8px); opacity: 0; }
+  12% { transform: translate(-50%, 0); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(-50%, 0); opacity: 0; }
+}
+
+/* The small label showing a bonus that's on. */
+.bb-chip {
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.bb-tube { transition: width 0.25s ease-out; }
+
+.bb-twinkle { animation: bb-twinkle 0.7s ease-in-out infinite alternate; }
+@keyframes bb-twinkle {
+  to { transform: scale(1.12) rotate(12deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-wobble, .bb-bump, .bb-twinkle { animation: none; }
+  .bb-petal { display: none; }
+  .bb-banner { animation: none; transform: translateX(-50%); }
+  .bb-tube { transition: none; }
+}
+
+/* The start picture sits on a flat pink card. */
+.bb-lg-art {
+  margin-top: 0.75rem;
+  border-radius: 28px;
+  background: var(--bb-paper-deep);
+  overflow: hidden;
+}
+
+/* Computer screens (lg): the start and end screens sit on a wide cream card,
+ * the start picture on its own flat pink panel. */
+@media (min-width: 64rem) {
+  .bb-lg-card {
+    border-radius: 28px;
+    background: var(--bb-paper);
+    padding: 2.5rem;
+  }
+  .bb-lg-art { margin-top: 0; }
+  .bb-lg-card .bb-note { background: var(--bb-paper-deep); }
+}

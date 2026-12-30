@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import "./theme.css";
+import "./handdrawn.css";
+import "./games.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -10,6 +14,14 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+// 粉圓 (jf-openhuninn, SIL OFL; licence in app/fonts) — the rounded face the 懶人包 uses.
+// A subset of just the characters this site uses; rebuild it after adding new text.
+const roundFont = localFont({
+  src: "./fonts/huninn-subset.woff2",
+  variable: "--font-round",
+  display: "swap",
 });
 
 const title = "慈濟島";
@@ -35,7 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="zh-TW"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${roundFont.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

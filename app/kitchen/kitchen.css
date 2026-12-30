@@ -1,0 +1,366 @@
+/*
+ * 蔬食便當 (香積廚房), in the 懶人包 look: white page, flat cream / pink cards,
+ * coral titles, royal-blue pills and text, no outlines, no shadows.
+ * Colours are --kit-* variables. "normal" is listed with :root so a preview
+ * marked normal inside a page in another mode still gets these colours.
+ * Ingredients never rely on colour alone: each has its own silhouette and its
+ * name under it.
+ */
+:root,
+[data-color-mode="normal"] {
+  --kit-page: #eccfd3;
+  --kit-paper: #fffff3;
+  --kit-paper-2: #f4dfe1;
+  --kit-white: #ffffff;
+  --kit-line: #ea9493;
+  --kit-rule: #eccfd3;
+  --kit-ink: #3f5060;
+  --kit-ink-soft: #6b7c8a;
+  --kit-head: #d4686a;
+  --kit-accent: #bd5658;
+  --kit-navy: #33557a;
+  --kit-on-navy: #fffff3;
+  --kit-alert: #d4686a;
+  --kit-wood: #c6a993;
+  --kit-wood-dark: #bfa28d;
+  --kit-shelf: #d8c3a6;
+  --kit-box: #fffff3;
+  --kit-divider: #d8c3a6;
+  --kit-rice: #ffffff;
+  --kit-rice-shade: #d8ccb4;
+  --kit-grain: #f1dcb4;
+  --kit-grain-shade: #e2c592;
+  --kit-grain-dot: #b98a5e;
+  --kit-green: #78ad62;
+  --kit-green-dark: #6fa35f;
+  --kit-stem: #eaf4dc;
+  --kit-tofu: #fff6dc;
+  --kit-tofu-side: #f0d9b5;
+  --kit-tofu-shade: #e9d3ae;
+  --kit-mushroom: #c49072;
+  --kit-mushroom-dot: #f0d9b5;
+  --kit-corn: #f8d774;
+  --kit-corn-line: #e6b94a;
+  --kit-husk: #b5d69c;
+  --kit-carrot: #f0a070;
+  --kit-carrot-line: #d6825a;
+  --kit-kelp: #5f9a7c;
+  --kit-kelp-light: #a9d3bb;
+  --kit-pumpkin: #f2b45f;
+  --kit-pumpkin-light: #f8d49a;
+  --kit-pumpkin-rind: #8fb56f;
+  --kit-pumpkin-seed: #c98a3e;
+  --kit-eryngii: #f6ead3;
+  --kit-eryngii-shade: #e3d0b0;
+  --kit-eryngii-cap: #b98a6a;
+  --kit-wood-grain: #b3927b;
+  --kit-wood-light: #d9c2ad;
+  --kit-mushroom-dark: #a8775c;
+}
+
+/* Okabe–Ito based hues, which stay apart for protan, deutan and tritan vision. */
+[data-color-mode="soft"] {
+  --kit-page: #f3f1ec;
+  --kit-paper: #fbfaf5;
+  --kit-paper-2: #ecebe3;
+  --kit-white: #ffffff;
+  --kit-line: #c9c7bd;
+  --kit-rule: #e2e1da;
+  --kit-ink: #22252b;
+  --kit-ink-soft: #5d636b;
+  --kit-head: #0b3a6e;
+  --kit-accent: #0b3a6e;
+  --kit-navy: #0b3a6e;
+  --kit-on-navy: #ffffff;
+  --kit-alert: #b84f0b;
+  --kit-wood: #b9a48a;
+  --kit-wood-dark: #7d6a55;
+  --kit-shelf: #9c8a74;
+  --kit-box: #f5f2e9;
+  --kit-divider: #b9a48a;
+  --kit-rice: #ffffff;
+  --kit-rice-shade: #d9d6cc;
+  --kit-grain: #e2d6bd;
+  --kit-grain-shade: #cbbd9f;
+  --kit-grain-dot: #3b2f25;
+  --kit-green: #009e73;
+  --kit-green-dark: #00634a;
+  --kit-stem: #e6f2ee;
+  --kit-tofu: #fff8de;
+  --kit-tofu-side: #ece2bf;
+  --kit-tofu-shade: #d8cc9f;
+  --kit-mushroom: #6e4a33;
+  --kit-mushroom-dot: #e6dccf;
+  --kit-corn: #f0e442;
+  --kit-corn-line: #b5aa1c;
+  --kit-husk: #56b4e9;
+  --kit-carrot: #d55e00;
+  --kit-carrot-line: #8f3f00;
+  --kit-kelp: #0b3a6e;
+  --kit-kelp-light: #56b4e9;
+  --kit-pumpkin: #e69f00;
+  --kit-pumpkin-light: #f7d27a;
+  --kit-pumpkin-rind: #009e73;
+  --kit-pumpkin-seed: #8f5f00;
+  --kit-eryngii: #f5eedd;
+  --kit-eryngii-shade: #d4c6a6;
+  --kit-eryngii-cap: #6e4a33;
+  --kit-wood-grain: #8f7a62;
+  --kit-wood-light: #d3c3ab;
+  --kit-mushroom-dark: #4b3020;
+}
+
+/* Grays only: the silhouettes and the names do the work. */
+[data-color-mode="mono"] {
+  --kit-page: #eeeeee;
+  --kit-paper: #f9f9f9;
+  --kit-paper-2: #ececec;
+  --kit-white: #ffffff;
+  --kit-line: #c4c4c4;
+  --kit-rule: #dedede;
+  --kit-ink: #1f1f1f;
+  --kit-ink-soft: #5c5c5c;
+  --kit-head: #1f1f1f;
+  --kit-accent: #1f1f1f;
+  --kit-navy: #333333;
+  --kit-on-navy: #ffffff;
+  --kit-alert: #000000;
+  --kit-wood: #a8a8a8;
+  --kit-wood-dark: #6e6e6e;
+  --kit-shelf: #8f8f8f;
+  --kit-box: #f3f3f3;
+  --kit-divider: #a8a8a8;
+  --kit-rice: #ffffff;
+  --kit-rice-shade: #cfcfcf;
+  --kit-grain: #d4d4d4;
+  --kit-grain-shade: #b8b8b8;
+  --kit-grain-dot: #2b2b2b;
+  --kit-green: #8a8a8a;
+  --kit-green-dark: #3d3d3d;
+  --kit-stem: #eeeeee;
+  --kit-tofu: #fafafa;
+  --kit-tofu-side: #dedede;
+  --kit-tofu-shade: #c4c4c4;
+  --kit-mushroom: #5a5a5a;
+  --kit-mushroom-dot: #dcdcdc;
+  --kit-corn: #cfcfcf;
+  --kit-corn-line: #8a8a8a;
+  --kit-husk: #9e9e9e;
+  --kit-carrot: #ababab;
+  --kit-carrot-line: #6a6a6a;
+  --kit-kelp: #3d3d3d;
+  --kit-kelp-light: #8c8c8c;
+  --kit-pumpkin: #bdbdbd;
+  --kit-pumpkin-light: #e2e2e2;
+  --kit-pumpkin-rind: #4d4d4d;
+  --kit-pumpkin-seed: #7a7a7a;
+  --kit-eryngii: #f2f2f2;
+  --kit-eryngii-shade: #cdcdcd;
+  --kit-eryngii-cap: #6a6a6a;
+  --kit-wood-grain: #8a8a8a;
+  --kit-wood-light: #c6c6c6;
+  --kit-mushroom-dark: #3e3e3e;
+}
+
+/* Interface colours in every mode come from the shared --tc-* tokens
+ * (theme.css), which carry their own soft / mono values. */
+.kit-root,
+[data-color-mode] {
+  --kit-page: #ffffff;
+  --kit-paper: var(--tc-cream-card);
+  --kit-paper-2: var(--tc-pink-card);
+  --kit-line: var(--tc-line);
+  --kit-rule: color-mix(in srgb, var(--tc-cream-card), var(--tc-ink) 7%);
+  --kit-ink: var(--tc-blue);
+  --kit-ink-soft: color-mix(in srgb, var(--tc-text) 74%, #ffffff);
+  --kit-head: var(--tc-coral);
+  --kit-accent: var(--tc-blue);
+  --kit-navy: var(--tc-blue);
+  --kit-on-navy: #ffffff;
+  --kit-alert: var(--tc-coral);
+}
+
+.kit-root {
+  background: var(--kit-page);
+  color: var(--kit-ink);
+}
+
+.kit-heading {
+  color: var(--kit-head);
+  letter-spacing: 0.06em;
+}
+
+.kit-soft {
+  color: var(--kit-ink-soft);
+}
+
+/* Secondary pill: flat pink with royal-blue text, no edge. */
+.kit-btn {
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--kit-paper-2);
+  color: var(--kit-accent);
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+  transition: transform 0.08s, background-color 0.12s, filter 0.12s;
+}
+.kit-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.kit-btn:disabled {
+  opacity: 0.45;
+}
+/* Ingredient buttons on the shelf: white rounded tiles, body-colour names. */
+.kit-shelf .kit-btn {
+  border-radius: 20px;
+  background-color: var(--kit-white);
+  color: var(--kit-ink);
+  letter-spacing: 0;
+}
+/* Primary pill: solid royal blue, white text. */
+.kit-btn-navy,
+.kit-btn-gold {
+  background-color: var(--kit-navy);
+  color: var(--kit-on-navy);
+}
+.kit-btn-plain {
+  background-color: transparent;
+}
+.kit-card.kit-card-pink {
+  background-color: var(--kit-paper-2);
+}
+
+.kit-card {
+  border-radius: 28px;
+  background-color: var(--kit-paper);
+}
+
+/* The order slip: a cream card, ruled lightly like a notepad. */
+.kit-ticket {
+  border-radius: 20px;
+  background-color: var(--kit-paper);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 21px, var(--kit-rule) 21px 22px);
+}
+
+/* Each shelf row stands on a flat wooden plank. */
+.kit-shelf {
+  border-bottom: 8px solid var(--kit-shelf);
+  border-radius: 20px 20px 8px 8px;
+  background-color: var(--kit-paper);
+  padding-top: 0.375rem;
+}
+
+.kit-timer {
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 10%);
+}
+.kit-timer > span {
+  background-color: var(--kit-navy);
+}
+.kit-timer.is-low > span {
+  background-color: var(--kit-alert);
+}
+
+.kit-stamp {
+  border: 3px solid var(--kit-alert);
+  color: var(--kit-alert);
+  background-color: var(--kit-paper);
+  border-radius: 50%;
+  animation: kit-stamp 0.3s ease-out;
+}
+@keyframes kit-stamp {
+  from { transform: scale(1.8) rotate(12deg); opacity: 0; }
+}
+
+.kit-shake {
+  animation: kit-shake 0.38s ease-in-out;
+}
+@keyframes kit-shake {
+  20% { transform: translateX(-6px) rotate(-2deg); }
+  45% { transform: translateX(5px) rotate(2deg); }
+  70% { transform: translateX(-3px); }
+}
+
+.kit-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kit-drop 0.22s ease-out;
+}
+@keyframes kit-drop {
+  from { transform: translateY(-14px) scale(0.85); opacity: 0; }
+}
+
+.kit-ready {
+  animation: kit-ready 0.8s ease-in-out infinite alternate;
+}
+@keyframes kit-ready {
+  to { transform: translateY(-2px); }
+}
+
+/* Special orders: a solid coral edge and a small tag. Rush orders: a navy edge. */
+.kit-ticket.is-special {
+  box-shadow: inset 0 0 0 3px var(--kit-alert);
+}
+.kit-ticket.is-rush {
+  box-shadow: inset 0 0 0 3px var(--kit-navy);
+}
+.kit-tag {
+  border-radius: 999px;
+  background-color: var(--kit-paper-2);
+  color: var(--kit-head);
+}
+.kit-ticket.is-special .kit-tag {
+  background-color: var(--kit-alert);
+  color: var(--kit-paper);
+}
+.kit-ticket.is-rush .kit-tag {
+  background-color: var(--kit-navy);
+  color: var(--kit-on-navy);
+}
+
+/* A new ticket slides in. */
+.kit-ticket-in {
+  animation: kit-ticket-in 0.25s ease-out;
+}
+@keyframes kit-ticket-in {
+  from { transform: translateY(-6px); opacity: 0; }
+}
+
+/* Mouse: a gentle hover on everything that can be pressed. */
+@media (hover: hover) {
+  .kit-btn:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--kit-paper-2), var(--tc-coral) 14%);
+  }
+  .kit-shelf .kit-btn:hover:not(:disabled) {
+    background-color: var(--kit-paper-2);
+    transform: translateY(-2px);
+  }
+  .kit-shelf .kit-btn:hover:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .kit-btn-navy:hover:not(:disabled),
+  .kit-btn-gold:hover:not(:disabled) {
+    background-color: var(--kit-navy);
+    filter: brightness(1.12);
+  }
+  .kit-btn-plain:hover:not(:disabled) {
+    background-color: var(--kit-paper-2);
+  }
+}
+
+/* Computer screens (lg): the start screen sits on one wide cream card, its
+ * picture and how-to on pink cards inside it. */
+@media (min-width: 64rem) {
+  .kit-lg-card {
+    border-radius: 28px;
+    background-color: var(--kit-paper);
+    padding: 2.5rem;
+  }
+  .kit-lg-card .kit-card {
+    background-color: var(--kit-paper-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-stamp, .kit-shake, .kit-drop, .kit-ready, .kit-ticket-in { animation: none; }
+}

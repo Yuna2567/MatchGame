@@ -1,0 +1,295 @@
+/*
+ * 慈濟島 UI after the owner's Tzu Chi 懶人包 infographics: a white page, big
+ * soft rounded flat cards in pink and cream (no outlines, no shadows), royal
+ * blue 粉圓 headings, coral title pills with a little speech-bubble tail,
+ * thin coral wavy lines, drawn coral asterisks and a yellow marker behind key
+ * words. Every colour comes from app/theme.css, so the colour modes follow.
+ */
+
+/* Short names used by the island's components; all point at the theme. */
+:root,
+[data-color-mode] {
+  --hd-text: var(--tc-text);
+  --hd-navy: var(--tc-blue);
+  --hd-coral: var(--tc-coral);
+  --hd-coral-text: var(--tc-coral-text);
+  --hd-light: #ffffff;
+  --hd-paper: #ffffff;
+  --hd-cream: var(--tc-cream-card);
+  --hd-blush: var(--tc-pink-card);
+  --hd-line: var(--tc-line);
+  --hd-mark: var(--tc-yellow);
+  --hd-on-navy: #ffffff;
+}
+
+/* Everything in the island UI is set in 粉圓, like the 懶人包. */
+.hd-font,
+.hd-hand,
+.hd-hand-thin {
+  font-family: var(--font-display);
+}
+.hd-hand {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.hd-hand-thin {
+  font-weight: 400;
+}
+
+/* The page: plain white. */
+.hd-desk {
+  background: #ffffff;
+}
+
+/* ------------------------------------------------------------ flat pieces */
+
+/* Bars and the side panel: white, soft corners, nothing around them. */
+.hd-paper {
+  background: #ffffff !important;
+  border-radius: 28px;
+}
+.hd-bar-top {
+  border-radius: 0 0 24px 24px;
+}
+.hd-bar-bottom {
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -1px 0 var(--tc-cream-card);
+}
+/* A sheet: a white panel with big soft corners. */
+.hd-sheet {
+  background: #ffffff !important;
+  border-radius: 32px;
+}
+@media (max-width: 639px) {
+  .hd-sheet-bottom {
+    border-radius: 30px 30px 0 0;
+  }
+}
+/* The two 懶人包 card tints. */
+.hd-card {
+  background: var(--tc-cream-card) !important;
+  border-radius: 22px;
+}
+.hd-note {
+  background: var(--tc-pink-card) !important;
+  border-radius: 22px;
+}
+/* A small flat pill (status, points); a speech bubble on the map. */
+.hd-chip {
+  background: var(--tc-cream-card) !important;
+  border-radius: 999px;
+}
+.hd-chip-pink {
+  background: var(--tc-pink-card) !important;
+}
+.hd-bubble {
+  background: #ffffff !important;
+  border-radius: 18px;
+}
+.hd-dashed {
+  background: transparent !important;
+  border: 1.5px dashed var(--tc-line);
+  border-radius: 18px;
+}
+/* Options in the closet: cream pills; the picked one turns solid blue. */
+.hd-option {
+  background: var(--tc-cream-card) !important;
+  border-radius: 18px;
+}
+.hd-picked {
+  background: var(--tc-blue) !important;
+  color: #ffffff !important;
+  border-radius: 18px;
+}
+/* Solid pills with white writing. */
+.hd-navy,
+.hd-coral,
+.hd-tab {
+  background: var(--tab, var(--tc-blue)) !important;
+  color: #ffffff;
+  border-radius: 999px;
+}
+.hd-coral {
+  --tab: var(--tc-coral);
+}
+
+/* The 懶人包 title pill: coral, tilted, white writing, a little bubble tail. */
+.hd-pill {
+  position: relative;
+  display: inline-block;
+  background: var(--tc-coral-2);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.3em 0.95em 0.34em;
+  transform: rotate(-5deg);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+}
+.hd-pill::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  bottom: -0.42em;
+  width: 0.7em;
+  height: 0.6em;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 8% 100%);
+}
+
+.hd-press {
+  transition: transform 0.12s ease-out, filter 0.12s ease-out;
+}
+.hd-press:not(:disabled):active {
+  transform: translateY(1.5px);
+  filter: brightness(0.96);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hd-press:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .hd-press:not(:disabled):active {
+    transform: translateY(1.5px);
+  }
+}
+
+/* Buttons: a solid royal-blue pill, or a cream pill with blue writing. */
+.hd-btn,
+.hd-btn-2 {
+  border-radius: 999px;
+  transition: transform 0.12s ease-out, filter 0.12s ease-out;
+  font-family: var(--font-display);
+  font-weight: 400 !important;
+  letter-spacing: 0.08em;
+}
+.hd-btn {
+  background: var(--tc-blue) !important;
+  color: #ffffff;
+}
+.hd-btn-2 {
+  background: var(--tc-cream-card) !important;
+  color: var(--tc-blue);
+}
+.hd-btn:not(:disabled):active,
+.hd-btn-2:not(:disabled):active {
+  transform: translateY(1.5px);
+  filter: brightness(0.95);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hd-btn:not(:disabled):hover,
+  .hd-btn-2:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .hd-btn:not(:disabled):hover {
+    filter: brightness(1.06);
+  }
+  .hd-btn-2:not(:disabled):hover {
+    filter: brightness(0.98);
+  }
+}
+.hd-btn:disabled,
+.hd-btn-2:disabled {
+  opacity: 0.4;
+  transform: none;
+}
+
+/* Icons: white glyphs in a solid royal-blue circle. */
+.hd-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--icon, var(--tc-blue));
+  color: #ffffff;
+}
+
+/* A thin coral wavy hand line. */
+.hd-rule {
+  display: block;
+  height: 10px;
+  background: var(--tc-line);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10'%3E%3Cpath d='M0 5.6C7 2.2 12 2 19 5.2s11 3.6 18 .4 9-4 17-1.2 12 4.1 20 1.4 10-3.6 17-2.2 11 3.8 18 2.4c4-.8 7-2.4 11-1.9' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x left center / 120px 10px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10'%3E%3Cpath d='M0 5.6C7 2.2 12 2 19 5.2s11 3.6 18 .4 9-4 17-1.2 12 4.1 20 1.4 10-3.6 17-2.2 11 3.8 18 2.4c4-.8 7-2.4 11-1.9' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x left center / 120px 10px;
+}
+
+/* Yellow marker behind the lower half of key words. */
+.hd-mark {
+  background: linear-gradient(transparent 55%, var(--tc-yellow) 55%, var(--tc-yellow) 92%, transparent 92%);
+  padding: 0 0.12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* --------------------------------------------------------------- stamps */
+
+/* A coral round stamp with white writing and a thin inner ring. */
+.hd-stamp {
+  color: #ffffff;
+  background: var(--tc-coral);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--tc-coral), inset 0 0 0 4.5px rgb(255 255 255 / 0.7);
+  font-family: var(--font-display);
+  font-weight: 400 !important;
+}
+/* A spot still waiting for its stamp: a dashed pink circle. */
+.hd-stamp-empty {
+  color: var(--tc-coral-text);
+  background: #ffffff;
+  border: 1.8px dashed var(--tc-line);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 400 !important;
+}
+
+/* A 福 coin: a small coral disc. */
+.hd-coin {
+  background: var(--tc-coral);
+  color: #ffffff;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 400 !important;
+}
+
+/* A round portrait: a soft cream disc. */
+.hd-portrait {
+  background: var(--tc-cream-card);
+  border-radius: 50%;
+}
+
+/* A colour swatch dot. */
+.hd-swatch {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+/* ------------------------------------------------------------- map signs */
+
+/* A place sign: a flat rounded board on a tiny stem. */
+.hd-sign {
+  background: var(--sign-bg, var(--tc-pink-card)) !important;
+  color: var(--sign-fg, var(--tc-blue));
+  border-radius: 999px;
+  font-family: var(--font-display);
+}
+.hd-post {
+  background: var(--sign-bg, var(--tc-pink-card));
+  border-radius: 0 0 2px 2px;
+}
+
+/* The map on a computer: soft rounded corners, nothing around it. */
+@media (min-width: 1024px) {
+  .hd-map-frame {
+    border-radius: 32px;
+  }
+}
+
+/* A key hint on a computer. */
+.isle-page .isle-kbd {
+  border-radius: 8px;
+  background: var(--tc-cream-card);
+  box-shadow: none;
+  border: 0;
+  color: var(--tc-blue);
+  font-family: var(--font-display);
+}
