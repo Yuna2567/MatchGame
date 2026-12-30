@@ -4,7 +4,7 @@ import type { AccessoryId } from "../components/Avatar";
 import { QUEST_POINTS, earnPoints } from "./points";
 import { readPref, writePref } from "./prefs";
 
-export type QuestId = "glasses" | "lunch" | "kite" | "litter";
+export type QuestId = "glasses" | "lunch" | "kite" | "litter" | "cane" | "meal" | "visit";
 
 type Spot = { x: number; y: number };
 
@@ -29,6 +29,9 @@ export const ECO = 0;
 export const KITCHEN = 1;
 export const KID = 2;
 export const GRANDMA = 3;
+export const YOUTH = 4;
+export const CARER = 5;
+export const GRANDPA = 6;
 
 export const QUESTS: Quest[] = [
   {
@@ -71,24 +74,63 @@ export const QUESTS: Quest[] = [
     waiting: "撿到 3 個，拿到環保站就好。",
     reward: "earmuffs",
   },
+  // 長照: small things for the older people on the island.
+  {
+    id: "cane",
+    giver: GRANDPA,
+    thanker: GRANDPA,
+    title: "幫阿公找拐杖",
+    ask: "我剛剛在環保站往山上走一點的草地坐了一下，拐杖忘在那裡了。可以幫我拿回來嗎？",
+    thanks: "找到了！有拐杖走路就穩多了，謝謝你。",
+    waiting: "拐杖應該在環保站往山上走一點的草地上。",
+    reward: "beret",
+  },
+  {
+    id: "meal",
+    giver: CARER,
+    thanker: GRANDPA,
+    title: "幫長照志工送餐",
+    ask: "阿公自己一個人住，今天的午餐可以幫我送過去嗎？他在河的北邊，竹林小屋附近。",
+    thanks: "還熱熱的，好香。謝謝你專程送來。",
+    waiting: "午餐拿給阿公就好，他在竹林小屋附近。",
+    reward: "cathat",
+  },
+  {
+    id: "visit",
+    giver: YOUTH,
+    thanker: YOUTH,
+    title: "陪長輩聊聊天",
+    ask: "我這裡走不開，可以幫我去看看阿嬤和阿公，陪他們聊兩句嗎？聊完再回來跟我說。",
+    thanks: "他們都好就放心了。有人陪著說說話，長輩很開心，謝謝你。",
+    waiting: "阿嬤在橋邊，阿公在竹林小屋附近，兩位都去看看喔。",
+    reward: "sunhat",
+  },
 ];
 
 export const questById = (id: QuestId) => QUESTS.find((q) => q.id === id)!;
 
 /** Things lying on the map. All on land, away from the river and buildings. */
-export const GLASSES_AT: Spot = { x: 112, y: 690 };
-/** The round tree east of the hospital road (as drawn in islandArt). */
-export const KITE_TREE: Spot = { x: 318, y: 760 };
-export const KITE_IN_TREE: Spot = { x: 322, y: 734 };
-export const KITE_DOWN: Spot = { x: 302, y: 774 };
+export const GLASSES_AT: Spot = { x: 70, y: 650 };
+/** The round tree near the east shore, between 香積廚房 and 物資倉庫 (TREES[KITE_TREE_INDEX] in islandArt). */
+export const KITE_TREE: Spot = { x: 445, y: 800 };
+export const KITE_IN_TREE: Spot = { x: 449, y: 774 };
+export const KITE_DOWN: Spot = { x: 430, y: 818 };
 export const LITTER_AT: Spot[] = [
-  { x: 150, y: 412 },
-  { x: 255, y: 722 },
-  { x: 72, y: 712 },
+  { x: 184, y: 500 },
+  { x: 300, y: 628 },
+  { x: 200, y: 812 },
 ];
 export const LITTER_GOAL = LITTER_AT.length;
+/** 阿公's cane, on the grass west of the path up. */
+export const CANE_AT: Spot = { x: 165, y: 312 };
+/** What each older person says when visited, and what that visit is saved as. */
+export const VISITS: Record<number, { got: string; text: string }> = {
+  [GRANDMA]: { got: "visit-grandma", text: "你專程來看我呀？坐一下，我們聊聊天。" },
+  [GRANDPA]: { got: "visit-grandpa", text: "有人來陪我說話，今天真開心。" },
+};
+const visitsLeft = (q: ActiveQuest) => Object.values(VISITS).filter((v) => !q.got.includes(v.got));
 /** Rough places of LITTER_AT, in the same order, for the hint. */
-const LITTER_HINTS = ["環保站北邊", "香積廚房北邊", "慈濟醫院北邊"];
+const LITTER_HINTS = ["環保站南邊", "香積廚房北邊", "靜思堂北邊"];
 /** Taps on the tree before the kite drops. */
 export const KITE_SHAKES = 3;
 
@@ -147,6 +189,9 @@ export function readyToHand(q: ActiveQuest): boolean {
   if (q.id === "glasses") return q.got.includes("glasses");
   if (q.id === "lunch") return q.got.includes("lunch");
   if (q.id === "kite") return q.got.includes("kite");
+  if (q.id === "cane") return q.got.includes("cane");
+  if (q.id === "meal") return q.got.includes("meal");
+  if (q.id === "visit") return visitsLeft(q).length === 0;
   return litterCount(q) >= LITTER_GOAL;
 }
 
@@ -160,6 +205,15 @@ export function questStep(q: ActiveQuest): string {
     case "kite":
       if (q.got.includes("kite")) return "把風箏還給小朋友";
       return q.got.includes("kite-down") ? "撿起掉下來的風箏" : "搖一搖卡住風箏的樹";
+    case "cane":
+      return q.got.includes("cane") ? "把拐杖拿給阿公" : "找阿公的拐杖（環保站往山上一點的草地）";
+    case "meal":
+      return "把午餐送給阿公（竹林小屋附近）";
+    case "visit": {
+      const left = visitsLeft(q);
+      if (left.length === 0) return "回去跟青年志工說一聲";
+      return `去看看${left.map((v) => (v.got === "visit-grandma" ? "橋邊的阿嬤" : "竹林小屋附近的阿公")).join("、")}`;
+    }
     case "litter": {
       const n = litterCount(q);
       if (n >= LITTER_GOAL) return "把垃圾拿到環保站";

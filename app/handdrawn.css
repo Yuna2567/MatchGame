@@ -289,11 +289,12 @@
     background: var(--isle-sea-deep);
   }
   .isle-cam {
-    --cam-h: min(calc(100dvh * 360 / 400), calc(100vw * 360 / 520));
+    /* The island's short side (500 map units) fills most of the window's height. */
+    --cam-h: min(calc(100dvh * 0.9), calc(100vw * 500 / 720));
     position: absolute;
     top: calc((100dvh - var(--cam-h)) / 2);
     left: 0;
-    width: calc(var(--cam-h) * 1120 / 360);
+    width: calc(var(--cam-h) * 1000 / 500);
     will-change: transform;
   }
 }
@@ -306,4 +307,21 @@
   border: 0;
   color: var(--tc-blue);
   font-family: var(--font-display);
+}
+
+/* 慈濟島: who someone is, as a small chip in sheets and speech bubbles. */
+.isle-page .isle-role-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+/* Role tags on the map: drawn in screen pixels, in the page's font. */
+.isle-page .isle-tag text {
+  font-family: inherit;
 }

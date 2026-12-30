@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { CAMPAIGN_READY, CONSENT_VERSION } from "../../lib/campaign";
+import { hasBadWord } from "../../lib/names";
 import { getStore, hashToken, newId, type Entry } from "../../lib/store";
 
 const TOP = 20;
@@ -90,6 +91,7 @@ export async function POST(request: Request) {
   const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!name || name.length > 50) return fail(400, "請填寫姓名（50 字以內）");
+  if (hasBadWord(name)) return fail(400, "姓名裡有不適合的字，請修改後再送出");
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, "請填寫正確的 Email");
   if (body.consentVersion !== CONSENT_VERSION) return fail(400, "請先閱讀並同意個資與活動說明");
 

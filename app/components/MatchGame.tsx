@@ -14,7 +14,10 @@ import { PointsGained } from "./PointsGained";
 import StampEarned from "./StampEarned";
 import StartScreen from "./StartScreen";
 import { Mark, Sparkle, TitlePill } from "./gameDeco";
-import { EyeIcon, QuestionIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import { QuestionIcon } from "./uiIcons";
+import Link from "next/link";
+import { BarIcon, BarIcons, Dialog, GameBar, GamePage, PauseButton, PauseSheet } from "./GameChrome";
+import { ignoreGameKey } from "./KeyHint";
 import {
   compareResults,
   formatSeconds,
@@ -32,14 +35,6 @@ import { earnStamp } from "../lib/island";
 import { earnRoundPoints } from "../lib/points";
 import { COLOR_MODE_KEY, readPref, writePref } from "../lib/prefs";
 import { sound } from "../lib/sound";
-
-function ChevronLeftIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="15 18 9 12 15 6" />
-    </svg>
-  );
-}
 
 function UndoIcon({ className }: { className?: string }) {
   return (
@@ -495,6 +490,8 @@ export default function MatchGame() {
   // Play time runs from the first tile picked, minus time spent on videos and questions.
   const clock = useRef({ startedAt: 0, pausedAt: 0, pausedMs: 0 });
   const [tourTarget, setTourTarget] = useState<TourTarget | null>(null);
+  /** The pause sheet is open; play time stops counting. */
+  const [paused, setPaused] = useState(false);
 
   // Board shuffling uses Math.random(), so it must only run on the client
   // after mount rather than during the initial (prerenderable) render.
@@ -519,6 +516,23 @@ export default function MatchGame() {
   const refreshBoard = () => fetchBoard().then(setEntryBoard, () => {});
   useEffect(() => {
     refreshBoard();
+  }, []);
+
+  // Esc (or P) during a level opens the pause sheet, as in every game.
+  const pauseKey = useRef(() => {});
+  useEffect(() => {
+    pauseKey.current = () => {
+      if (gameStarted && gameStatus === "playing" && !paused) pauseGame();
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.key === "Escape" || e.key === "p" || e.key === "P") || e.repeat || ignoreGameKey(e)) return;
+      e.preventDefault();
+      pauseKey.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const play = (fn: () => void) => {
@@ -780,11 +794,21 @@ export default function MatchGame() {
     closeReward();
   }
 
+  // The pause sheet is the way out of a level, so leaving always takes a
+  // deliberate second tap; its note says the progress resets.
+  function pauseGame() {
+    clock.current.pausedAt = Date.now();
+    setPaused(true);
+  }
+
+  function resumeGame() {
+    const c = clock.current;
+    if (c.startedAt) c.pausedMs += Date.now() - c.pausedAt;
+    setPaused(false);
+  }
+
   function handleBackToHome() {
-    if (typeof window !== "undefined") {
-      const ok = window.confirm("要返回首頁嗎？目前的進度將會重置。");
-      if (!ok) return;
-    }
+    setPaused(false);
     leaveChallenge();
     startLevel(1, true);
     setGameStarted(false);
@@ -896,61 +920,40 @@ export default function MatchGame() {
   return (
     <ColorModeContext.Provider value={colorMode}>
     <div data-color-mode={colorMode} className="tc-game min-h-screen w-full touch-manipulation select-none bg-(--g-page) [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer">
-      <div className="flex min-h-screen w-full items-center justify-center p-3 sm:p-6 lg:p-8">
+      <GamePage
+        width="lg:max-w-6xl"
+        bar={
+          <GameBar
+            left={<PauseButton onClick={pauseGame} disabled={gameStatus !== "playing"} />}
+            right={
+              <BarIcons
+                muted={muted}
+                onToggleMute={() => setMuted((m) => !m)}
+                onColorMode={() => setShowColorMode(true)}
+                colorTour={tourClass("display")}
+                extra={
+                  <BarIcon label="玩法" onClick={() => setShowHelp(true)}>
+                    <QuestionIcon className="h-5 w-5" />
+                  </BarIcon>
+                }
+              />
+            }
+          />
+        }
+      >
         {/* Phones: one column. Computers (lg): the board on the left, everything else beside it. */}
-        <div
-          className="flex w-full max-w-sm flex-col rounded-[28px] bg-(--g-card) p-4 sm:p-6 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-8 lg:p-8"
-          style={{
-            marginTop: "max(0.75rem, env(safe-area-inset-top))",
-            marginBottom: "max(0.75rem, env(safe-area-inset-bottom))",
-          }}
-        >
+        <div className="flex w-full flex-col rounded-[28px] bg-(--g-card) p-4 sm:p-6 lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-8 lg:p-8">
           <div className="lg:col-start-2 lg:row-start-1">
-          {/* top bar */}
-          <header className="flex items-center justify-between">
-            <button
-              onClick={handleBackToHome}
-              className="tc-ico h-9 w-9"
-              aria-label="返回首頁"
-            >
-              <ChevronLeftIcon className="h-5 w-5" />
-            </button>
-            <RankBadge cleared={cleared} />
-            <button
-              data-tour="display"
-              onClick={() => setShowColorMode(true)}
-              className={`tc-btn-2 h-9 gap-1.5 px-3 text-sm ${tourClass("display")}`}
-            >
-              <EyeIcon className="h-5 w-5" />
-              色彩：{COLOR_MODES.find((m) => m.id === colorMode)?.name}
-            </button>
-          </header>
-
-          {/* status bar: score, level, help/mute all in one conventional row */}
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 rounded-full bg-white py-1 pr-3.5 pl-1">
-              <span className="h-7 w-7">
+          {/* status: score, level, rank */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 rounded-full bg-white py-1 pr-3.5 pl-1" aria-label={`功德分數 ${score}`}>
+              <span className="h-7 w-7" aria-hidden="true">
                 <ICONS.praying_hands className="h-full w-full" />
               </span>
               <span className="tc-num text-lg leading-none">{score}</span>
             </div>
             <p className="tc-pill text-lg whitespace-nowrap">第 {level} 關</p>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowHelp(true)}
-                className="tc-ico h-9 w-9"
-                aria-label="玩法"
-              >
-                <QuestionIcon className="h-5 w-5" />
-              </button>
-              <button
-                onClick={() => setMuted((m) => !m)}
-                className="tc-ico h-9 w-9"
-                aria-label="音效開關"
-              >
-                {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-              </button>
-            </div>
+            <RankBadge cleared={cleared} />
           </div>
 
           {challenge && (
@@ -1106,6 +1109,9 @@ export default function MatchGame() {
             />
           </div>
 
+          {paused && (
+            <PauseSheet onResume={resumeGame} onHome={handleBackToHome} note="離開後會從第 1 關重新開始" />
+          )}
           {showHelp && <HelpModal onClose={() => setShowHelp(false)} onTutorial={openTutorial} />}
           {colorModeModal}
           {entryModals}
@@ -1152,7 +1158,7 @@ export default function MatchGame() {
             />
           )}
         </div>
-      </div>
+      </GamePage>
     </div>
     </ColorModeContext.Provider>
   );
@@ -1260,12 +1266,13 @@ function PowerButton({
 
 function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/50 p-6" onClick={onClose}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5"
-      >
-        <h2 className="tc-title mb-3 text-center text-2xl">玩法說明</h2>
+    <Dialog
+      onClose={onClose}
+      labelledBy="help-title"
+      outerClass="z-50 bg-[#303c44]/50 p-6"
+      className="max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5"
+    >
+        <h2 id="help-title" className="tc-title mb-3 text-center text-2xl">玩法說明</h2>
         <ul className="tc-list mb-4 space-y-1.5 text-sm leading-relaxed text-(--g-text)">
           <li>盤面上所有方塊都看得見圖案，但只有「沒有被壓住」的方塊才能點擊。</li>
           <li>點擊可點的方塊，圖案會收進下方的收集欄。</li>
@@ -1300,8 +1307,7 @@ function HelpModal({ onClose, onTutorial }: { onClose: () => void; onTutorial: (
         <button onClick={onClose} className="tc-btn mt-2 w-full py-2.5">
           關閉
         </button>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -1362,14 +1368,19 @@ function ResultModal({
   const rival = challenge?.result;
   const rows = won && result && rival ? [{ who: "你", ...result }, { who: "朋友", ...rival }] : null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/50 p-6">
-      <div className="relative max-h-[90vh] w-full max-w-xs overflow-y-auto rounded-[28px] bg-(--g-card) p-6 text-center">
+    // No ×: the level is over, so one of the buttons below is the way on.
+    <Dialog
+      backdropClose={false}
+      labelledBy="result-title"
+      outerClass="z-50 bg-[#303c44]/50 p-6"
+      className="max-h-[90vh] w-full max-w-xs overflow-y-auto rounded-[28px] bg-(--g-card) p-6 text-center"
+    >
         <Sparkle className="absolute top-5 right-6 h-5 w-5" />
         <Sparkle className="absolute top-11 right-11 h-3 w-3" />
         <div className="mx-auto mb-3 h-16 w-16">
           <Icon className="h-full w-full" />
         </div>
-        <h2 className="tc-title text-3xl">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
+        <h2 id="result-title" className="tc-title text-3xl">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
         <p className="mt-1 text-sm text-(--g-text)">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
         {newStamp && <StampEarned place="靜思堂" />}
         <PointsGained n={points} />
@@ -1425,18 +1436,20 @@ function ResultModal({
         )}
         <button
           onClick={onContinue}
-          className={`tc-btn w-full py-3 text-lg ${won ? "mt-5" : "mt-2.5"}`}
+          className={`tc-btn min-h-12 w-full py-3 text-lg ${won ? "mt-5" : "mt-2.5"}`}
         >
           {won ? "下一關" : challenge ? "同一個盤面再試一次" : "回到第 1 關重新開始"}
         </button>
         <button
           onClick={onShare}
-          className="tc-btn-3 mt-2.5 w-full py-3 text-base"
+          className="tc-btn-3 mt-2.5 min-h-11 w-full py-3 text-base"
         >
           {!won ? "請朋友幫忙破關" : rival ? "回傳挑戰" : "分享給朋友挑戰"}
         </button>
-      </div>
-    </div>
+        <Link href="/" className="tc-btn-2 mt-2.5 min-h-11 w-full py-2.5 text-base">
+          回慈濟島
+        </Link>
+    </Dialog>
   );
 }
 
@@ -1466,22 +1479,20 @@ function RewardChoiceModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/50 p-6" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="reward-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xs rounded-[28px] bg-(--g-card) p-5 text-center"
-      >
+    <Dialog
+      onClose={onClose}
+      labelledBy="reward-title"
+      outerClass="z-50 bg-[#303c44]/50 p-6"
+      closeLabel="取消"
+      className="w-full max-w-xs rounded-[28px] bg-(--g-card) p-5 pt-12 text-center"
+    >
         <h2 id="reward-title" className="tc-title text-2xl">{title}</h2>
         <p className="mt-1.5 mb-4 text-sm text-(--g-text)">選一種方式就能獲得</p>
         <RewardButtons onChoose={onChoose} />
         <button onClick={onClose} className="mt-4 w-full text-sm text-(--g-muted) hover:text-(--g-text)">
           取消
         </button>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -1509,8 +1520,14 @@ function RewardedVideoModal({
   const canSkip = secondsLeft <= 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/70 p-4">
-      <div className="w-full max-w-xs rounded-[28px] bg-(--g-card) p-4 text-center">
+    <Dialog
+      onClose={onClose}
+      backdropClose={false}
+      label="獎勵影片"
+      outerClass="z-50 bg-[#303c44]/70 p-4"
+      closeLabel="取消"
+      className="w-full max-w-xs rounded-[28px] bg-(--g-card) p-4 pt-12 text-center"
+    >
         <p className="mb-2 text-sm text-(--g-text)">{message}</p>
         <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-xl bg-black">
           <iframe
@@ -1531,7 +1548,6 @@ function RewardedVideoModal({
         <button onClick={onClose} className="mt-2 w-full text-xs text-(--g-muted) hover:text-(--g-text)">
           取消
         </button>
-      </div>
-    </div>
+    </Dialog>
   );
 }

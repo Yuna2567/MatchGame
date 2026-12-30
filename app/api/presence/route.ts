@@ -1,5 +1,6 @@
 import { parseLook } from "../../components/Avatar";
-import { GONE_MS, GREETINGS, ISLAND_CAP, MAX_SHOWN, isNick, type Greeting, type Player } from "../../lib/presence";
+import { GONE_MS, GREETINGS, ISLAND_CAP, MAX_SHOWN, type Greeting, type Player } from "../../lib/presence";
+import { isGoodName } from "../../lib/names";
 
 // Each phone posts where its player is every beat and gets the people on its
 // own island back.
@@ -10,8 +11,8 @@ import { GONE_MS, GREETINGS, ISLAND_CAP, MAX_SHOWN, isNick, type Greeting, type 
 // - Otherwise (`next start` on one computer) it lives in this server's memory,
 //   so phones on the same Wi-Fi still see each other.
 
-const MAP_W = 360;
-const MAP_H = 1120;
+const MAP_W = 500;
+const MAP_H = 1000;
 const KEY = "island:presence";
 /** Most people on all islands together; newcomers past this see an empty island. */
 const MAX_PLAYERS = 200;
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
   }
   const id = body.id;
   if (typeof id !== "string" || !/^[a-zA-Z0-9-]{8,40}$/.test(id)) return fail(400, "bad id");
-  if (!isNick(body.nick)) return fail(400, "bad nick");
+  if (!isGoodName(body.nick)) return fail(400, "bad nick");
   const x = clamp(body.x, MAP_W);
   const y = clamp(body.y, MAP_H);
   if (x === null || y === null) return fail(400, "bad position");

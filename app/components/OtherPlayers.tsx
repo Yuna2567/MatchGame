@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, type Look } from "./Avatar";
-import { MAP_CHAR_H, MAP_CHAR_SCALE, toView } from "./islandArt";
-import { BEAT_MS, GREETINGS, ISLAND_CAP, NEAR, randomNick, type Greeting, type Player } from "../lib/presence";
+import { MAP_CHAR_H, MAP_CHAR_SCALE, toView, viewSize } from "./islandArt";
+import { BEAT_MS, GREETING_GROUPS, ISLAND_CAP, NEAR, type Greeting, type Player } from "../lib/presence";
 
 type Other = Omit<Player, "at">;
 interface Shown extends Other {
@@ -15,8 +15,26 @@ interface Shown extends Other {
 }
 
 const ID_KEY = "island:pid";
-const NICK_KEY = "island:nick";
 const WAVE_MS = 3500;
+
+/**
+ * Name-tag colours for other players, picked by their id, so two people in
+ * the same clothes still look different. Coral is kept for your own 「你」 tag.
+ */
+const ACCENTS = [
+  "var(--tc-blue)",
+  "var(--tc-purple)",
+  "var(--isle-tag-eco)",
+  "var(--tc-navy)",
+  "var(--tc-coral-text)",
+  "var(--tc-ink)",
+  "#9a6b3f",
+];
+export function accentOf(id: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return ACCENTS[(h >>> 0) % ACCENTS.length];
+}
 
 function stored(storage: Storage, key: string, make: () => string): string {
   try {
@@ -34,31 +52,31 @@ function stored(storage: Storage, key: string, make: () => string): string {
  * Reports this player's spot every beat and keeps a list of everyone else.
  * Stops while the page is hidden, and says goodbye when the page closes.
  */
-export function usePresence(look: Look, getPos: () => { x: number; y: number }) {
+export function usePresence(look: Look, getPos: () => { x: number; y: number }, nick: string) {
   const [others, setOthers] = useState<Shown[]>([]);
   const [total, setTotal] = useState(0);
-  const [nick, setNick] = useState("");
   const [online, setOnline] = useState(true);
   const [room, setRoom] = useState(0);
   const lookRef = useRef(look);
   const getPosRef = useRef(getPos);
+  const nickRef = useRef(nick);
   const waveRef = useRef<{ text: Greeting; until: number } | null>(null);
   const lastRef = useRef(new Map<string, Shown>());
 
   useEffect(() => {
     lookRef.current = look;
     getPosRef.current = getPos;
-  }, [look, getPos]);
+    nickRef.current = nick;
+  }, [look, getPos, nick]);
 
   useEffect(() => {
     // One id per tab, so two tabs on one phone are two players.
     const id = stored(sessionStorage, ID_KEY, () => crypto.randomUUID());
-    const myNick = stored(localStorage, NICK_KEY, randomNick);
     let stopped = false;
     let busy = false;
 
     const beat = async () => {
-      if (stopped || busy || document.hidden) return;
+      if (stopped || busy || document.hidden || !nickRef.current) return;
       busy = true;
       const { x, y } = getPosRef.current();
       const wave = waveRef.current && waveRef.current.until > Date.now() ? waveRef.current.text : undefined;
@@ -66,7 +84,7 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }) 
         const res = await fetch("/api/presence", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ id, nick: myNick, look: lookRef.current, x: Math.round(x), y: Math.round(y), wave }),
+          body: JSON.stringify({ id, nick: nickRef.current, look: lookRef.current, x: Math.round(x), y: Math.round(y), wave }),
         });
         if (!res.ok) throw new Error(String(res.status));
         const data: { others: Other[]; total: number; room: number } = await res.json();
@@ -89,7 +107,6 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }) 
         setOthers(next);
         setTotal(data.total);
         setRoom(data.room);
-        setNick(myNick);
         setOnline(true);
       } catch {
         if (!stopped) setOnline(false);
@@ -117,7 +134,76 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }) 
     waveRef.current = { text, until: Date.now() + WAVE_MS };
   }, []);
 
-  return { others, total, nick, online, wave, room };
+  return { others, total, online, wave, room };
+}
+
+/**
+ * Where each other player is drawn (view units). People standing on the same
+ * spot (a doorway, say) step a little apart on screen, and the name tags of
+ * people close together stack upward (`lift`) instead of overlapping.
+ */
+function placeOthers(others: Shown[], me: { x: number; y: number } | undefined, land: boolean, k: number) {
+  const placed: { x: number; y: number }[] = [];
+  const meAt = me && toView(me, land);
+  return others.map((o) => {
+    const seen = toView(o, land);
+    let { x, y } = seen;
+    for (let tries = 0; tries < 6 && [...placed, ...(meAt ? [meAt] : [])].some((p) => Math.hypot(p.x - x, p.y - y) < 12); tries++) {
+      x = seen.x + (tries % 2 === 0 ? 1 : -1) * 14 * Math.ceil((tries + 1) / 2);
+      y = seen.y + 3;
+    }
+    const lift = placed.filter((p) => Math.abs(p.x - x) < 80 * k && Math.abs(p.y - y) < 14).length;
+    placed.push({ x, y });
+    return { x, y, lift, far: !!me && Math.hypot(o.x - me.x, o.y - me.y) > NEAR };
+  });
+}
+
+/** The name tag's top, above the head, in view units. */
+const tagTop = (y: number, lift: number, k: number) => y - MAP_CHAR_H - 4 - (15 + lift * 19) * k;
+
+/**
+ * Greetings from other players: a speech bubble over the head (above the
+ * name tag), drawn in HTML over the map so it reads at one size everywhere.
+ */
+export function WaveBubbles({
+  others,
+  me,
+  land = false,
+  tagK = 0,
+}: {
+  others: Shown[];
+  me?: { x: number; y: number };
+  land?: boolean;
+  tagK?: number;
+}) {
+  const k = tagK || 0.6;
+  const spots = placeOthers(others, me, land, k);
+  const view = viewSize(land);
+  // Keep a bubble (about 130px wide) inside the map's ends.
+  const half = 70 * k;
+  return (
+    <>
+      {others.map((o, i) =>
+        o.wave && !spots[i].far ? (
+          <div
+            key={`${o.id}:${o.wave}`}
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full"
+            style={{
+              left: `${(Math.min(Math.max(spots[i].x, half), view.w - half) / view.w) * 100}%`,
+              top: `${((tagTop(spots[i].y, spots[i].lift, k) - 4 * k) / view.h) * 100}%`,
+              transition: `left ${BEAT_MS}ms linear, top ${BEAT_MS}ms linear`,
+            }}
+            role="status"
+          >
+            <span className="isle-wave-bubble hd-bubble bubble-pop block px-3.5 py-1.5 whitespace-nowrap">
+              <span className="sr-only">{o.nick}說：</span>
+              {o.wave}
+            </span>
+          </div>
+        ) : null
+      )}
+    </>
+  );
 }
 
 /** The other players, drawn inside the island's foreground SVG. */
@@ -125,28 +211,18 @@ export function OtherPlayersLayer({
   others,
   me,
   land = false,
+  tagK = 0,
 }: {
   others: Shown[];
   me?: { x: number; y: number };
   /** Drawn in the computer view (the island on its side). */
   land?: boolean;
+  /** Map units per screen pixel, so name tags stay one size on any screen. */
+  tagK?: number;
 }) {
-  // People standing on the same spot (a doorway, say) step a little apart.
-  // Worked out where they are drawn, so they step aside on screen.
-  const placed: { x: number; y: number }[] = [];
-  const meAt = me && toView(me, land);
-  const spots = others.map((o) => {
-    const seen = toView(o, land);
-    let { x, y } = seen;
-    for (let tries = 0; tries < 6 && [...placed, ...(meAt ? [meAt] : [])].some((p) => Math.hypot(p.x - x, p.y - y) < 12); tries++) {
-      x = seen.x + (tries % 2 === 0 ? 1 : -1) * 14 * Math.ceil((tries + 1) / 2);
-      y = seen.y + 3;
-    }
-    // Name tags of people close together stack upward instead of overlapping.
-    const lift = placed.filter((p) => Math.abs(p.x - x) < 46 && Math.abs(p.y - y) < 14).length;
-    placed.push({ x, y });
-    return { x, y, lift, far: !!me && Math.hypot(o.x - me.x, o.y - me.y) > NEAR };
-  });
+  // Tag sizes are worked out in screen pixels; k turns them into map units.
+  const k = tagK || 0.6;
+  const spots = placeOthers(others, me, land, k);
   return (
     <g aria-hidden="true">
       {others.map((o, i) => (
@@ -155,20 +231,16 @@ export function OtherPlayersLayer({
           // Glide between reports so they walk instead of jumping.
           style={{ transform: `translate(${spots[i].x}px, ${spots[i].y}px)`, transition: `transform ${BEAT_MS}ms linear` }}
         >
+          {/* A ring in their colour under the feet, matching the name tag. */}
+          {!spots[i].far && <ellipse cx="0" cy="0.4" rx="10" ry="3.2" fill="none" style={{ stroke: accentOf(o.id) }} strokeWidth={1.4} opacity={0.75} />}
           <g opacity={spots[i].far ? 0.45 : 0.92} transform={`scale(${MAP_CHAR_SCALE})`}>
             <Avatar look={o.look} walking={o.walking} facing={land ? o.facingLand : o.facing} />
           </g>
-          {!spots[i].far && <g transform={`translate(0 ${-(MAP_CHAR_H + 7 + spots[i].lift * 11)}) scale(0.85)`}>
-            <rect x={-o.nick.length * 4.2 - 5} y="-7" width={o.nick.length * 8.4 + 10} height="12" rx="6" fill="#ffffff" opacity={0.95} />
-            <text y="2.4" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="var(--tc-blue, #3561cf)">
-              {o.nick}
-            </text>
-          </g>}
-          {o.wave && (
-            <g transform={`translate(0 ${-(MAP_CHAR_H + 20)}) scale(0.85)`}>
-              <rect x={-o.wave.length * 5 - 7} y="-9" width={o.wave.length * 10 + 14} height="15" rx="7.5" fill="var(--tc-coral, #dd7b7c)" />
-              <text y="2.6" textAnchor="middle" fontSize="9" fontWeight="800" fill="#ffffff">
-                {o.wave}
+          {!spots[i].far && (
+            <g transform={`translate(0 ${-(MAP_CHAR_H + 4)}) scale(${k.toFixed(4)}) translate(0 ${-spots[i].lift * 19})`}>
+              <rect x={-o.nick.length * 5.6 - 7} y="-15" width={o.nick.length * 11.2 + 14} height="16" rx="8" style={{ fill: accentOf(o.id) }} />
+              <text y="-3.4" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#ffffff">
+                {o.nick}
               </text>
             </g>
           )}
@@ -222,19 +294,26 @@ export function FriendsBar({
           <p className="px-1 pb-2 text-xs text-(--hd-text)/75">
             你在島上叫「{nick}」{room > 0 && `，在 ${room} 號島（每座島最多 ${ISLAND_CAP} 人，滿了會開新的島）`}
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {GREETINGS.map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => {
-                  onWave(g);
-                  setOpen(false);
-                }}
-                className="hd-btn min-h-10 px-3.5 text-sm"
-              >
-                {g}
-              </button>
+          <div className="max-h-[min(52dvh,340px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5">
+            {GREETING_GROUPS.map((group) => (
+              <div key={group.name}>
+                <p className="px-1 pb-1 text-[11px] tracking-[0.12em] text-(--hd-coral-text)">{group.name}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {group.items.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        onWave(g);
+                        setOpen(false);
+                      }}
+                      className="hd-btn min-h-10 px-3 text-sm"
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>

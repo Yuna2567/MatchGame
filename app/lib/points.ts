@@ -5,7 +5,11 @@ import { readPref, writePref } from "./prefs";
 
 const POINTS_KEY = "island:points";
 const OWNED_KEY = "island:owned";
-export const POINTS_KEYS = [POINTS_KEY, OWNED_KEY];
+/** Everything ever earned; spending and giving don't lower it. The 排行榜 goes by this. */
+const EARNED_KEY = "island:earned";
+/** 福氣點 put in the 功德箱. */
+const GIVEN_KEY = "island:given";
+export const POINTS_KEYS = [POINTS_KEY, OWNED_KEY, EARNED_KEY, GIVEN_KEY];
 
 /** Fired on window whenever points or owned items change. */
 const CHANGE = "island:points-change";
@@ -52,15 +56,20 @@ export function subscribePoints(cb: () => void) {
   };
 }
 
-export function readPoints(): number {
-  const n = Math.floor(Number(readPref(POINTS_KEY)));
+function readCount(key: string): number {
+  const n = Math.floor(Number(readPref(key)));
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
+export const readPoints = () => readCount(POINTS_KEY);
+/** Players from before this was counted start from what they have now. */
+export const readEarned = () => Math.max(readCount(EARNED_KEY), readPoints());
+export const readGiven = () => readCount(GIVEN_KEY);
 
 /** Adds points; returns how many were added. */
 export function earnPoints(n: number): number {
   const add = Math.max(0, Math.round(n));
   if (add > 0) {
+    writePref(EARNED_KEY, String(readEarned() + add));
     writePref(POINTS_KEY, String(readPoints() + add));
     notify();
   }
@@ -71,7 +80,16 @@ export function earnPoints(n: number): number {
 export function spendPoints(n: number): boolean {
   const have = readPoints();
   if (n < 0 || have < n) return false;
+  writePref(EARNED_KEY, String(readEarned()));
   writePref(POINTS_KEY, String(have - n));
+  notify();
+  return true;
+}
+
+/** Puts 福氣點 in the 功德箱 (game points only, never money); false if short. */
+export function givePoints(n: number): boolean {
+  if (!(n > 0) || !spendPoints(n)) return false;
+  writePref(GIVEN_KEY, String(readGiven() + n));
   notify();
   return true;
 }

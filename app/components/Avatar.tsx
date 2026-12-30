@@ -35,7 +35,19 @@ export type OutfitId =
   | "bear"
   | "chef"
   | "coat";
-export type HairId = "short" | "long" | "ponytail" | "bun" | "twintails" | "curly" | "bob";
+export type HairId =
+  | "short"
+  | "buzz"
+  | "sidepart"
+  | "spiky"
+  | "mushroom"
+  | "long"
+  | "ponytail"
+  | "bun"
+  | "twintails"
+  | "braids"
+  | "curly"
+  | "bob";
 export type AccessoryId =
   | "none"
   | "strawhat"
@@ -55,7 +67,13 @@ export type AccessoryId =
   | "lionhat"
   | "chefhat"
   | "redpacket"
-  | "drum";
+  | "drum"
+  | "beret"
+  | "cap"
+  | "bucket"
+  | "sunhat"
+  | "cathat"
+  | "sheephat";
 
 interface Outfit {
   id: OutfitId;
@@ -103,13 +121,22 @@ export const OUTFITS: Outfit[] = [
 
 export const HAIRS: { id: HairId; name: string }[] = [
   { id: "short", name: "短髮" },
+  { id: "buzz", name: "平頭" },
+  { id: "sidepart", name: "旁分" },
+  { id: "spiky", name: "刺刺頭" },
+  { id: "mushroom", name: "西瓜皮" },
   { id: "long", name: "長髮" },
   { id: "ponytail", name: "馬尾" },
   { id: "bun", name: "包包頭" },
   { id: "twintails", name: "雙馬尾" },
+  { id: "braids", name: "雙辮子" },
   { id: "curly", name: "捲髮" },
   { id: "bob", name: "妹妹頭" },
 ];
+
+/** Haircuts that read as a boy's and as a girl's, for the closet's quick pick and random starter looks. */
+export const BOY_HAIRS: HairId[] = ["short", "buzz", "sidepart", "spiky", "mushroom"];
+export const GIRL_HAIRS: HairId[] = ["long", "ponytail", "bun", "twintails", "braids", "curly", "bob"];
 
 export const HAIR_COLORS: { color: string; name: string }[] = [
   { color: "#303c44", name: "黑色" },
@@ -147,15 +174,21 @@ export const ACCESSORIES: { id: AccessoryId; name: string; price?: number }[] = 
   { id: "chefhat", name: "廚師帽", price: 60 },
   { id: "drum", name: "小鼓", price: 80 },
   { id: "lionhat", name: "獅子帽", price: 100 },
+  { id: "cap", name: "棒球帽" },
+  { id: "bucket", name: "漁夫帽" },
+  { id: "beret", name: "貝雷帽" },
+  { id: "sunhat", name: "花朵遮陽帽" },
+  { id: "cathat", name: "貓咪毛帽" },
+  { id: "sheephat", name: "小羊帽", price: 100 },
 ];
 
 /** Where each accessory goes. One thing per slot, except the hands, which hold two. */
-export type SlotId = "head" | "hair" | "face" | "ears" | "neck" | "chest" | "back" | "hand";
+export type SlotId = "head" | "hair" | "face" | "neck" | "chest" | "back" | "hand";
 export const SLOTS: { id: SlotId; name: string; max: number; items: AccessoryId[] }[] = [
-  { id: "head", name: "帽子", max: 1, items: ["strawhat", "beanie", "chefhat", "lionhat"] },
+  // Hats and earmuffs both sit on the head, so only one of them at a time.
+  { id: "head", name: "帽子・耳罩", max: 1, items: ["cap", "bucket", "strawhat", "beanie", "beret", "sunhat", "cathat", "chefhat", "lionhat", "sheephat", "earmuffs"] },
   { id: "hair", name: "髮飾", max: 1, items: ["flower", "hairclip"] },
   { id: "face", name: "眼鏡", max: 1, items: ["glasses"] },
-  { id: "ears", name: "耳朵", max: 1, items: ["earmuffs"] },
   { id: "neck", name: "脖子", max: 1, items: ["scarf"] },
   { id: "chest", name: "胸前", max: 1, items: ["medal"] },
   { id: "back", name: "背著", max: 1, items: ["backpack", "ecobag"] },
@@ -167,9 +200,18 @@ export const slotOf = (id: AccessoryId) => SLOTS.find((s) => s.items.includes(id
 const CLASH: Partial<Record<AccessoryId, AccessoryId[]>> = {
   strawhat: ["flower"],
   chefhat: ["flower"],
-  beanie: ["flower", "earmuffs"],
-  lionhat: ["flower", "hairclip", "earmuffs"],
+  beanie: ["flower"],
+  lionhat: ["flower", "hairclip"],
+  earmuffs: ["flower"],
+  cap: ["flower"],
+  bucket: ["flower"],
+  beret: ["flower"],
+  sunhat: ["flower"],
+  cathat: ["flower"],
+  sheephat: ["flower", "hairclip"],
 };
+/** Everything that covers the top of the head (earmuffs don't). */
+const HATS = SLOTS.find((s) => s.id === "head")!.items.filter((id) => id !== "earmuffs");
 const clashes = (a: AccessoryId, b: AccessoryId) => !!(CLASH[a]?.includes(b) || CLASH[b]?.includes(a));
 
 /**
@@ -246,6 +288,11 @@ const SCRUNCHIE = "#4877af";
 const GOLD = "#e3b955";
 const RED = "#d9625f";
 const CORAL = "#dd7b7c";
+const CREAM = "#fbe3b4";
+const STRAW = "#e8cd94";
+const STRAW_LIGHT = "#f1dba8";
+const LION = "#d9625f";
+const FUR = "#fbf3ea";
 const DRESS_SHOE = "#3a4552";
 const n2 = (v: number) => Math.round(v * 100) / 100;
 /** Head centre and size: the head is drawn around (0, 0) at radius 10, then placed here. */
@@ -285,6 +332,39 @@ function box(x: number, y: number, w: number, h: number, r: number): string {
   return `M${v(x + r)} ${v(y)}H${v(x + w - r)}Q${v(x + w)} ${v(y)} ${v(x + w)} ${v(y + r)}V${v(y + h - r)}Q${v(x + w)} ${v(y + h)} ${v(x + w - r)} ${v(y + h)}H${v(x + r)}Q${v(x)} ${v(y + h)} ${v(x)} ${v(y + h - r)}V${v(y + r)}Q${v(x)} ${v(y)} ${v(x + r)} ${v(y)}Z`;
 }
 
+/**
+ * A band that wraps round the head (a hat's cuff or ribbon): half-width w,
+ * top and bottom edges at the sides, each dipping by `dip` in the middle.
+ */
+function wrap(w: number, top: number, bottom: number, dip: number, c: string) {
+  const q = (y: number) => n2(y + 2 * dip);
+  return <F d={`M${-w} ${top}Q0 ${q(top)} ${w} ${top}L${n2(w - 0.2)} ${bottom}Q0 ${q(bottom)} ${n2(0.2 - w)} ${bottom}Z`} c={c} />;
+}
+
+/**
+ * A dome (a hat's crown) from (-a, y0) over to (a, y0), and its shaded right
+ * side: the same outline from `t` of the way round, back down an inner curve
+ * `back` units in from the edge.
+ */
+function dome(a: number, y0: number, b: number, yc: number): string {
+  return `M${-a} ${y0}C${-b} ${yc} ${b} ${yc} ${a} ${y0}Z`;
+}
+function domeShade(a: number, y0: number, b: number, yc: number, t: number, back: number): string {
+  const P = [
+    [-a, y0],
+    [-b, yc],
+    [b, yc],
+    [a, y0],
+  ];
+  const lerp = (p: number[], q: number[]) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const [a1, b1, c1] = [lerp(P[0], P[1]), lerp(P[1], P[2]), lerp(P[2], P[3])];
+  const [a2, b2] = [lerp(a1, b1), lerp(b1, c1)];
+  const m = lerp(a2, b2);
+  const p = (q: number[]) => `${n2(q[0])} ${n2(q[1])}`;
+  const inner = [a - back + (m[0] - a + back) * 0.1 + back * 0.35, (y0 + m[1]) / 2 + 1];
+  return `M${p(m)}C${p(b2)} ${p(c1)} ${p(P[3])}L${n2(a - back)} ${y0}Q${p(inner)} ${p(m)}Z`;
+}
+
 /** One flat shape. */
 function F({ d, c, o }: { d: string; c: string; o?: number }) {
   return <path d={d} fill={c} opacity={o} />;
@@ -322,6 +402,39 @@ const FACE_D = "M-9.7 0.4C-9.7 -5.8 -5.4 -9.6 0 -9.6C5.4 -9.6 9.7 -5.8 9.7 0.4C9
 // The fringe parted in the middle, the hairline arching down to each temple, as on the 懶人包 kids.
 const FRINGE =
   "M-10.9 2.8C-11.6 -7 -6.4 -11.4 0 -11.4C6.4 -11.4 11.6 -7 10.9 2.8Q10.1 -0.2 8.9 -1C6.6 -1.4 2.4 -2.6 0.45 -5.9Q0 -5.4 -0.45 -5.9C-2.4 -2.6 -6.6 -1.4 -8.9 -1Q-10.1 -0.2 -10.9 2.8Z";
+
+// Boys' haircuts: short at the sides with the ears showing. Each is one flat
+// shape drawn over the face; under a hat the tall top (spikes, quiff) is left off.
+/** The plain rounded crown the short cuts share, ending in a short sideburn at each ear. */
+const CAP_TOP = "M-10.5 1.2C-11.6 -8.2 -6.6 -12.2 0 -12.2C6.6 -12.2 11.6 -8.2 10.5 1.2";
+const BOY_TOP: Partial<Record<HairId, string>> = {
+  short: CAP_TOP,
+  buzz: "M-9.9 0.6Q-10.4 -3.4 -10.2 -5.8Q-9.9 -9.6 -7 -10.6Q-4.4 -11.1 0 -11.1Q4.4 -11.1 7 -10.6Q9.9 -9.6 10.2 -5.8Q10.4 -3.4 9.9 0.6",
+  sidepart: "M-10.5 1.2C-11.4 -6 -9 -11 -3.4 -12.2C2 -13.8 9.6 -12.8 10.7 -6.6Q11.1 -3 10.5 1.2",
+  spiky: (() => {
+    const pts: string[] = [];
+    for (let i = 0; i <= 12; i++) {
+      const a = ((196 + (i * 148) / 12) * Math.PI) / 180;
+      const r = i % 2 ? 13.1 : 10.9;
+      pts.push(`${n2(Math.cos(a) * r)} ${n2(-1.4 + Math.sin(a) * r)}`);
+    }
+    return `M-10.5 1.2L${pts.join("L")}L10.5 1.2`;
+  })(),
+  mushroom: "M-10.9 1.8C-11.9 -9 -6.4 -12.6 0 -12.6C6.4 -12.6 11.9 -9 10.9 1.8Q10.2 2.5 9.4 1.8",
+};
+/** The hairline of each boys' cut, from the right sideburn back round to the left one. */
+const BOY_LINE: Partial<Record<HairId, string>> = {
+  // A light fringe swept to one side, the tips curling toward the right temple.
+  short: "L9.3 1.2Q9.2 -1.4 8.3 -2.3L7 -1.6Q5.9 -3.8 4.4 -4.5L3.4 -2.7Q1.2 -4.7 -1.4 -5.5L-2.2 -3.9Q-5 -5.6 -7.4 -4.7Q-9 -3.4 -9.3 1.2Z",
+  buzz: "Q9.5 0.9 9.1 0.6Q8.9 -2.4 7.9 -4Q7 -5.6 4.6 -5.9Q2.2 -6.1 0 -5.7Q-2.2 -6.1 -4.6 -5.9Q-7 -5.6 -7.9 -4Q-8.9 -2.4 -9.1 0.6Q-9.5 0.9 -9.9 0.6Z",
+  // Parted on the left, the rest combed across the forehead.
+  sidepart: "L9.4 1.2Q9.3 -1.8 8.6 -3.4Q7.6 -3 6.6 -3.3Q7.5 -4.2 7.3 -4.9Q1.2 -4.4 -3.8 -8Q-6.4 -6.2 -8.2 -4.6Q-9.2 -3 -9.4 1.2Z",
+  spiky: "L9.3 1.2Q9.2 -1.2 8.2 -2.2L6.6 -4.8L5 -2.6L3 -5.3L1.2 -2.8L-1 -5.5L-2.8 -2.9L-4.8 -5.3L-6.6 -2.8L-7.8 -4.4L-9.2 -2L-9.3 1.2Z",
+  // A straight-cut bowl.
+  mushroom: "L9.4 -2Q0 -1.3 -9.4 -2L-9.4 1.8Q-10.2 2.5 -10.9 1.8Z",
+};
+/** Behind the head: just a little hair showing round the ears. */
+const BOY_BACK = "M-10.4 2.8C-11.3 -7 -6.4 -11.6 0 -11.6S11.3 -7 10.4 2.8Q0 4.2 -10.4 2.8Z";
 
 function Arm({ side, sleeve, skin, long }: { side: 1 | -1; sleeve: string; skin: string; long: boolean }) {
   // Drawn for the right side (x > 0) and mirrored for the left.
@@ -389,7 +502,12 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
   const worn = look.accessories ?? [];
   const has = (a: AccessoryId) => worn.includes(a);
   const held = worn.filter((a) => HAND_ITEMS.includes(a)).slice(0, 2);
-  const hat = has("strawhat") || has("beanie") || has("chefhat") || has("lionhat");
+  const hat = HATS.some(has);
+  // The lion and sheep hats are hoods: whatever is tied up on the head goes inside them.
+  const hood = has("lionhat") || has("sheephat");
+  const boy = BOY_HAIRS.includes(look.hair);
+  // Under a hat a boy's cut is just its rounded crown, so nothing pokes through.
+  const boyTop = boy ? (hat && look.hair !== "buzz" ? CAP_TOP : BOY_TOP[look.hair]) : undefined;
   const hemBand = (c: string) => <F d="M-9.45 -22.6Q0 -21.4 9.45 -22.6L9.4 -21.2Q0 -20 -9.4 -21.2Z" c={c} />;
   const knit = (c: string) => <F d="M-4.3 -36.6Q0 -34.8 4.3 -36.6L5.1 -34.6Q0 -32.6 -5.1 -34.6Z" c={c} />;
   const crew = (c: string) => <F d="M-3.6 -35.7Q0 -33.2 3.6 -35.7L4.3 -35.4Q0 -32 -4.3 -35.4Z" c={c} />;
@@ -422,8 +540,8 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
           )}
 
           {/* Hair behind the head: the darker nape tone. */}
-          {look.hair === "short" && <F d="M-10.8 1.4C-11.5 -6.6 -6.4 -11 0 -11S11.5 -6.6 10.8 1.4L10.2 3.6Q0 5 -10.2 3.6Z" c={hairBack} />}
-          {(look.hair === "ponytail" || look.hair === "bun" || look.hair === "twintails") && (
+          {boy && look.hair !== "buzz" && <F d={BOY_BACK} c={hairBack} />}
+          {(look.hair === "ponytail" || look.hair === "bun" || look.hair === "twintails" || look.hair === "braids") && (
             <F d="M-10.8 1.4C-11.5 -6.6 -6.4 -11 0 -11S11.5 -6.6 10.8 1.4L10 5.6Q0 7 -10 5.6Z" c={hairBack} />
           )}
           {look.hair === "long" && (
@@ -435,13 +553,14 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
               <F d="M-8 2H8V8.9H-8Z" c={hairBack} />
             </>
           )}
-          {look.hair === "ponytail" && (
-            <>
+          {look.hair === "ponytail" && !hood && (
+            // Under a hat the tail is tied lower, so it comes out below the brim.
+            <g transform={hat ? "translate(1 4.4)" : undefined}>
               <F d="M7.6 -6.8C14.4 -6.8 15.8 1.6 13.6 9.4Q12.7 12.4 10.4 14Q11.6 6.4 8.8 -0.6Z" c={hair} />
               <F d="M12.4 -2.6C13.6 2 13.2 7 10.4 14Q12.7 12.4 13.6 9.4C14.8 5 14.4 0.6 12.4 -2.6Z" c={hairBack} />
-            </>
+            </g>
           )}
-          {look.hair === "bun" && (
+          {look.hair === "bun" && !hood && (
             <>
               <F d={oval(11.8, 3, 3.6, 3.4)} c={hair} />
               <F d="M15.2 2C15.5 5.2 13.4 7 11.2 6.4C13.4 5.9 14.8 4.4 15.2 2Z" c={hairBack} />
@@ -454,6 +573,7 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
               </g>
             ))}
           {look.hair === "curly" &&
+            !hood &&
             [-1, 1].map((s) => (
               <g key={s}>
                 {[
@@ -465,6 +585,8 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
                 ))}
               </g>
             ))}
+          {/* The back of the lion hood, framing the face. */}
+          {hood && <F d="M-12.3 4.6C-15 -17.4 15 -17.4 12.3 4.6Q11 8.6 7.4 8.6H-7.4Q-11 8.6 -12.3 4.6Z" c={shade(has("sheephat") ? FUR : LION, has("sheephat") ? 0.88 : 0.78)} />}
         </g>
 
         {/* Legs and shoes. */}
@@ -762,10 +884,17 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
           {/* Eyes, blush, nose and a tiny smile. */}
           {[-1, 1].map((s) => (
             <g key={s}>
-              <ellipse cx={s * 6.5} cy="4.4" rx="1.85" ry="1.2" fill={BLUSH} opacity={0.85} />
+              <ellipse cx={s * 6.5} cy="4.4" rx="1.7" ry="1.1" fill={BLUSH} opacity={0.6} />
               <ellipse cx={s * 4.15} cy="1.8" rx="1.02" ry="1.3" fill={INK} />
               <circle cx={s * 4.15 + 0.36} cy="1.3" r="0.36" fill="#ffffff" />
-              <path d={`M${s * 3.5} -0.5Q${s * 4.15} -0.85 ${s * 4.8} -0.5`} fill="none" stroke={mix(hair, skin, 0.2)} strokeWidth="0.38" strokeLinecap="round" />
+              {/* Thin brows; a boy's cut gets them a touch straighter and bolder. */}
+              <path
+                d={boy ? `M${s * 3.3} -0.45Q${s * 4.15} -0.8 ${s * 5} -0.75` : `M${s * 3.4} -0.45Q${s * 4.15} -0.9 ${s * 4.9} -0.5`}
+                fill="none"
+                stroke={mix(hair, skin, 0.2)}
+                strokeWidth={boy ? 0.6 : 0.45}
+                strokeLinecap="round"
+              />
             </g>
           ))}
           <ellipse cx="0" cy="3.5" rx="0.5" ry="0.34" fill={shade(skin, 0.82)} />
@@ -788,16 +917,29 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
           ) : look.hair === "curly" ? (
             <>
               <F d="M-9.8 2C-10.8 -8 -6 -11.4 0 -11.4S10.8 -8 9.8 2C9.2 -2 7.6 -3.6 5 -3.6C2 -3.6 1 -5.4 -1 -5.4C-4 -5.4 -7.6 -3.6 -9.8 2Z" c={hair} />
-              {[200, 228, 256, 284, 312, 340].map((a) => (
+              {(hat ? [] : [200, 228, 256, 284, 312, 340]).map((a) => (
                 <F key={a} d={oval(n2(Math.cos((a * Math.PI) / 180) * 9.2), n2(-2.4 + Math.sin((a * Math.PI) / 180) * 8.8), 3.1, 3)} c={hair} />
               ))}
-              {[
+              {(hat ? [] : [
                 [-4.8, -4.4],
                 [0, -5.6],
                 [4.6, -4.6],
-              ].map(([x, y]) => (
+              ]).map(([x, y]) => (
                 <F key={x} d={oval(x, y, 2.2, 2.1)} c={hair} />
               ))}
+              {/* Under a hat only the curls at the sides show. */}
+              {hat && !hood && [-1, 1].map((s) => <F key={s} d={oval(s * 10.2, -0.2, 2.7, 2.6)} c={hair} />)}
+            </>
+          ) : boy ? (
+            <>
+              <F d={`${boyTop}${BOY_LINE[look.hair]}`} c={look.hair === "buzz" ? mix(hair, skin, 0.07) : hair} />
+              {look.hair === "sidepart" && !hat && (
+                <>
+                  <S d="M-3.8 -8Q-4 -10.2 -3.4 -12.1" c={partLine} w={0.5} />
+                  <S d="M-1.6 -9.4Q3.4 -9.4 7.6 -6.6" c={hairShade} w={0.7} />
+                </>
+              )}
+              {look.hair === "mushroom" && <F d="M-9.4 -2Q0 -1.3 9.4 -2L9.4 -3Q0 -2.3 -9.4 -3Z" c={hairShade} />}
             </>
           ) : (
             <>
@@ -814,32 +956,217 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
                 c={s === 1 ? hairShade : hair}
               />
             ))}
-          {look.hair === "bun" && (
-            <Scrunchie x={10.2} y={-0.2} />
-          )}
-          {look.hair === "ponytail" && (
-            <Scrunchie x={9.6} y={-5.2} />
-          )}
+          {look.hair === "bun" && !hood && <Scrunchie x={10.2} y={-0.2} />}
+          {look.hair === "ponytail" && !hat && <Scrunchie x={9.6} y={-5.2} />}
           {look.hair === "twintails" && [-1, 1].map((s) => <Dot key={s} x={s * 10} y={0.2} r={1.5} c={CORAL} />)}
 
-          {/* Hats and hair pieces. */}
+          {/* Two plaits over the shoulders: links getting smaller, a blue tie and a tuft. */}
+          {look.hair === "braids" &&
+            [-1, 1].map((s) => (
+              <g key={s} transform={`scale(${s} 1)`}>
+                <F d="M9.4 14.2Q8.2 17.4 9.6 19.4Q11.6 17.6 11 14.2Z" c={hair} />
+                {[0, 1, 2, 3, 4].map((i) => {
+                  const [x, y, r] = [10.2, 2.4 + i * 2.75, 2.5 - i * 0.2];
+                  return (
+                    <g key={i}>
+                      <F d={oval(x, y, r, 1.95)} c={i % 2 ? hairShade : hair} />
+                      <S d={`M${n2(x - r * 0.6)} ${n2(y - 0.7)}L${x} ${n2(y + 0.6)}L${n2(x + r * 0.6)} ${n2(y - 0.7)}`} c={hairBack} w={0.45} />
+                    </g>
+                  );
+                })}
+                <F d={box(8.6, 14.1, 3.2, 1.5, 0.7)} c={SCRUNCHIE} />
+              </g>
+            ))}
+
+          {/* Hats: each sits down on the head, its lower edge just above the brows. */}
           {has("strawhat") && (
             <>
-              <F d={oval(0, -6.6, 15.6, 3.5)} c="#e8cd94" />
-              <F d="M-15.4 -6C-12 -3.4 12 -3.4 15.4 -6Q15.2 -3.6 0 -3.1Q-15.2 -3.6 -15.4 -6Z" c={shade("#e8cd94", 0.9)} />
-              <F d="M-7.8 -6.8C-8 -15.4 8 -15.6 7.9 -6.8Q0 -5.8 -7.8 -6.8Z" c="#f1dba8" />
-              <F d="M-7.85 -9.4Q0 -8 7.85 -9.4L7.9 -7.2Q0 -5.8 -7.85 -7.2Z" c={CORAL} />
+              <F d={oval(0, -4.4, 16.4, 3.5)} c={STRAW} />
+              {/* The underside of the front brim. */}
+              <F d="M-16.4 -4.4Q-15.8 -0.9 0 -0.9Q15.8 -0.9 16.4 -4.4Q14.6 -2.2 0 -2Q-14.6 -2.2 -16.4 -4.4Z" c={shade(STRAW, 0.86)} />
+              <F d="M-10.4 -5.2C-11 -16.8 11 -16.8 10.4 -5.2Q0 -3.2 -10.4 -5.2Z" c={STRAW_LIGHT} />
+              <F d={domeShade(10.4, -5.2, 11, -16.8, 0.72, 3)} c={shade(STRAW_LIGHT, 0.93)} />
+              {wrap(10.5, -8.1, -5.2, 1.1, CORAL)}
+              <S d="M-12.6 -4.6Q-10 -3.6 -7.4 -3.1M7.4 -3.1Q10 -3.6 12.6 -4.6" c={shade(STRAW, 0.92)} w={0.5} />
             </>
           )}
           {has("beanie") && (
             <>
-              <F d="M-10.3 -3.6C-10.5 -16 10.4 -15.8 10.3 -3.6Z" c={CORAL} />
-              <S d="M-5 -6l-0.6-6M0 -6v-7M5 -6l0.6-6" c={shade(CORAL)} w={0.6} />
-              <F d={box(-10.8, -6.4, 21.6, 3.8, 1.8)} c={WHITE} />
-              <F d={box(-10.8, -4, 21.6, 1.4, 0.7)} c={WHITE_SHADE} />
-              <F d={oval(0, -14.4, 2.5, 2.4)} c={WHITE} />
+              <F d={dome(11, -4, 11.7, -18.2)} c={CORAL} />
+              <F d={domeShade(11, -4, 11.7, -18.2, 0.72, 3)} c={shade(CORAL, 0.92)} />
+              <S d="M-5.4 -5.6Q-6.2 -10 -4.4 -14M0 -5.4V-15M5.4 -5.6Q6.2 -10 4.4 -14" c={shade(CORAL, 0.86)} w={0.5} />
+              {wrap(11.5, -6.3, -2.2, 0.9, CREAM)}
+              {[-8.1, -5.4, -2.7, 0, 2.7, 5.4, 8.1].map((x) => {
+                const k = 0.9 * (1 - (x / 11.5) ** 2);
+                return <S key={x} d={`M${x} ${n2(-5.6 + k)}V${n2(-2.9 + k)}`} c={shade(CREAM, 0.9)} w={0.55} />;
+              })}
+              <F d={oval(0, -15.8, 2.9, 2.8)} c={CREAM} />
+              <F d="M2.4 -17.4A2.9 2.8 0 0 1 0.4 -13Q2.4 -14.6 2.4 -17.4Z" c={shade(CREAM, 0.9)} />
             </>
           )}
+          {has("chefhat") && (
+            <>
+              <F d="M-10.4 -5L-10.9 -11.4H10.9L10.4 -5Z" c={WHITE} />
+              <F d={oval(-6.8, -12.8, 5.2, 4.6)} c={WHITE} />
+              <F d={oval(6.8, -12.8, 5.2, 4.6)} c="#ececec" />
+              <F d="M7.6 -5L8.2 -11.6H10.9L10.4 -5Z" c="#ececec" />
+              <F d={oval(0, -15, 6.2, 5.4)} c={WHITE} />
+              <S d="M-6.2 -5.8V-10.4M-2.1 -5.4V-11.2M2.1 -5.4V-11.2M6.2 -5.8V-10.4" c={WHITE_SHADE} w={0.55} />
+              {wrap(10.8, -6.4, -2.2, 0.9, "#ebebeb")}
+              <F d="M7.6 -5.8Q9.6 -6 10.8 -6.4L10.6 -2.2Q9.2 -1.8 7.6 -1.6Z" c={WHITE_SHADE} />
+            </>
+          )}
+          {has("cap") && (
+            <>
+              <F d={dome(10.9, -4.6, 11.5, -17.8)} c={SCRUNCHIE} />
+              <F d="M-5.6 -5.2C-6.6 -11 -4 -14.4 0 -14.5C4 -14.4 6.6 -11 5.6 -5.2Z" c={WHITE} />
+              <F d={domeShade(10.9, -4.6, 11.5, -17.8, 0.74, 2.6)} c={shade(SCRUNCHIE)} />
+              <Dot x={0} y={-14.6} r={0.9} c={shade(SCRUNCHIE)} />
+              {/* A small coral heart on the front, then the bill. */}
+              <F d="M0 -7.4C-3.6 -9.8 -2 -12 0 -10.5C2 -12 3.6 -9.8 0 -7.4Z" c={CORAL} />
+              <F d="M-10.6 -5.4Q0 -7.6 10.6 -5.4Q13 -2 9.6 -1.5Q0 -3 -9.6 -1.5Q-13 -2 -10.6 -5.4Z" c={SCRUNCHIE} />
+              <F d="M-11.7 -2.6Q0 -4.6 11.7 -2.6Q11.4 -1.6 9.6 -1.5Q0 -3 -9.6 -1.5Q-11.4 -1.6 -11.7 -2.6Z" c={shade(SCRUNCHIE)} />
+            </>
+          )}
+          {has("bucket") && (
+            <>
+              <F d="M-11 -5L-9 -14Q0 -17.2 9 -14L11 -5Z" c="#a9bd8c" />
+              <F d="M5.8 -15.2Q7.6 -14.8 9 -14L11 -5H7.4Z" c={shade("#a9bd8c", 0.92)} />
+              <S d="M-9 -13.4Q0 -11.6 9 -13.4" c={shade("#a9bd8c")} w={0.45} />
+              <F d="M-11 -7.4Q0 -5 11 -7.4L14.6 -2Q0 0 -14.6 -2Z" c={shade("#a9bd8c", 0.95)} />
+              <F d="M-14 -2.9Q0 -0.9 14 -2.9L14.6 -2Q0 0 -14.6 -2Z" c={shade("#a9bd8c", 0.82)} />
+              <S d="M-12.2 -5.4Q0 -3.2 12.2 -5.4" c={shade("#a9bd8c")} w={0.4} />
+              {/* A daisy on the side. */}
+              {[0, 72, 144, 216, 288].map((a) => (
+                <Dot key={a} x={n2(5.4 + Math.cos((a * Math.PI) / 180) * 1.35)} y={n2(-9.6 + Math.sin((a * Math.PI) / 180) * 1.35)} r={1} c={WHITE} />
+              ))}
+              <Dot x={5.4} y={-9.6} r={0.8} c={GOLD} />
+            </>
+          )}
+          {has("beret") && (
+            <>
+              <S d="M-1.6 -15.4Q-1.8 -17.2 -0.8 -18.2" c={shade("#a9494f")} w={1.2} />
+              <F d="M-10.8 -4.4C-15.4 -7.6 -13 -14.8 -3 -16C7 -16.8 15.4 -12.4 13.6 -7C12.9 -5 11.8 -4.6 10.8 -4.4Z" c="#a9494f" />
+              <F d="M5.6 -15.4C12.4 -13.8 14.8 -10.6 13.6 -7C12.9 -5 11.8 -4.6 10.8 -4.4H7.8C11.8 -7.6 10.6 -12 5.6 -15.4Z" c={shade("#a9494f", 0.9)} />
+              <S d="M-9.6 -10.4Q-7.4 -13 -4 -13.6" c={mix("#a9494f", "#ffffff", 0.28)} w={0.8} />
+              {wrap(10.8, -5.6, -3, 0.9, shade("#a9494f", 0.82))}
+            </>
+          )}
+          {has("sunhat") && (
+            <>
+              <F d={oval(0, -4.6, 17.8, 3.9)} c={CREAM} />
+              <F d="M-17.8 -4.6Q-17 -0.8 0 -0.8Q17 -0.8 17.8 -4.6Q15.8 -2.1 0 -1.9Q-15.8 -2.1 -17.8 -4.6Z" c={shade(CREAM, 0.88)} />
+              <F d="M-10.4 -5.2C-11 -16.8 11 -16.8 10.4 -5.2Q0 -3.2 -10.4 -5.2Z" c="#fdeed0" />
+              <F d={domeShade(10.4, -5.2, 11, -16.8, 0.72, 3)} c={shade("#fdeed0", 0.94)} />
+              {wrap(10.5, -8.1, -5.2, 1.1, "#8fb4d9")}
+              {([[-7.6, -7, 1.5, "#ee9aa3"], [-4.2, -5.7, 1.25, WHITE], [-9.6, -4.9, 1.1, "#f4c95d"]] as [number, number, number, string][]).map(([x, y, r, c]) => (
+                <g key={x}>
+                  {[0, 72, 144, 216, 288].map((a) => (
+                    <Dot key={a} x={n2(x + Math.cos((a * Math.PI) / 180) * r)} y={n2(y + Math.sin((a * Math.PI) / 180) * r)} r={n2(r * 0.8)} c={c} />
+                  ))}
+                  <Dot x={x} y={y} r={n2(r * 0.6)} c={GOLD} />
+                </g>
+              ))}
+            </>
+          )}
+          {has("cathat") && (
+            <>
+              {[-1, 1].map((s) => (
+                <g key={s}>
+                  <F d={`M${s * 3.4} -13.2L${s * 9.4} -18.4Q${s * 10.8} -18.6 ${s * 10.8} -17L${s * 10.6} -8.6Z`} c={s === 1 ? "#8794a3" : "#98a5b3"} />
+                  <F d={`M${s * 6} -13L${s * 9.2} -16.2L${s * 9.4} -10.8Z`} c="#f1b9bb" />
+                </g>
+              ))}
+              <F d={dome(11, -4, 11.7, -17.4)} c="#98a5b3" />
+              <F d={domeShade(11, -4, 11.7, -17.4, 0.72, 3)} c="#8b98a7" />
+              {/* A sleepy cat face, then the ribbed cuff. */}
+              <S d="M-5 -9.2q1.2 1.1 2.4 0M2.6 -9.2q1.2 1.1 2.4 0" c={INK} w={0.65} />
+              <F d="M-0.8 -8.4H0.8L0 -7.5Z" c={MOUTH} />
+              <S d="M-8.8 -8.4l2 0.3M8.8 -8.4l-2 0.3" c={WHITE} w={0.5} />
+              {wrap(11.5, -6.2, -2.2, 0.9, CREAM)}
+              {[-8.1, -5.4, -2.7, 0, 2.7, 5.4, 8.1].map((x) => {
+                const k = 0.9 * (1 - (x / 11.5) ** 2);
+                return <S key={x} d={`M${x} ${n2(-5.5 + k)}V${n2(-2.9 + k)}`} c={shade(CREAM, 0.9)} w={0.55} />;
+              })}
+            </>
+          )}
+          {has("sheephat") && (
+            <>
+              {/* Ears out to the sides, wool all over, curled horns. */}
+              {[-1, 1].map((s) => (
+                <g key={s} transform={`scale(${s} 1)`}>
+                  <F d="M10 -3.4Q15.4 -5.4 17.4 -2.2Q15.4 1.4 10.4 0Z" c="#e6cfb8" />
+                  <F d="M11.4 -2.8Q14.6 -3.8 16 -2.1Q14.4 -0.1 11.4 -1Z" c="#f1b9bb" />
+                </g>
+              ))}
+              <F d={dome(11.2, -2.4, 12, -17.4)} c={FUR} />
+              {[190, 212, 234, 256, 278, 300, 322, 344].map((a, i) => (
+                <Dot key={a} x={n2(Math.cos((a * Math.PI) / 180) * 10)} y={n2(-4.6 + Math.sin((a * Math.PI) / 180) * 9.6)} r={3} c={i > 5 ? shade(FUR, 0.95) : FUR} />
+              ))}
+              <S d="M-5.4 -9.4q1.6 -2 3.2 0M1.4 -11.2q1.6 -2 3.2 0M-0.8 -7.2q1.4 -1.7 2.8 0" c={shade(FUR, 0.86)} w={0.6} />
+              {[-9.4, -6.3, -3.15, 0, 3.15, 6.3, 9.4].map((x) => (
+                <Dot key={x} x={x} y={-2.8} r={1.9} c={shade(FUR, 0.97)} />
+              ))}
+              {[-1, 1].map((s) => (
+                <g key={s} transform={`scale(${s} 1)`}>
+                  <F d={oval(11, -7, 3.7, 3.8)} c="#c9a06c" />
+                  <S d="M8.6 -8.6C10.6 -10.8 13.6 -9 13 -6.6C12.4 -4.6 9.8 -5 10 -6.8Q10.6 -7.9 11.5 -7.1" c={shade("#c9a06c", 0.78)} w={0.75} />
+                </g>
+              ))}
+            </>
+          )}
+          {has("lionhat") && (
+            <>
+              {/* Rounded ears with a gold lining. */}
+              {[-1, 1].map((s) => (
+                <g key={s}>
+                  <F d={`M${s * 5.6} -12.4Q${s * 10.4} -19 ${s * 12.6} -14.2Q${s * 12.8} -10.6 ${s * 10.6} -8.4Z`} c={LION} />
+                  <F d={`M${s * 7.4} -12.4Q${s * 10.4} -16.4 ${s * 11.4} -13.8Q${s * 11.4} -11.6 ${s * 10.2} -10.4Z`} c={GOLD} />
+                </g>
+              ))}
+              <F d="M-11.4 -1.2C-12.2 -18 12.2 -18 11.4 -1.2Z" c={LION} />
+              <F d="M6 -14.2C10.6 -12.2 11.9 -7.2 11.4 -1.2H8.8C9.4 -6.4 8.6 -11 6 -14.2Z" c={shade(LION, 0.9)} />
+              {/* The lion's face on the forehead: big eyes under gold brows, and its horn. */}
+              {[-1, 1].map((s) => (
+                <g key={s}>
+                  <F d={oval(s * 4, -7.4, 2.5, 2.4)} c={WHITE} />
+                  <Dot x={s * 3.6} y={-7} r={1.2} c={INK} />
+                  <S d={`M${s * 1.6} -10.6Q${s * 4} -12.6 ${s * 6.6} -10.4`} c={GOLD} w={1.2} />
+                </g>
+              ))}
+              <F d="M-1.5 -12.6L0 -16.4L1.5 -12.6Q0 -11.8 -1.5 -12.6Z" c={GOLD} />
+              {/* A fringe of fur along the brow. */}
+              <F d="M-11.4 -3.2Q0 -1.8 11.4 -3.2V-1.2H-11.4Z" c={GOLD} />
+              {[-9.2, -6.1, -3.05, 0, 3.05, 6.1, 9.2].map((x) => (
+                <Dot key={x} x={x} y={-1.2} r={1.55} c={CREAM} />
+              ))}
+              {/* The sides of the hood come down over the ears. */}
+              {[-1, 1].map((s) => (
+                <g key={s}>
+                  <F d={`M${s * 9.2} -2Q${s * 8.6} 3 ${s * 9.2} 7.2Q${s * 10.8} 7.6 ${s * 11.8} 5.4Q${s * 13} 1.6 ${s * 11.6} -2.4Z`} c={s === 1 ? shade(LION, 0.9) : LION} />
+                  {[1.1, 3.6, 6].map((y) => (
+                    <Dot key={y} x={s * 9.3} y={y} r={1.3} c={CREAM} />
+                  ))}
+                </g>
+              ))}
+            </>
+          )}
+          {has("earmuffs") && (
+            <>
+              <S d="M-10.8 -0.6C-12 -16.6 12 -16.6 10.8 -0.6" c={CORAL} w={1.8} />
+              {[-1, 1].map((s) => (
+                <g key={s}>
+                  {/* A fluffy pad: a round of little tufts. */}
+                  {[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((a) => (
+                    <Dot key={a} x={n2(s * 10.4 + Math.cos((a * Math.PI) / 180) * 2.9)} y={n2(1.8 + Math.sin((a * Math.PI) / 180) * 2.9)} r={1.2} c={FUR} />
+                  ))}
+                  <F d={oval(s * 10.4, 1.8, 3.2, 3.2)} c={FUR} />
+                  <F d={`M${s * 12.6} -0.2A3.2 3.2 0 0 ${s === 1 ? 1 : 0} ${s * 9.4} 4.8Q${s * 12.2} 3.8 ${s * 12.6} -0.2Z`} c={shade(FUR, 0.94)} />
+                </g>
+              ))}
+            </>
+          )}
+          {/* Hair pieces: under a hat the clip moves down to the hair by the temple. */}
           {has("flower") && (
             <g transform="translate(-7 -7.4)">
               {[0, 72, 144, 216, 288].map((a) => (
@@ -849,47 +1176,10 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
             </g>
           )}
           {has("hairclip") && (
-            <g transform="rotate(-24 6 -6.4)">
+            <g transform={hat ? "translate(3.6 6.2) rotate(-62 6 -6.4) scale(0.8)" : "rotate(-24 6 -6.4)"}>
               <F d={box(3.4, -7.3, 5.6, 1.8, 0.9)} c={GOLD} />
               <Dot x={4.4} y={-6.4} r={1.15} c="#ee9aa3" />
             </g>
-          )}
-          {has("earmuffs") && (
-            <>
-              <S d="M-9.6 0C-10.4 -15.4 10.4 -15.4 9.6 0" c={CORAL} w={1.5} />
-              {[-1, 1].map((s) => (
-                <g key={s}>
-                  <F d={oval(s * 9.9, 1.4, 3.5, 3.5)} c={WHITE} />
-                  <F d={oval(s * 9.9, 1.4, 1.7, 1.7)} c="#f3c4c2" />
-                </g>
-              ))}
-            </>
-          )}
-          {has("chefhat") && (
-            <g transform="translate(0 2.4)">
-              <F d="M-7 -9.8L-7.4 -11.8C-11.6 -13 -9.6 -19.4 -4.4 -17.4C-3.2 -21.6 3.4 -21.6 4.6 -17.4C9.8 -19.2 11.4 -12.8 7.4 -11.8L7 -9.8Z" c={WHITE} />
-              <F d="M4.6 -17.4C9.8 -19.2 11.4 -12.8 7.4 -11.8L7 -9.8H4.2C5.4 -12 5.6 -15 4.6 -17.4Z" c="#ebebeb" />
-              <F d={box(-9.2, -10.4, 18.4, 4.2, 1.4)} c="#e4e4e4" />
-            </g>
-          )}
-          {has("lionhat") && (
-            <>
-              {[-1, 1].map((s) => (
-                <F key={s} d={`M${s * 5.4} -9.6l${s * 4.6}-4.6 0.4 5.6z`} c={RED} />
-              ))}
-              <F d="M-10.7 -1.6C-10.8 -15.4 10.8 -15.4 10.7 -1.6Z" c={RED} />
-              <F d="M-10.7 -3.2H10.7V-1.6H-10.7Z" c={GOLD} />
-              {[-9.2, -6.1, -3.05, 0, 3.05, 6.1, 9.2].map((x) => (
-                <Dot key={x} x={x} y={-1.2} r={1.55} c="#fbe3b4" />
-              ))}
-              {[-3.6, 3.6].map((x) => (
-                <g key={x}>
-                  <Dot x={x} y={-7.6} r={2.2} c={WHITE} />
-                  <Dot x={x} y={-7.3} r={1.1} c={INK} />
-                </g>
-              ))}
-              <Dot x={0} y={-11.4} r={1.3} c={GOLD} />
-            </>
           )}
         </g>
 

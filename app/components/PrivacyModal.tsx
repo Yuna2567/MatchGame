@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "./GameChrome";
 import type { ReactNode } from "react";
 import { CAMPAIGN } from "../lib/campaign";
 
@@ -18,14 +19,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export default function PrivacyModal({ onClose }: { onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#303c44]/50 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="privacy-title"
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[28px] bg-(--g-card)"
-      >
+    <Dialog
+      onClose={onClose}
+      labelledBy="privacy-title"
+      outerClass="z-[70] bg-[#303c44]/50 p-4"
+      className="flex max-h-[88vh] w-full max-w-md flex-col rounded-[28px] bg-(--g-card)"
+    >
         <div className="overflow-y-auto p-5 text-left text-sm leading-relaxed text-(--g-text)">
           <h2 id="privacy-title" className="text-center tc-title text-2xl">
             個資與活動說明
@@ -73,7 +72,6 @@ export default function PrivacyModal({ onClose }: { onClose: () => void }) {
             我知道了
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

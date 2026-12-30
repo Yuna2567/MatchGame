@@ -1,6 +1,5 @@
 // Who else is walking around 慈濟島 right now. Players only share a made-up
-// nickname, their character's look and where they stand: no real names,
-// no free text, so nothing personal ever leaves the phone.
+// nickname (checked by names.ts), their character's look and where they stand.
 
 import type { Look } from "../components/Avatar";
 
@@ -18,8 +17,16 @@ export interface Player {
   at: number;
 }
 
-export const GREETINGS = ["新年快樂", "感恩", "加油", "你好"] as const;
-export type Greeting = (typeof GREETINGS)[number];
+/** Preset words only (no free chat), grouped for the picker. */
+export const GREETING_GROUPS = [
+  { name: "打招呼", items: ["你好", "新年快樂", "再見"] },
+  { name: "感謝", items: ["感恩", "謝謝你", "辛苦了"] },
+  { name: "一起玩", items: ["一起玩吧", "跟我來", "等等我"] },
+  { name: "鼓勵", items: ["加油", "好棒喔", "恭喜你"] },
+  { name: "祝福", items: ["福氣滿滿", "平安喜樂", "身體健康"] },
+] as const;
+export const GREETINGS = GREETING_GROUPS.flatMap((g) => g.items);
+export type Greeting = (typeof GREETING_GROUPS)[number]["items"][number];
 
 /** How often each phone reports in, and when a quiet player disappears. */
 export const BEAT_MS = 2500;
@@ -43,5 +50,3 @@ export function randomNick(): string {
   return `${pick(NICK_A)}${pick(NICK_B)}`;
 }
 
-export const isNick = (text: unknown): text is string =>
-  typeof text === "string" && NICK_A.some((a) => text.startsWith(a) && NICK_B.includes(text.slice(a.length)));

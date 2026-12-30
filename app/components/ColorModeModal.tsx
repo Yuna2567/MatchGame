@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "./GameChrome";
 import type { ReactNode } from "react";
 import { COLOR_MODES, ColorModeContext, TileFace, type ColorMode, type TileType } from "./icons";
 
@@ -18,14 +19,12 @@ export default function ColorModeModal({
   onClose: () => void;
 }) {
   return (
-    <div className="hd-font ui-fade fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/30 p-6" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="color-mode-title"
-        onClick={(e) => e.stopPropagation()}
-        className="hd-sheet max-h-[85vh] w-full max-w-sm overflow-y-auto px-5 pt-5 pb-5 text-left text-(--tc-text)"
-      >
+    <Dialog
+      onClose={onClose}
+      labelledBy="color-mode-title"
+      outerClass="hd-font z-[65] bg-[#303c44]/30 p-6"
+      className="hd-sheet max-h-[85vh] w-full max-w-sm overflow-y-auto px-5 pt-5 pb-5 text-left text-(--tc-text)"
+    >
         <h2 id="color-mode-title" className="hd-pill mb-5 ml-0.5 text-[22px]">
           色彩模式
         </h2>
@@ -69,7 +68,6 @@ export default function ColorModeModal({
         >
           完成
         </button>
-      </div>
-    </div>
+    </Dialog>
   );
 }

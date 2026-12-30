@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatSeconds, formatTools, type Challenge } from "../lib/challenge";
 import { TILE_DEFS, TileFace, type TileType } from "./icons";
-import { EyeIcon, InfoIcon, QuestionIcon, SpeakerOffIcon, SpeakerOnIcon, TrophyIcon } from "./uiIcons";
+import { InfoIcon, QuestionIcon, TrophyIcon } from "./uiIcons";
+import { BackToIsland, BarIcons, GameBar, GamePage } from "./GameChrome";
 import { Mark, Sparkle, Wavy } from "./gameDeco";
 
 // A tilted wall of tiles, cropped by the panel. The middle row holds the three
@@ -49,9 +49,9 @@ export default function StartScreen({
   onPrivacy: () => void;
 }) {
   return (
-    <main className="flex min-h-dvh w-full items-center justify-center p-3 sm:p-6 lg:p-10">
+    <GamePage bar={<GameBar left={<BackToIsland />} right={<BarIcons muted={muted} onToggleMute={onToggleMute} onColorMode={onColorMode} />} />}>
       {/* On a computer (lg) the picture and the text sit side by side. */}
-      <div className="relative w-full max-w-sm rounded-[28px] bg-(--g-card) p-4 sm:p-5 lg:grid lg:max-w-5xl lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-10 lg:p-8">
+      <div className="relative w-full rounded-[28px] bg-(--g-card) p-4 sm:p-5 lg:grid lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-10 lg:p-8">
         <div className={`start-panel relative overflow-hidden rounded-2xl ${challenge ? "h-44" : "h-60"} lg:h-full lg:min-h-[28rem]`}>
           <div aria-hidden="true" className="absolute top-1/2 left-1/2 w-[125%] -translate-x-1/2 -translate-y-1/2 -rotate-8 space-y-2.5 lg:w-[115%] lg:space-y-4">
             {WALL.map((row, r) => (
@@ -70,19 +70,6 @@ export default function StartScreen({
               </div>
             ))}
           </div>
-          <Link
-            href="/"
-            className="tc-btn-3 absolute top-3 left-3 z-20 h-9 px-3.5 text-sm"
-          >
-            ← 回慈濟島
-          </Link>
-          <button
-            onClick={onToggleMute}
-            aria-label={muted ? "開啟音效" : "關閉音效"}
-            className="tc-ico absolute top-3 right-3 z-20 h-9 w-9"
-          >
-            {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-          </button>
         </div>
 
         <div className="relative">
@@ -118,14 +105,13 @@ export default function StartScreen({
           </button>
         )}
 
-        <nav aria-label="其他功能" className="mt-5 grid grid-cols-4 gap-1">
+        <nav aria-label="其他功能" className="mt-5 grid grid-cols-3 gap-1">
           <NavButton icon={<QuestionIcon className="h-6 w-6" />} label="教學" onClick={onTutorial} />
           <NavButton icon={<TrophyIcon className="h-6 w-6" />} label="排行榜" onClick={onLeaderboard} />
-          <NavButton icon={<EyeIcon className="h-6 w-6" />} label="色弱色盲" onClick={onColorMode} />
           <NavButton icon={<InfoIcon className="h-6 w-6" />} label="個資說明" onClick={onPrivacy} />
         </nav>
         </div>
       </div>
-    </main>
+    </GamePage>
   );
 }

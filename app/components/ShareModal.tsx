@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "./GameChrome";
 import { useState } from "react";
 import { TILE_DEFS, TileFace } from "./icons";
 import { challengeUrl, formatSeconds, formatTools, type Challenge } from "../lib/challenge";
@@ -41,14 +42,12 @@ export default function ShareModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#303c44]/50 p-6" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="share-title"
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5 text-center"
-      >
+    <Dialog
+      onClose={onClose}
+      labelledBy="share-title"
+      outerClass="z-[60] bg-[#303c44]/50 p-6"
+      className="max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5 text-center"
+    >
         <h2 id="share-title" className="tc-title text-2xl">
           {result ? "向朋友下戰帖" : "請朋友幫忙破關"}
         </h2>
@@ -102,7 +101,6 @@ export default function ShareModal({
         <button onClick={onClose} className="mt-3 text-sm font-bold text-(--g-muted) hover:text-(--g-text)">
           關閉
         </button>
-      </div>
-    </div>
+    </Dialog>
   );
 }

@@ -10,7 +10,7 @@ import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
 import { Kbd, KeyRow, NUMBER_KEYS, focusedControl, ignoreGameKey } from "./KeyHint";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
-import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, PauseSheet, TimeBar } from "./GameChrome";
 import { KITCHEN_GOAL_MEALS, earnStamp } from "../lib/island";
 import { earnRoundPoints } from "../lib/points";
 import {
@@ -76,6 +76,8 @@ export default function KitchenGame() {
   const colorMode = pickedMode ?? savedMode;
   const [showColorMode, setShowColorMode] = useState(false);
   const [muted, setMuted] = useState(false);
+  /** The pause sheet is open; the clock waits. */
+  const [paused, setPaused] = useState(false);
   const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(BEST_KEY)) || 0, () => 0);
   const [newRecord, setNewRecord] = useState<number | null>(null);
   const best = Math.max(savedBest, newRecord ?? 0);
@@ -138,7 +140,7 @@ export default function KitchenGame() {
   }, []);
 
   useEffect(() => {
-    if (screen !== "playing" || served || away || stampPopup) return;
+    if (screen !== "playing" || served || away || stampPopup || paused) return;
     let last = performance.now();
     const id = setInterval(() => {
       const now = performance.now();
@@ -151,7 +153,7 @@ export default function KitchenGame() {
       }
     }, 100);
     return () => clearInterval(id);
-  }, [screen, served, away, stampPopup]);
+  }, [screen, served, away, stampPopup, paused]);
 
   useEffect(
     () => () => {
@@ -182,6 +184,7 @@ export default function KitchenGame() {
     setServed(null);
     setNewBest(false);
     setStampPopup(false);
+    setPaused(false);
     nextOrder(0, null);
     play(sound.click);
     setScreen("playing");
@@ -191,6 +194,7 @@ export default function KitchenGame() {
     if (serveTimer.current) clearTimeout(serveTimer.current);
     setServed(null);
     setStampPopup(false);
+    setPaused(false);
     setGained((g) => ({ n: earnRoundPoints("kitchen", meals, { quit: true }), id: g.id + 1, quit: true }));
     setScreen("start");
   };
@@ -249,6 +253,11 @@ export default function KitchenGame() {
     if (screen !== "playing") return;
     const onKey = (e: KeyboardEvent) => {
       if (ignoreGameKey(e)) return;
+      if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPaused(true);
+        return;
+      }
       if (e.key === "Enter" || e.key === " ") {
         if (focusedControl(e)) return;
         e.preventDefault();
@@ -269,14 +278,21 @@ export default function KitchenGame() {
     writePref(COLOR_MODE_KEY, mode);
   };
 
-  const muteButton = (
-    <button
-      onClick={() => setMuted((m) => !m)}
-      aria-label={muted ? "開啟音效" : "關閉音效"}
-      className="tc-ico h-11 w-11"
-    >
-      {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-    </button>
+  // Starting over keeps the 福氣點 of the round left behind, as 結束 does.
+  const restart = () => {
+    quit();
+    start();
+  };
+
+  const barIcons = (
+    <BarIcons
+      muted={muted}
+      onToggleMute={() => setMuted((m) => !m)}
+      onColorMode={() => {
+        if (screen === "playing") setPaused(true);
+        setShowColorMode(true);
+      }}
+    />
   );
 
   const colorModeModal = showColorMode && (
@@ -298,12 +314,22 @@ export default function KitchenGame() {
   );
 
   // Phones get one narrow column; on a computer (lg) the page widens per screen.
-  const shell = (children: ReactNode, wide = "lg:max-w-5xl") => (
+  const shell = (children: ReactNode, wide: string, bar: ReactNode, sub?: ReactNode) => (
     <div
       data-color-mode={colorMode}
       className="kit-root tc-game min-h-dvh w-full touch-manipulation select-none [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer"
     >
-      <main className={`mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-3 py-3 sm:py-6 lg:px-8 lg:py-10 ${wide}`}>{children}</main>
+      <GamePage width={wide} bar={bar} sub={sub}>
+        {children}
+      </GamePage>
+      {paused && screen === "playing" && !stampPopup && (
+        <PauseSheet
+          onResume={() => setPaused(false)}
+          onRestart={restart}
+          onHome={quit}
+          onIsland={quit}
+        />
+      )}
       {colorModeModal}
     </div>
   );
@@ -311,14 +337,8 @@ export default function KitchenGame() {
   if (screen === "start") {
     return shell(
       <>
-        <div className="flex items-center justify-between gap-2">
-          <Link href="/" className="kit-btn flex h-11 items-center px-4 text-sm">
-            ← 回慈濟島
-          </Link>
-          {muteButton}
-        </div>
-        <div className="kit-lg-card lg:mt-5 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-10">
-        <div className="kit-card kit-card-pink mt-4 px-4 pt-4 pb-3 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:p-10">
+        <div className="kit-lg-card lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-10">
+        <div className="kit-card kit-card-pink px-4 pt-4 pb-3 lg:mt-0 lg:flex lg:items-center lg:justify-center lg:p-10">
           <LunchboxArt items={START_BOX} className="mx-auto block aspect-[220/140] w-full max-w-[17rem] lg:max-w-[28rem]" />
         </div>
         <div className="relative lg:self-center">
@@ -329,7 +349,7 @@ export default function KitchenGame() {
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
         <p className="mt-3 text-center text-base lg:text-lg"><Mark>照點單</Mark>裝便當，{ROUND_SECONDS} 秒內做越多越好</p>
         {best > 0 && <p className="kit-soft mt-1 text-center text-sm">最高分 <span className="tc-num text-base">{best}</span></p>}
-        <button onClick={start} className="kit-btn kit-btn-gold mt-6 h-14 w-full text-xl">
+        <button onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始做便當
         </button>
         <div className="kit-card relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
@@ -348,19 +368,15 @@ export default function KitchenGame() {
           <ul className="kit-soft mt-3 hidden space-y-1.5 pt-1 lg:block">
             <KeyRow keys={["1 – 0"]}>拿架子上的食材</KeyRow>
             <KeyRow keys={["Enter"]}>出餐</KeyRow>
+            <KeyRow keys={["Esc"]}>暫停</KeyRow>
           </ul>
         </div>
-        <button
-          onClick={() => setShowColorMode(true)}
-          className="group mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full transition active:scale-95"
-        >
-          <span className="tc-ico h-9 w-9 group-hover:brightness-110"><EyeIcon className="h-5 w-5" /></span>
-          <span className="text-sm">色弱色盲模式</span>
-        </button>
         </div>
         </div>
         {gained.quit && <PointsToast key={gained.id} n={gained.n} />}
-      </>
+      </>,
+      "lg:max-w-5xl",
+      <GameBar left={<BackToIsland />} right={barIcons} />
     );
   }
 
@@ -368,7 +384,7 @@ export default function KitchenGame() {
     const short = KITCHEN_GOAL_MEALS - meals;
     return shell(
       <div className="text-center">
-        <p className="tc-title text-3xl lg:text-4xl">時間到</p>
+        <p className="tc-title text-3xl lg:text-4xl">時間到！</p>
         <div className="kit-card mt-4 px-4 py-4 lg:py-8">
           <p className="text-lg">
             做好 <b className="tc-num text-5xl font-normal">{meals}</b> 份便當
@@ -386,42 +402,23 @@ export default function KitchenGame() {
         ) : (
           best > 0 && <p className="kit-soft mt-3 text-sm">最高分 {best}</p>
         )}
-        <button onClick={start} className="kit-btn kit-btn-gold mt-6 h-12 w-full text-lg">
-          再做一局
+        <button onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
+          再玩一次
         </button>
-        <Link href="/" className="kit-btn mt-3 flex h-11 w-full items-center justify-center">
+        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
           回慈濟島
         </Link>
       </div>,
-      "lg:max-w-md"
+      "lg:max-w-md",
+      <GameBar left={<BackToIsland />} center={<h1 className="tc-title text-xl">蔬食便當</h1>} right={barIcons} />
     );
   }
 
-  const seconds = Math.ceil(msLeft / 1000);
   const ready = !!order && missing(order, inBox).length === 0;
   return shell(
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">
-      <aside className="lg:col-start-2 lg:row-start-1">
-      <div className="flex items-center justify-between gap-2">
-        <button onClick={quit} className="kit-btn h-11 px-4 text-sm">
-          結束
-        </button>
-        <p className="text-center leading-tight">
-          <b className="tc-num text-2xl font-normal">{score}</b> <span className="kit-soft text-sm">分</span>
-          <br />
-          <span className="kit-soft text-xs">
-            便當 {meals} / {KITCHEN_GOAL_MEALS}
-          </span>
-        </p>
-        {muteButton}
-      </div>
-      <div className="mt-2 flex items-center gap-2" aria-label={`剩下 ${seconds} 秒`}>
-        <div className={`kit-timer h-3.5 flex-1 overflow-hidden ${seconds <= 10 ? "is-low" : ""}`}>
-          <span className="block h-full" style={{ width: `${(msLeft / (ROUND_SECONDS * 1000)) * 100}%` }} />
-        </div>
-        <span className="tc-num w-11 text-right text-sm">{seconds} 秒</span>
-      </div>
-      <div className="mt-6 hidden flex-col gap-4 text-sm lg:flex">
+      <aside className="hidden lg:col-start-2 lg:row-start-1 lg:block">
+      <div className="hidden flex-col gap-4 text-sm lg:flex">
         <div className="kit-card p-4">
           <p className="flex items-baseline justify-between">
             <span>便當</span>
@@ -442,6 +439,7 @@ export default function KitchenGame() {
           <ul className="kit-soft mt-3 space-y-1.5 pt-1">
             <KeyRow keys={["1 – 0"]}>拿架子上的食材</KeyRow>
             <KeyRow keys={["Enter"]}>出餐</KeyRow>
+            <KeyRow keys={["Esc"]}>暫停</KeyRow>
           </ul>
         </div>
       </div>
@@ -452,7 +450,7 @@ export default function KitchenGame() {
       {order && (
         <div
           key={`${order.who}-${order.items.join()}`}
-          className={`kit-ticket kit-ticket-in mt-3 px-3 py-2 lg:mt-0 lg:px-5 lg:py-3 ${order.type === "special" ? "is-special" : order.type === "rush" ? "is-rush" : ""}`}
+          className={`kit-ticket kit-ticket-in px-3 py-2 lg:mt-0 lg:px-5 lg:py-3 ${order.type === "special" ? "is-special" : order.type === "rush" ? "is-rush" : ""}`}
           aria-label="點單"
         >
           <div className="flex items-center justify-between gap-2">
@@ -542,6 +540,21 @@ export default function KitchenGame() {
       </button>
       </div>
       {stampPopup && <StampPopup id="kitchen" onContinue={() => setStampPopup(false)} />}
-    </div>
+    </div>,
+    "lg:max-w-5xl",
+    <GameBar
+      left={<PauseButton onClick={() => setPaused(true)} disabled={paused || stampPopup} />}
+      center={<BarScore value={score} unit="分" sub={`便當 ${meals} / ${KITCHEN_GOAL_MEALS}`} label={`得分 ${score}，便當 ${meals} / ${KITCHEN_GOAL_MEALS}`} />}
+      right={barIcons}
+    />,
+    <TimeBar
+      msLeft={msLeft}
+      total={ROUND_SECONDS * 1000}
+      track={(share, low) => (
+        <div className={`kit-timer h-3.5 flex-1 overflow-hidden ${low ? "is-low" : ""}`}>
+          <span className="block h-full" style={{ width: `${share * 100}%` }} />
+        </div>
+      )}
+    />
   );
 }

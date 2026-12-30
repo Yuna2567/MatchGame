@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "./GameChrome";
 import { useState, type FormEvent } from "react";
 import { CONSENT_VERSION } from "../lib/campaign";
 import { register, type BoardData } from "../lib/entries";
@@ -39,14 +40,14 @@ export default function RegisterModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#303c44]/50 p-4">
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="register-title"
-        onSubmit={handleSubmit}
-        className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5 text-left"
-      >
+    <Dialog
+      onClose={onClose}
+      backdropClose={false}
+      labelledBy="register-title"
+      outerClass="z-[60] bg-[#303c44]/50 p-4"
+      className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5 text-left"
+    >
+      <form onSubmit={handleSubmit}>
         <h2 id="register-title" className="text-center tc-title text-2xl">
           留下資料，登上排行榜
         </h2>
@@ -98,6 +99,6 @@ export default function RegisterModal({
           先不要，繼續玩
         </button>
       </form>
-    </div>
+    </Dialog>
   );
 }

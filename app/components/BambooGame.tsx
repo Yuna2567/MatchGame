@@ -6,11 +6,11 @@ import "../bamboo/bamboo.css";
 import ColorModeModal from "./ColorModeModal";
 import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
-import { Kbd, KeyRow, ignoreGameKey } from "./KeyHint";
+import { KeyRow, ignoreGameKey } from "./KeyHint";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
 import { CoinArt, DropArt, GroundArt, LeafArt, PetalArt, RedbagArt, SparkleArt, StalksArt, TubeArt } from "./bambooArt";
 import type { ColorMode } from "./icons";
-import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, PauseSheet, TimeBar } from "./GameChrome";
 import {
   BANNER_SECONDS,
   CATCH_Y,
@@ -166,7 +166,7 @@ export default function BambooGame() {
         if (e.repeat || ignoreGameKey(e)) return;
         e.preventDefault();
         keysRef.current = { left: false, right: false };
-        setPaused((p) => !p);
+        setPaused(true);
         return;
       }
       if (down && ignoreGameKey(e)) return;
@@ -273,11 +273,30 @@ export default function BambooGame() {
     writePref(COLOR_MODE_KEY, mode);
   };
 
-  const muteButton = (
-    <button onClick={toggleMute} aria-label={muted ? "開啟音效" : "關閉音效"} className="tc-ico h-11 w-11">
-      {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-    </button>
+  // Starting over keeps the 福氣點 of the round left behind, as 結束 does.
+  const restart = () => {
+    quit();
+    start();
+  };
+
+  const barIcons = (
+    <BarIcons
+      muted={muted}
+      onToggleMute={toggleMute}
+      onColorMode={() => {
+        if (screen === "playing") setPaused(true);
+        setShowColorMode(true);
+      }}
+    />
   );
+
+  // Leaving part way keeps a few 福氣點 for the money saved so far.
+  const quit = () => {
+    keysRef.current = { left: false, right: false };
+    setPaused(false);
+    setGained((g) => ({ n: earnRoundPoints("bamboo", worldRef.current.saved, { quit: true }), id: g.id + 1, quit: true }));
+    setScreen("start");
+  };
 
   const colorModeModal = showColorMode && (
     <ColorModeModal
@@ -298,12 +317,22 @@ export default function BambooGame() {
   );
 
   // Phones get one narrow column; on a computer (lg) the page widens per screen.
-  const shell = (children: ReactNode, wide = "lg:max-w-5xl") => (
+  const shell = (children: ReactNode, wide: string, bar: ReactNode, sub?: ReactNode) => (
     <div
       data-color-mode={colorMode}
       className="bb-root tc-game min-h-dvh w-full touch-manipulation overflow-x-hidden select-none [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer"
     >
-      <main className={`mx-auto flex min-h-dvh w-full max-w-md flex-col px-3 py-3 sm:py-6 lg:justify-center lg:px-8 lg:py-10 ${wide}`}>{children}</main>
+      <GamePage width={wide} bar={bar} sub={sub}>
+        {children}
+      </GamePage>
+      {paused && screen === "playing" && !stampOpen && (
+        <PauseSheet
+          onResume={() => setPaused(false)}
+          onRestart={restart}
+          onHome={quit}
+          onIsland={quit}
+        />
+      )}
       {colorModeModal}
       {stampOpen && <StampPopup id="bamboo" onContinue={() => setStampOpen(false)} />}
       {gained.quit && screen === "start" && <PointsToast key={gained.id} n={gained.n} />}
@@ -313,13 +342,7 @@ export default function BambooGame() {
   if (screen === "start") {
     return shell(
       <>
-        <div className="flex items-center justify-between">
-          <Link href="/" className="bb-btn px-4 text-sm">
-            ← 回慈濟島
-          </Link>
-          {muteButton}
-        </div>
-        <div className="bb-lg-card lg:mt-5 lg:grid lg:grid-cols-[1fr_1fr] lg:items-stretch lg:gap-12">
+        <div className="bb-lg-card lg:grid lg:grid-cols-[1fr_1fr] lg:items-stretch lg:gap-12">
         <div className="bb-lg-art lg:flex lg:min-h-[30rem] lg:items-end lg:justify-center">
         <div aria-hidden="true" className="relative mx-auto mt-4 h-44 w-full max-w-xs overflow-hidden lg:mt-0 lg:origin-bottom lg:scale-[1.6]">
           <StalksArt className="absolute top-0 left-0 h-full w-12 opacity-90" />
@@ -341,7 +364,7 @@ export default function BambooGame() {
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
         <p className="mt-3 text-center text-base lg:text-lg">點滴小錢，也能<Mark>聚成大愛</Mark>。</p>
         {best > 0 && <p className="bb-muted mt-1 text-center text-sm">最多存過 <span className="tc-num text-base">{best}</span> 元</p>}
-        <button onClick={start} className="bb-btn bb-btn-main mt-6 w-full py-3.5 text-xl">
+        <button onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始存錢
         </button>
         <div className="bb-note relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
@@ -361,26 +384,22 @@ export default function BambooGame() {
           </ul>
           <ul className="bb-muted mt-3 hidden space-y-1.5 pt-1 lg:block">
             <KeyRow keys={["←", "→"]}>移動竹筒（也可以用 A、D）</KeyRow>
-            <KeyRow keys={["P"]}>暫停</KeyRow>
+            <KeyRow keys={["Esc"]}>暫停（也可以按 P）</KeyRow>
           </ul>
         </div>
-        <nav aria-label="其他功能" className="mt-3">
-          <button onClick={() => setShowColorMode(true)} className="group flex w-full items-center justify-center gap-2 rounded-full py-1.5 text-sm transition active:scale-95">
-            <span className="tc-ico h-9 w-9 group-hover:brightness-110"><EyeIcon className="h-5 w-5" /></span>
-            色弱色盲模式
-          </button>
-        </nav>
         </div>
         </div>
-      </>
+      </>,
+      "lg:max-w-5xl",
+      <GameBar left={<BackToIsland />} right={barIcons} />
     );
   }
 
   if (screen === "over" && result) {
     const short = BAMBOO_GOAL_COINS - result.saved;
     return shell(
-      <div className="bb-lg-card flex flex-1 flex-col justify-center text-center lg:mx-auto lg:w-full lg:max-w-md lg:flex-none">
-        <p className="tc-title text-3xl lg:text-4xl">時間到</p>
+      <div className="bb-lg-card flex flex-col justify-center text-center lg:mx-auto lg:w-full lg:max-w-md">
+        <p className="tc-title text-3xl lg:text-4xl">時間到！</p>
         <div aria-hidden="true" className="relative mx-auto mt-2 h-24 w-24">
           <TubeArt className="absolute bottom-0 left-1/2 h-24 w-11 -translate-x-1/2" />
         </div>
@@ -413,56 +432,25 @@ export default function BambooGame() {
         ) : (
           best > 0 && <p className="bb-muted mt-2 text-sm">最多存過 {best} 元</p>
         )}
-        <button onClick={start} className="bb-btn bb-btn-main mt-6 w-full py-3 text-lg">
+        <button onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
-        <Link href="/" className="bb-btn mt-3 w-full py-2">
+        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
           回慈濟島
         </Link>
       </div>,
-      "lg:max-w-xl"
+      "lg:max-w-xl",
+      <GameBar left={<BackToIsland />} center={<h1 className="tc-title text-xl">竹筒歲月</h1>} right={barIcons} />
     );
   }
 
   const msLeft = Math.max(0, (ROUND_SECONDS - view.t) * 1000);
-  const seconds = Math.ceil(msLeft / 1000);
   const tubeLeft = (view.tubeX - view.tubeW / 2) * 100;
   const showBanner = view.banner && view.t - view.banner.at < BANNER_SECONDS;
   return shell(
-    <div className="flex h-[calc(100dvh-1.5rem)] max-h-[860px] flex-col sm:h-[calc(100dvh-3rem)] lg:grid lg:h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(0,36rem)_17rem] lg:grid-rows-[minmax(0,1fr)] lg:justify-center lg:gap-8">
-      <aside className="lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:justify-center">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          onClick={() => {
-            setGained((g) => ({ n: earnRoundPoints("bamboo", worldRef.current.saved, { quit: true }), id: g.id + 1, quit: true }));
-            setScreen("start");
-          }}
-          className="bb-btn px-3 text-sm"
-        >
-          結束
-        </button>
-        <p className="text-lg" aria-live="off">
-          存了{" "}
-          <b key={view.saved} className="bb-bump tc-num inline-block text-3xl font-normal">
-            {view.saved}
-          </b>{" "}
-          元
-        </p>
-        {muteButton}
-      </div>
-      <div className="mt-2 flex items-center gap-2" aria-label={`剩下 ${seconds} 秒`}>
-        <div className="bb-timer-track h-3.5 flex-1 overflow-hidden">
-          <div
-            className="h-full"
-            style={{
-              width: `${(msLeft / (ROUND_SECONDS * 1000)) * 100}%`,
-              background: seconds <= 10 ? "var(--bb-timer-low)" : "var(--bb-timer)",
-            }}
-          />
-        </div>
-        <span className="tc-num w-12 text-right text-sm">{seconds} 秒</span>
-      </div>
-      <div className="mt-6 hidden flex-col gap-4 text-sm lg:flex">
+    <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,36rem)_17rem] lg:grid-rows-[minmax(0,1fr)] lg:justify-center lg:gap-8">
+      <aside className="hidden lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:justify-center">
+      <div className="hidden flex-col gap-4 text-sm lg:flex">
         <div className="bb-note p-4">
           <p className="flex items-baseline justify-between">
             <span>{BAMBOO_GOAL_COINS} 元印章</span>
@@ -480,18 +468,15 @@ export default function BambooGame() {
         </div>
         <ul className="bb-note space-y-2 p-4">
           <KeyRow keys={["←", "→"]}>移動竹筒（也可以用 A、D）</KeyRow>
-          <KeyRow keys={["P"]}>暫停</KeyRow>
+          <KeyRow keys={["Esc"]}>暫停（也可以按 P）</KeyRow>
         </ul>
-        <button onClick={() => setPaused(true)} disabled={paused || stampOpen} className="bb-btn w-full py-2 disabled:opacity-50">
-          暫停 <Kbd>P</Kbd>
-        </button>
         {best > 0 && <p className="bb-muted text-center">最多存過 {best} 元</p>}
       </div>
       </aside>
 
       <div
         ref={fieldRef}
-        className={`bb-field bb-sky-${scene.sky} relative mt-3 min-h-[20rem] flex-1 cursor-grab overflow-hidden lg:col-start-1 lg:row-start-1 lg:mt-0 lg:h-full lg:min-h-0`}
+        className={`bb-field bb-sky-${scene.sky} relative min-h-[20rem] flex-1 cursor-grab overflow-hidden lg:col-start-1 lg:row-start-1 lg:mt-0 lg:h-full lg:min-h-0`}
         onPointerDown={(e) => {
           if (paused || stampOpen) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -584,15 +569,33 @@ export default function BambooGame() {
           <p className="bb-muted pointer-events-none absolute top-2 right-3 text-sm font-bold">連續 {view.combo} 枚</p>
         )}
 
-        {paused && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[color-mix(in_srgb,var(--bb-paper)_85%,transparent)]">
-            <p className="tc-title text-3xl">先休息一下</p>
-            <button onClick={() => setPaused(false)} className="bb-btn bb-btn-main px-8 py-2 text-lg">
-              繼續 <Kbd className="text-(--bb-ink)">P</Kbd>
-            </button>
-          </div>
-        )}
       </div>
-    </div>
+    </div>,
+    "lg:max-w-5xl",
+    <GameBar
+      left={<PauseButton onClick={() => setPaused(true)} disabled={paused || stampOpen} />}
+      center={
+        <BarScore
+          value={
+            <span key={view.saved} className="bb-bump inline-block">
+              {view.saved}
+            </span>
+          }
+          unit="元"
+          sub={`目標 ${BAMBOO_GOAL_COINS} 元`}
+          label={`存了 ${view.saved} 元`}
+        />
+      }
+      right={barIcons}
+    />,
+    <TimeBar
+      msLeft={msLeft}
+      total={ROUND_SECONDS * 1000}
+      track={(share, low) => (
+        <div className="bb-timer-track h-3.5 flex-1 overflow-hidden">
+          <div className="h-full" style={{ width: `${share * 100}%`, background: low ? "var(--bb-timer-low)" : "var(--bb-timer)" }} />
+        </div>
+      )}
+    />
   );
 }

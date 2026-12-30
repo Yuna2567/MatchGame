@@ -6,7 +6,7 @@ import "../relief/relief.css";
 import ColorModeModal from "./ColorModeModal";
 import { BoxArt, ItemArt, TruckArt } from "./reliefArt";
 import type { ColorMode } from "./icons";
-import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, PauseSheet, TimeBar } from "./GameChrome";
 import StampEarned from "./StampEarned";
 import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
@@ -62,6 +62,8 @@ export default function ReliefGame() {
   const colorMode = pickedMode ?? savedMode;
   const [showColorMode, setShowColorMode] = useState(false);
   const [muted, setMuted] = useState(false);
+  /** The pause sheet is open; the clock waits. */
+  const [paused, setPaused] = useState(false);
   const savedBest = useSyncExternalStore(
     noSubscribe,
     () => Number(readPref(BEST_KEY)) || 0,
@@ -139,7 +141,7 @@ export default function ReliefGame() {
   }, []);
 
   useEffect(() => {
-    if (screen !== "playing" || phase !== "open" || away || stampOpen) return;
+    if (screen !== "playing" || phase !== "open" || away || stampOpen || paused) return;
     let last = performance.now();
     const id = setInterval(() => {
       const now = performance.now();
@@ -165,7 +167,7 @@ export default function ReliefGame() {
       }
     }, 100);
     return () => clearInterval(id);
-  }, [screen, phase, away, stampOpen]);
+  }, [screen, phase, away, stampOpen, paused]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -197,6 +199,7 @@ export default function ReliefGame() {
     setNewBest(false);
     setNewStamp(false);
     setStampOpen(false);
+    setPaused(false);
     play(sound.click);
     setScreen("playing");
   };
@@ -205,6 +208,7 @@ export default function ReliefGame() {
     clearTimers();
     setRush(null);
     setStampOpen(false);
+    setPaused(false);
     setGained((g) => ({ n: earnRoundPoints("relief", boxes, { quit: true }), id: g.id + 1, quit: true }));
     setScreen("start");
   };
@@ -278,6 +282,11 @@ export default function ReliefGame() {
     if (screen !== "playing") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || ignoreGameKey(e)) return;
+      if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPaused(true);
+        return;
+      }
       const i = NUMBER_KEYS.indexOf(e.key);
       const id = keyActions.current.shelf[i];
       if (i < 0 || !id) return;
@@ -293,16 +302,22 @@ export default function ReliefGame() {
     writePref(COLOR_MODE_KEY, mode);
   };
 
-  const muteButton = (
-    <button
-      onClick={() => setMuted((m) => !m)}
-      aria-label={muted ? "開啟音效" : "關閉音效"}
-      className="tc-ico h-11 w-11"
-    >
-      {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-    </button>
-  );
+  // Starting over keeps the 福氣點 of the round left behind, as 結束 does.
+  const restart = () => {
+    quit();
+    start();
+  };
 
+  const barIcons = (
+    <BarIcons
+      muted={muted}
+      onToggleMute={() => setMuted((m) => !m)}
+      onColorMode={() => {
+        if (screen === "playing") setPaused(true);
+        setShowColorMode(true);
+      }}
+    />
+  );
   const colorModeModal = showColorMode && (
     <ColorModeModal
       mode={colorMode}
@@ -319,12 +334,22 @@ export default function ReliefGame() {
   );
 
   // Phones get one narrow column; on a computer (lg) the page widens per screen.
-  const shell = (children: ReactNode, wide = "lg:max-w-5xl") => (
+  const shell = (children: ReactNode, wide: string, bar: ReactNode, sub?: ReactNode) => (
     <div
       data-color-mode={colorMode}
       className="rf-page tc-game min-h-dvh w-full touch-manipulation select-none [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer"
     >
-      <main className={`mx-auto flex min-h-dvh w-full max-w-sm flex-col px-3 py-3 lg:justify-center lg:px-8 lg:py-10 ${wide}`}>{children}</main>
+      <GamePage width={wide} bar={bar} sub={sub}>
+        {children}
+      </GamePage>
+      {paused && screen === "playing" && !stampOpen && (
+        <PauseSheet
+          onResume={() => setPaused(false)}
+          onRestart={restart}
+          onHome={quit}
+          onIsland={quit}
+        />
+      )}
       {colorModeModal}
     </div>
   );
@@ -334,13 +359,7 @@ export default function ReliefGame() {
   if (screen === "start") {
     return shell(
       <>
-        <div className="flex items-center justify-between">
-          <Link href="/" className="rf-btn rf-plain rf-sketch flex h-11 items-center px-4 text-sm">
-            ← 回慈濟島
-          </Link>
-          {muteButton}
-        </div>
-        <div className="rf-start-card lg:mt-5 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-10">
+        <div className="rf-start-card lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-10">
         <div className="rf-lg-art lg:flex lg:items-center lg:justify-center">
         <div aria-hidden="true" className="relative mx-auto mt-4 h-40 w-full max-w-[19rem] lg:mt-0 lg:scale-[1.3]">
           <TruckArt boxes={4} className="absolute right-0 bottom-0 w-[64%]" />
@@ -355,7 +374,7 @@ export default function ReliefGame() {
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
         <p className="mt-3 text-center text-base lg:text-lg"><Mark>照著清單</Mark>裝箱，{ROUND_SECONDS} 秒能裝幾箱？</p>
         {best > 0 && <p className="rf-muted mt-1 text-center text-sm">最高分 <span className="tc-num text-base">{best}</span></p>}
-        <button onClick={start} className="rf-btn rf-primary rf-sketch mt-6 w-full py-4 text-xl">
+        <button onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始打包
         </button>
         <div className="rf-note rf-sketch-alt relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
@@ -377,26 +396,22 @@ export default function ReliefGame() {
           <p className="mt-2 text-(--tc-coral)">{goalLine}</p>
           <ul className="rf-muted mt-3 hidden space-y-1.5 pt-1 lg:block">
             <KeyRow keys={["1 – 0"]}>拿架子上的東西</KeyRow>
+            <KeyRow keys={["Esc"]}>暫停</KeyRow>
           </ul>
         </div>
-        <button
-          onClick={() => setShowColorMode(true)}
-          className="group mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full transition active:scale-95"
-        >
-          <span className="tc-ico h-9 w-9 group-hover:brightness-110"><EyeIcon className="h-5 w-5" /></span>
-          <span className="text-sm">色弱色盲模式</span>
-        </button>
         </div>
         </div>
         {gained.quit && <PointsToast key={gained.id} n={gained.n} />}
-      </>
+      </>,
+      "lg:max-w-5xl",
+      <GameBar left={<BackToIsland />} right={barIcons} />
     );
   }
 
   if (screen === "over") {
     return shell(
       <div className="rf-lg-card my-auto text-center">
-        <p className="tc-title text-3xl lg:text-4xl">時間到</p>
+        <p className="tc-title text-3xl lg:text-4xl">時間到！</p>
         <div aria-hidden="true" className="mx-auto mt-2 w-56 lg:w-72">
           <TruckArt boxes={boxes} className="w-full" />
         </div>
@@ -414,44 +429,23 @@ export default function ReliefGame() {
         ) : (
           best > 0 && <p className="rf-muted mt-2 text-sm">最高分 {best}</p>
         )}
-        <button onClick={start} className="rf-btn rf-primary rf-sketch mt-6 w-full py-3 text-lg">
+        <button onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
-        <Link href="/" className="rf-btn rf-secondary rf-sketch-alt mt-3 block w-full py-2.5">
+        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
           回慈濟島
         </Link>
       </div>,
-      "lg:max-w-lg"
+      "lg:max-w-lg",
+      <GameBar left={<BackToIsland />} center={<h1 className="tc-title text-xl">物資打包</h1>} right={barIcons} />
     );
   }
 
-  const seconds = Math.ceil(msLeft / 1000);
   const shipping = phase === "shipping";
   return shell(
     <div className="flex flex-1 flex-col lg:grid lg:flex-none lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">
-      <aside className="lg:col-start-2 lg:row-start-1">
-      <div className="flex items-center justify-between gap-2">
-        <button onClick={quit} className="rf-btn rf-plain rf-sketch h-11 px-4 text-sm">
-          結束
-        </button>
-        <p className="text-center leading-tight">
-          <span className="tc-num text-2xl">{boxes}</span>
-          <span className="text-sm"> 箱</span>
-          <span className="rf-muted ml-2 text-sm">{score} 分</span>
-        </p>
-        {muteButton}
-      </div>
-
-      <div className="mt-2 flex items-center gap-2" aria-label={`剩下 ${seconds} 秒`}>
-        <div className="rf-timer rf-sketch h-3.5 flex-1 overflow-hidden">
-          <div
-            className={`rf-timer-fill h-full ${seconds <= 10 ? "rf-low" : ""}`}
-            style={{ width: `${(msLeft / (ROUND_SECONDS * 1000)) * 100}%` }}
-          />
-        </div>
-        <span className="tc-num w-12 text-right text-sm">{seconds} 秒</span>
-      </div>
-      <div className="mt-6 hidden flex-col gap-4 text-sm lg:flex">
+      <aside className="hidden lg:col-start-2 lg:row-start-1 lg:block">
+      <div className="hidden flex-col gap-4 text-sm lg:flex">
         <div className="rf-note rf-sketch-alt p-4">
           <p className="flex items-baseline justify-between">
             <span>{RELIEF_GOAL_BOXES} 箱印章</span>
@@ -471,6 +465,7 @@ export default function ReliefGame() {
           </ul>
           <ul className="rf-muted mt-3 space-y-1.5 pt-1">
             <KeyRow keys={["1 – 0"]}>拿架子上的東西</KeyRow>
+            <KeyRow keys={["Esc"]}>暫停</KeyRow>
           </ul>
         </div>
       </div>
@@ -478,7 +473,7 @@ export default function ReliefGame() {
 
       <div className="flex flex-1 flex-col lg:col-start-1 lg:row-start-1">
       {/* Slip, box and truck share the spare height, so tall phones don't get a gap under the shelf. */}
-      <div className="rf-stage mt-3 flex flex-1 flex-col justify-center p-2.5 lg:mt-0 lg:p-5">
+      <div className="rf-stage flex flex-1 flex-col justify-center p-2.5 lg:mt-0 lg:p-5">
         <div className="grid grid-cols-[1fr_1fr] gap-2 lg:gap-6">
           <section aria-label="清單" className="rf-note rf-sketch-alt p-2.5 lg:p-5">
             <p className="rf-muted text-xs">第 {boxes + 1} 箱清單</p>
@@ -580,6 +575,21 @@ export default function ReliefGame() {
       </section>
       </div>
       {stampOpen && <StampPopup id="relief" onContinue={() => setStampOpen(false)} />}
-    </div>
+    </div>,
+    "lg:max-w-5xl",
+    <GameBar
+      left={<PauseButton onClick={() => setPaused(true)} disabled={paused || stampOpen} />}
+      center={<BarScore value={score} unit="分" sub={`裝好 ${boxes} / ${RELIEF_GOAL_BOXES} 箱`} label={`得分 ${score}，裝好 ${boxes} 箱`} />}
+      right={barIcons}
+    />,
+    <TimeBar
+      msLeft={msLeft}
+      total={ROUND_SECONDS * 1000}
+      track={(share, low) => (
+        <div className="rf-timer rf-sketch h-3.5 flex-1 overflow-hidden">
+          <div className={`rf-timer-fill h-full ${low ? "rf-low" : ""}`} style={{ width: `${share * 100}%` }} />
+        </div>
+      )}
+    />
   );
 }

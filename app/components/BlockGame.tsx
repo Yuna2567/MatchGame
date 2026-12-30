@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import ColorModeModal from "./ColorModeModal";
 import { TILE_DEFS, type ColorMode } from "./icons";
-import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, PauseSheet } from "./GameChrome";
 import {
   COLS,
   LINES_PER_LEVEL,
@@ -521,14 +521,16 @@ export default function BlockGame() {
   const g = game.current;
   const level = levelFor(g.lines);
 
-  const muteButton = (
-    <button
-      onClick={() => setMuted((m) => !m)}
-      aria-label={muted ? "開啟音效" : "關閉音效"}
-      className="tc-ico h-9 w-9"
-    >
-      {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-    </button>
+  // Opening the colour settings mid-round pauses first, so nothing falls meanwhile.
+  const barIcons = (
+    <BarIcons
+      muted={muted}
+      onToggleMute={() => setMuted((m) => !m)}
+      onColorMode={() => {
+        if (screenRef.current === "playing") go("paused");
+        setShowColorMode(true);
+      }}
+    />
   );
 
   const colorModeModal = showColorMode && (
@@ -563,16 +565,9 @@ export default function BlockGame() {
         data-color-mode={colorMode}
         className="tc-game min-h-dvh w-full touch-manipulation select-none bg-(--g-page) [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer"
       >
-        <main className="flex min-h-dvh w-full items-center justify-center p-3 sm:p-6 lg:p-10">
-          <div className="w-full max-w-sm rounded-[28px] bg-(--g-card) p-4 sm:p-5 lg:grid lg:max-w-5xl lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-10 lg:p-8">
+        <GamePage bar={<GameBar left={<BackToIsland />} right={barIcons} />}>
+          <div className="w-full rounded-[28px] bg-(--g-card) p-4 sm:p-5 lg:grid lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-10 lg:p-8">
             <div className="start-panel relative flex h-60 items-end justify-center gap-1 overflow-hidden rounded-2xl pb-6 lg:h-full lg:min-h-[30rem] lg:items-center lg:pb-0">
-              <Link
-                href="/"
-                className="tc-btn-3 absolute top-3 left-3 z-20 h-9 px-3.5 text-sm"
-              >
-                ← 回慈濟島
-              </Link>
-              <div className="absolute top-3 right-3 z-20">{muteButton}</div>
               <div aria-hidden="true" className="flex items-end gap-1.5 lg:mt-16 lg:scale-[1.7]">
                 <div className="mb-[42px] -rotate-12"><MiniPiece kind={3} size={20} /></div>
                 <div><MiniPiece kind={1} size={20} /></div>
@@ -606,21 +601,12 @@ export default function BlockGame() {
                 <KeyRow keys={["↓"]}>加速</KeyRow>
                 <KeyRow keys={["Space"]}>到底</KeyRow>
                 <KeyRow keys={["C"]}>換一個</KeyRow>
-                <KeyRow keys={["P"]}>暫停</KeyRow>
+                <KeyRow keys={["Esc"]}>暫停（也可以按 P）</KeyRow>
               </ul>
             </div>
-            <nav aria-label="其他功能" className="mt-4 grid grid-cols-1">
-              <button
-                onClick={() => setShowColorMode(true)}
-                className="group flex items-center justify-center gap-2 rounded-full py-1.5 text-(--g-text) transition active:scale-95"
-              >
-                <span className="tc-ico h-9 w-9 group-hover:brightness-110"><EyeIcon className="h-5 w-5" /></span>
-                <span className="text-sm">色弱色盲模式</span>
-              </button>
-            </nav>
             </div>
           </div>
-        </main>
+        </GamePage>
         {colorModeModal}
       </div>
     );
@@ -649,30 +635,17 @@ export default function BlockGame() {
       data-color-mode={colorMode}
       className="tc-game min-h-dvh w-full touch-manipulation select-none bg-(--g-page) [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer"
     >
-      <main className="flex min-h-dvh w-full items-center justify-center p-2 sm:p-6">
-        <div className="flex w-full max-w-sm flex-col rounded-[28px] bg-(--g-card) p-3 sm:p-4 lg:max-w-3xl lg:p-6">
-          <div className="mb-2 flex items-center justify-between">
-            <button
-              onClick={() => go("paused")}
-              disabled={screen !== "playing"}
-              className="tc-btn-2 h-9 px-3 text-sm"
-            >
-              ❚❚ 暫停 <Kbd className="ml-1">P</Kbd>
-            </button>
-            <h1 className="tc-title text-xl">福氣方塊</h1>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  if (screen === "playing" && game.current.score > 0 && !window.confirm("要重新開始嗎？這一局的分數會歸零。")) return;
-                  start();
-                }}
-                className="tc-btn-2 h-9 px-3 text-sm"
-              >
-                ↻ 重來
-              </button>
-              {muteButton}
-            </div>
-          </div>
+      <GamePage
+        width="lg:max-w-3xl"
+        bar={
+          <GameBar
+            left={screen === "over" ? <BackToIsland /> : <PauseButton onClick={() => go("paused")} disabled={screen !== "playing"} />}
+            center={screen === "over" ? <h1 className="tc-title text-xl">福氣方塊</h1> : <BarScore value={g.score} unit="分" sub={`第 ${level} 級`} label={`分數 ${g.score}，第 ${level} 級`} />}
+            right={barIcons}
+          />
+        }
+      >
+        <div className="flex w-full flex-col rounded-[28px] bg-(--g-card) p-3 sm:p-4 lg:p-6">
 
           <div className="flex justify-center gap-3 lg:gap-8">
             <div
@@ -732,29 +705,6 @@ export default function BlockGame() {
                   </span>
                 </div>
               )}
-              {screen === "paused" && !stampPopup && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-(--g-card)/95 p-4">
-                  <p className="tc-title text-3xl">暫停中</p>
-                  <button
-                    onClick={() => go("playing")}
-                    className="tc-btn w-full py-3 text-lg"
-                  >
-                    繼續
-                  </button>
-                  <button
-                    onClick={start}
-                    className="tc-btn-2 w-full py-2.5"
-                  >
-                    重新開始
-                  </button>
-                  <button
-                    onClick={() => go("start")}
-                    className="tc-btn-2 w-full py-2.5"
-                  >
-                    回遊戲首頁
-                  </button>
-                </div>
-              )}
               {screen === "over" && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-(--g-card)/95 p-4 text-center">
                   <p className="tc-title text-3xl">遊戲結束</p>
@@ -771,18 +721,12 @@ export default function BlockGame() {
                   ) : (
                     <p className="text-sm text-(--g-muted)">最高分 {best}</p>
                   )}
-                  <button
-                    onClick={start}
-                    className="tc-btn w-full py-3 text-lg"
-                  >
+                  <button onClick={start} className="tc-btn min-h-12 w-full py-3 text-lg">
                     再玩一次
                   </button>
-                  <button
-                    onClick={() => go("start")}
-                    className="tc-btn-2 w-full py-2.5"
-                  >
-                    回遊戲首頁
-                  </button>
+                  <Link href="/" className="tc-btn-2 min-h-11 w-full py-2.5">
+                    回慈濟島
+                  </Link>
                 </div>
               )}
             </div>
@@ -800,8 +744,8 @@ export default function BlockGame() {
                   {g.held ? <MiniPiece kind={g.held} size={13} /> : <span className="text-xs text-(--g-muted)">還沒有</span>}
                 </div>
               </div>
-              <Stat label="分數" value={g.score} />
-              <Stat label="等級" value={level} />
+              <Stat label="分數" value={g.score} className="hidden lg:block" />
+              <Stat label="等級" value={level} className="hidden lg:block" />
               <Stat label="消除行數" value={g.lines} className="lg:col-span-2" />
               {/* On a computer the buttons sit beside the board, each with its key. */}
               <div className="col-span-2 mt-2 hidden grid-cols-2 gap-1.5 lg:grid">{controls(true)}</div>
@@ -810,7 +754,10 @@ export default function BlockGame() {
 
           <div className="mt-3 grid grid-cols-6 gap-1.5 lg:hidden">{controls(false)}</div>
         </div>
-      </main>
+      </GamePage>
+      {screen === "paused" && !stampPopup && (
+        <PauseSheet onResume={() => go("playing")} onRestart={start} onHome={() => go("start")} />
+      )}
       {colorModeModal}
       {stampPopup && <StampPopup id="blocks" onContinue={closeStampPopup} />}
       <style>{BLOCK_STYLE}</style>

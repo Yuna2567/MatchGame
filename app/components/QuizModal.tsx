@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "./GameChrome";
 import { useState } from "react";
 import type { Question } from "../lib/questions";
 
@@ -21,13 +22,14 @@ export default function QuizModal({
   const correct = picked === question.answer;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#303c44]/70 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="quiz-question"
-        className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5"
-      >
+    // Once answered the reward is earned, so the only way on is to take it.
+    <Dialog
+      onClose={answered ? undefined : onClose}
+      labelledBy="quiz-question"
+      outerClass="z-50 bg-[#303c44]/70 p-4"
+      closeLabel="取消"
+      className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5"
+    >
         <p className="text-center text-sm font-bold text-(--g-muted)">回答就能獲得獎勵，答錯也沒關係</p>
         <h2 id="quiz-question" className="mt-2 text-center tc-title text-xl leading-snug">
           {question.question}
@@ -74,7 +76,6 @@ export default function QuizModal({
             取消
           </button>
         )}
-      </div>
-    </div>
+    </Dialog>
   );
 }

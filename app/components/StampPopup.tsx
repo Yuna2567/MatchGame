@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Dialog } from "./GameChrome";
 import { STAGES, type StampId } from "../lib/island";
 
 /** A drawn asterisk sparkle (as on the 懶人包 sheets). */
@@ -20,11 +21,16 @@ function Asterisk({ className }: { className: string }) {
 export default function StampPopup({ id, onContinue }: { id: StampId; onContinue: () => void }) {
   const stage = STAGES.find((s) => s.id === id)!;
   return (
-    <div className="hd-font ui-fade fixed inset-0 z-[60] flex items-center justify-center bg-[#303c44]/30 p-5" role="dialog" aria-modal="true" aria-label="過關了">
-      <div className="hd-sheet stamp-pop relative w-full max-w-xs px-5 pt-6 pb-5 text-center text-(--hd-text)">
+    <Dialog
+      onClose={onContinue}
+      label="過關了"
+      closeLabel="繼續玩"
+      outerClass="hd-font z-[60] bg-[#303c44]/30 p-5"
+      className="hd-sheet stamp-pop w-full max-w-xs px-5 pt-6 pb-5 text-center text-(--hd-text)"
+    >
         <Asterisk className="absolute top-5 left-6 h-4 w-4" />
         <Asterisk className="absolute top-10 left-11 h-2.5 w-2.5" />
-        <Asterisk className="absolute top-6 right-7 h-3 w-3" />
+        <Asterisk className="absolute top-6 right-16 h-3 w-3" />
         <p className="hd-pill text-[24px]">過關了！</p>
         <div className="stamp-slam mx-auto mt-7 w-fit rounded-full shadow-[0_0_0_12px_var(--tc-pink-card)]">
           <div className="hd-stamp mx-auto flex h-28 w-28 rotate-[-8deg] items-center justify-center text-center text-xl leading-tight">
@@ -45,7 +51,6 @@ export default function StampPopup({ id, onContinue }: { id: StampId; onContinue
             回慈濟島
           </Link>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

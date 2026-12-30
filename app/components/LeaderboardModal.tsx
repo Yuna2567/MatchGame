@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "./GameChrome";
 import { useState } from "react";
 import { deleteEntry, type BoardData } from "../lib/entries";
 import RankBadge from "./RankBadge";
@@ -29,14 +30,12 @@ export default function LeaderboardModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#303c44]/50 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="board-title"
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5 text-center"
-      >
+    <Dialog
+      onClose={onClose}
+      labelledBy="board-title"
+      outerClass="z-[60] bg-[#303c44]/50 p-4"
+      className="max-h-[88vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5 text-center"
+    >
         <h2 id="board-title" className="tc-title text-2xl">
           排行榜
         </h2>
@@ -93,7 +92,6 @@ export default function LeaderboardModal({
             <button onClick={handleDelete} className="underline underline-offset-4">刪除我的資料</button>
           )}
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

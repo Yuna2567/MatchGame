@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import ColorModeModal from "./ColorModeModal";
 import { BinArt, ItemArt } from "./recycleIcons";
 import type { ColorMode } from "./icons";
-import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
+import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, PauseSheet, TimeBar } from "./GameChrome";
 import { RECYCLE_GOAL_RIGHT, earnStamp } from "../lib/island";
 import { earnRoundPoints } from "../lib/points";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
@@ -65,6 +65,8 @@ export default function RecycleGame() {
   const colorMode = pickedMode ?? savedMode;
   const [showColorMode, setShowColorMode] = useState(false);
   const [muted, setMuted] = useState(false);
+  /** The pause sheet is open; the clock waits. */
+  const [paused, setPaused] = useState(false);
   const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(BEST_KEY)) || 0, () => 0);
   const [newRecord, setNewRecord] = useState<number | null>(null);
   const best = Math.max(savedBest, newRecord ?? 0);
@@ -127,7 +129,7 @@ export default function RecycleGame() {
   }, []);
 
   useEffect(() => {
-    if (screen !== "playing" || feedback || away || stampPopup) return;
+    if (screen !== "playing" || feedback || away || stampPopup || paused) return;
     let last = performance.now();
     const id = setInterval(() => {
       const now = performance.now();
@@ -146,7 +148,7 @@ export default function RecycleGame() {
       }
     }, 100);
     return () => clearInterval(id);
-  }, [screen, feedback, away, stampPopup]);
+  }, [screen, feedback, away, stampPopup, paused]);
 
   useEffect(
     () => () => {
@@ -170,8 +172,19 @@ export default function RecycleGame() {
     setMsLeft(msLeftRef.current);
     setNewBest(false);
     setNewStamp(false);
+    setPaused(false);
     play(sound.click);
     setScreen("playing");
+  };
+
+  // Leaving part way keeps a few 福氣點 for the answers so far.
+  const quit = () => {
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    setFeedback(null);
+    setEvent(null);
+    setPaused(false);
+    setGained((g) => ({ n: earnRoundPoints("recycle", right, { quit: true }), id: g.id + 1, quit: true }));
+    setScreen("start");
   };
 
   const advance = () => {
@@ -244,6 +257,11 @@ export default function RecycleGame() {
     if (screen !== "playing") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || ignoreGameKey(e)) return;
+      if (e.key === "Escape" || e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPaused(true);
+        return;
+      }
       const i = NUMBER_KEYS.indexOf(e.key);
       if (i < 0 || i >= BINS.length) return;
       e.preventDefault();
@@ -258,14 +276,21 @@ export default function RecycleGame() {
     writePref(COLOR_MODE_KEY, mode);
   };
 
-  const muteButton = (
-    <button
-      onClick={() => setMuted((m) => !m)}
-      aria-label={muted ? "開啟音效" : "關閉音效"}
-      className="tc-ico h-9 w-9 cursor-pointer"
-    >
-      {muted ? <SpeakerOffIcon className="h-5 w-5" /> : <SpeakerOnIcon className="h-5 w-5" />}
-    </button>
+  // Starting over keeps the 福氣點 of the round left behind, as 結束 does.
+  const restart = () => {
+    quit();
+    start();
+  };
+
+  const barIcons = (
+    <BarIcons
+      muted={muted}
+      onToggleMute={() => setMuted((m) => !m)}
+      onColorMode={() => {
+        if (screen === "playing") setPaused(true);
+        setShowColorMode(true);
+      }}
+    />
   );
 
   const colorModeModal = showColorMode && (
@@ -284,14 +309,22 @@ export default function RecycleGame() {
   );
 
   // Phones get one narrow card; on a computer (lg) the card widens per screen.
-  const shell = (children: ReactNode, wide = "") => (
+  const shell = (children: ReactNode, wide: string, bar: ReactNode, sub?: ReactNode) => (
     <div
       data-color-mode={colorMode}
       className="tc-game min-h-dvh w-full touch-manipulation select-none bg-(--g-page) [&_a]:cursor-pointer [&_button:not(:disabled)]:cursor-pointer"
     >
-      <main className="flex min-h-dvh w-full items-center justify-center p-2 sm:p-6 lg:p-10">
-        <div className={`w-full max-w-sm rounded-[28px] bg-(--g-card) p-4 sm:p-5 lg:p-8 ${wide}`}>{children}</div>
-      </main>
+      <GamePage width={wide} bar={bar} sub={sub}>
+        <div className="w-full rounded-[28px] bg-(--g-card) p-4 sm:p-5 lg:p-8">{children}</div>
+      </GamePage>
+      {paused && screen === "playing" && !stampPopup && (
+        <PauseSheet
+          onResume={() => setPaused(false)}
+          onRestart={restart}
+          onHome={quit}
+          onIsland={quit}
+        />
+      )}
       {colorModeModal}
       {stampPopup && <StampPopup id="recycle" onContinue={() => setStampPopup(false)} />}
       {gained.quit && screen === "start" && <PointsToast key={gained.id} n={gained.n} />}
@@ -302,13 +335,6 @@ export default function RecycleGame() {
     return shell(
       <div className="lg:grid lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-10">
         <div className="start-panel relative flex h-56 items-center justify-center overflow-hidden rounded-2xl lg:h-full lg:min-h-[30rem]">
-          <Link
-            href="/"
-            className="tc-btn-3 absolute top-3 left-3 z-20 h-9 px-3.5 text-sm"
-          >
-            ← 回慈濟島
-          </Link>
-          <div className="absolute top-3 right-3 z-20">{muteButton}</div>
           <div aria-hidden="true" className="mt-8 flex items-end gap-1 lg:mt-24 lg:gap-2">
             {BINS.map((b) => (
               <BinArt key={b.id} id={b.id} className="h-14 w-14 lg:h-20 lg:w-20" />
@@ -339,21 +365,13 @@ export default function RecycleGame() {
             <li>答錯會告訴你正確答案，看說明的時候不扣時間。</li>
           </ul>
           <p className="mt-2 hidden items-center gap-1.5 text-(--g-muted) lg:flex">
-            電腦可以按 <Kbd>1</Kbd>–<Kbd>5</Kbd> 選回收桶
+            電腦可以按 <Kbd>1</Kbd>–<Kbd>5</Kbd> 選回收桶，<Kbd>Esc</Kbd> 暫停
           </p>
         </div>
-        <nav aria-label="其他功能" className="mt-4">
-          <button
-            onClick={() => setShowColorMode(true)}
-            className="group flex w-full items-center justify-center gap-2 rounded-full py-1.5 text-(--g-text) transition active:scale-95"
-          >
-            <span className="tc-ico h-9 w-9 group-hover:brightness-110"><EyeIcon className="h-5 w-5" /></span>
-            <span className="text-sm">色弱色盲模式</span>
-          </button>
-        </nav>
         </div>
       </div>,
-      "lg:max-w-5xl"
+      "lg:max-w-5xl",
+      <GameBar left={<BackToIsland />} right={barIcons} />
     );
   }
 
@@ -395,56 +413,23 @@ export default function RecycleGame() {
           </div>
         )}
         <div className="lg:col-start-1 lg:row-start-2 lg:self-start">
-        <button
-          onClick={start}
-          className="tc-btn mt-5 w-full py-3 text-lg"
-        >
+        <button onClick={start} className="tc-btn mt-5 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
-        <Link
-          href="/"
-          className="tc-btn-2 mt-3 flex w-full py-2.5"
-        >
+        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
           回慈濟島
         </Link>
         </div>
       </div>,
-      twoCols ? "lg:max-w-4xl" : "lg:max-w-md"
+      twoCols ? "lg:max-w-4xl" : "lg:max-w-md",
+      <GameBar left={<BackToIsland />} center={<h1 className="tc-title text-xl">環保小達人</h1>} right={barIcons} />
     );
   }
 
-  const seconds = Math.ceil(msLeft / 1000);
   return shell(
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">
-      <aside className="lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          onClick={() => {
-            if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-            setFeedback(null);
-            setEvent(null);
-            setGained((g) => ({ n: earnRoundPoints("recycle", right, { quit: true }), id: g.id + 1, quit: true }));
-            setScreen("start");
-          }}
-          className="tc-btn-2 h-9 px-3 text-sm"
-        >
-          ✕ 結束
-        </button>
-        <p className="tc-num text-2xl lg:text-3xl">
-          {score} <span className="text-sm text-(--g-muted)">分</span>
-        </p>
-        {muteButton}
-      </div>
-      <div className="mt-3 flex items-center gap-2" aria-label={`剩下 ${seconds} 秒`}>
-        <div className="tc-track h-3 flex-1 overflow-hidden">
-          <div
-            className={`h-full rounded-full ${seconds <= 10 ? "bg-(--g-coral-dark)" : "bg-(--g-blue)"}`}
-            style={{ width: `${(msLeft / (ROUND_SECONDS * 1000)) * 100}%` }}
-          />
-        </div>
-        <span className="tc-num w-12 text-right text-sm">{seconds} 秒</span>
-      </div>
-      <div className="mt-6 hidden flex-1 flex-col gap-4 text-sm text-(--g-text) lg:flex">
+      <aside className="hidden lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col">
+      <div className="hidden flex-1 flex-col gap-4 text-sm text-(--g-text) lg:flex">
         <div className="grid grid-cols-2 gap-2 text-center">
           <p className="rounded-3xl bg-(--g-tint) py-3">
             <span className="block text-xs text-(--g-muted)">答對</span>
@@ -473,7 +458,7 @@ export default function RecycleGame() {
       </aside>
 
       <div className="lg:col-start-1 lg:row-start-1">
-      <div className="relative mt-4 flex h-[min(16rem,40dvh)] flex-col lg:mt-0 lg:h-[min(26rem,52dvh)] items-center justify-center rounded-3xl bg-(--g-tint)">
+      <div className="relative flex h-[min(16rem,40dvh)] flex-col lg:mt-0 lg:h-[min(26rem,52dvh)] items-center justify-center rounded-3xl bg-(--g-tint)">
         {event && !feedback && (
           <div className="mb-2 flex items-center justify-center gap-2" role="status">
             {event.kind === "chain" ? (
@@ -553,6 +538,12 @@ export default function RecycleGame() {
       </div>
       </div>
     </div>,
-    "lg:max-w-6xl"
+    "lg:max-w-6xl",
+    <GameBar
+      left={<PauseButton onClick={() => setPaused(true)} disabled={paused || !!stampPopup} />}
+      center={<BarScore value={score} unit="分" label={`得分 ${score}`} />}
+      right={barIcons}
+    />,
+    <TimeBar msLeft={msLeft} total={ROUND_SECONDS * 1000} />
   );
 }
