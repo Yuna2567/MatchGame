@@ -31,6 +31,7 @@ import {
   HOSPITAL,
   ISLAND_PATH,
   IslandBackground,
+  LAND_TURN,
   LanternFlare,
   MAP_CHAR_H,
   MAP_CHAR_SCALE,
@@ -45,7 +46,14 @@ import {
   Target,
   VILLAGERS,
   Villagers,
+  at,
+  buildingView,
   dayPhase,
+  fromView,
+  nudge,
+  toView,
+  viewBoxOf,
+  viewSize,
   type DayPhase,
   type FxKind,
   type Point,
@@ -153,7 +161,13 @@ const SIGN_BLUE = signColor("var(--tc-blue)", "#ffffff");
 const SIGN_STYLES = [SIGN_PINK, SIGN_CREAM, SIGN_BLUE, SIGN_CREAM, SIGN_PINK, SIGN_BLUE, signColor("var(--tc-coral)", "#ffffff")];
 
 /** True on the computer layout (Tailwind lg), where the map is a full-screen stage with a camera. */
-const isDesk = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+const DESK_QUERY = "(min-width: 1024px)";
+const isDesk = () => typeof window !== "undefined" && window.matchMedia(DESK_QUERY).matches;
+function subscribeDesk(cb: () => void) {
+  const mq = window.matchMedia(DESK_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
 /** The time-of-day wash, as DayLight lays it on the map; repeated on the open sea around it. */
 const SEA_TINT: Record<DayPhase, { fill: string; opacity: number } | null> = {
   morning: { fill: "#ffe2c2", opacity: 0.14 },
@@ -164,6 +178,11 @@ const SEA_TINT: Record<DayPhase, { fill: string; opacity: number } | null> = {
 /** How wide the side panel is on a computer, with its margins; the map centres in what is left. */
 const PANEL_OPEN = "384px";
 const PANEL_SHUT = "76px";
+/** The same, in pixels, for the camera: it centres the character in the room left of the panel. */
+const PANEL_OPEN_PX = 384;
+const PANEL_SHUT_PX = 76;
+/** The camera lets a little open sea show past either end of the island, in pixels. */
+const CAM_PAD = 48;
 
 /** Keyboard walking: arrow keys or WASD. */
 const MOVE_KEYS: Record<string, Point> = {
@@ -936,9 +955,10 @@ const RIVER_D = (() => {
  * run off the screen. This hides the river where it reaches out into open
  * water, so it ends at the shore instead of at a straight cut. Phone: unused.
  */
-function RiverMouths() {
+function RiverMouths({ land }: { land: boolean }) {
   return (
-    <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block" aria-hidden="true">
+    <svg viewBox={viewBoxOf(land)} className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block" aria-hidden="true">
+      <g transform={land ? LAND_TURN : undefined}>
       <defs>
         <mask id="isle-open-sea" maskUnits="userSpaceOnUse" x={-60} y={0} width={MAP_W + 120} height={MAP_H}>
           <rect x={-60} width={MAP_W + 120} height={MAP_H} fill="#fff" />
@@ -951,6 +971,7 @@ function RiverMouths() {
       </defs>
       <path d={RIVER_D} fill="none" stroke="var(--isle-sea-deep)" strokeWidth={40} mask="url(#isle-open-sea)" />
       <path d={RIVER_D} fill="none" stroke="var(--isle-sea)" strokeWidth={40} mask="url(#isle-sea-band)" />
+      </g>
     </svg>
   );
 }
@@ -958,14 +979,17 @@ function RiverMouths() {
 /**
  * The open sea around the map on a computer: the same deep blue, the lighter
  * band hugging the island (so it runs on past the map's edges) and a few calm
- * wave marks. Drawn in map units, two map-widths out on each side.
+ * wave marks. Drawn in view units, one map out on every side, so it fills the
+ * screen wherever the camera looks.
  */
-const SeaAround = memo(function SeaAround({ tint }: { tint: { fill: string; opacity: number } | null }) {
+const SeaAround = memo(function SeaAround({ tint, land }: { tint: { fill: string; opacity: number } | null; land: boolean }) {
+  const { w, h } = viewSize(land);
+  const box = { x: -w, y: -h, width: 3 * w, height: 3 * h };
   return (
     <svg
-      viewBox={`${-2 * MAP_W} 0 ${5 * MAP_W} ${MAP_H}`}
+      viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
       preserveAspectRatio="none"
-      className="pointer-events-none absolute top-0 -left-[200%] hidden h-full w-[500%] lg:block"
+      className="pointer-events-none absolute -top-full -left-full hidden h-[300%] w-[300%] lg:block"
       aria-hidden="true"
     >
       <defs>
@@ -973,10 +997,10 @@ const SeaAround = memo(function SeaAround({ tint }: { tint: { fill: string; opac
           <path d={SEA_WAVES} fill="none" stroke="var(--isle-wave)" strokeWidth={1.5} strokeOpacity={0.9} strokeLinecap="round" />
         </pattern>
       </defs>
-      <rect x={-2 * MAP_W} width={5 * MAP_W} height={MAP_H} fill="var(--isle-sea-deep)" />
-      <path d={ISLAND_PATH} transform={aroundIsland(1.17, 1.1)} fill="var(--isle-sea)" />
-      <rect x={-2 * MAP_W} width={5 * MAP_W} height={MAP_H} fill="url(#isle-sea-waves)" />
-      {tint && <rect x={-2 * MAP_W} width={5 * MAP_W} height={MAP_H} fill={tint.fill} opacity={tint.opacity} />}
+      <rect {...box} fill="var(--isle-sea-deep)" />
+      <path d={ISLAND_PATH} transform={`${land ? LAND_TURN : ""} ${aroundIsland(1.17, 1.1)}`} fill="var(--isle-sea)" />
+      <rect {...box} fill="url(#isle-sea-waves)" />
+      {tint && <rect {...box} fill={tint.fill} opacity={tint.opacity} />}
     </svg>
   );
 });
@@ -1022,6 +1046,19 @@ export default function Island() {
   }, [savedSpot, northLimit]);
   const [pos, setPos] = useState<Point | null>(null);
   const where = pos ?? start;
+  /**
+   * The computer view: the island lies on its side, dock on the left and
+   * 靜思精舍 on the right. Positions stay in the tall map's units throughout;
+   * only drawing, taps and arrow keys go through the turned view.
+   */
+  const land = useSyncExternalStore(subscribeDesk, isDesk, () => false);
+  const landRef = useRef(land);
+  useEffect(() => {
+    landRef.current = land;
+  }, [land]);
+  /** Where a map point is drawn, and a transform to stand something there. */
+  const seen = (p: Point) => toView(p, land);
+  const place = (p: Point) => at(p, land);
   const posRef = useRef(where);
   const getPos = useCallback(() => posRef.current, []);
   const friends = usePresence(look, getPos);
@@ -1134,7 +1171,15 @@ export default function Island() {
       if (!document.hidden) {
         const r = Math.random();
         if (r < 0.45) spawn("fish", pick(FISH_SPOTS), 1200);
-        else if (r < 0.7) spawn("gull", { x: MAP_W + 20, y: 60 + Math.random() * (MAP_H - 200) }, 6100);
+        // A gull comes in from the right-hand side of the screen.
+        else if (r < 0.7)
+          spawn(
+            "gull",
+            landRef.current
+              ? fromView({ x: 420 + Math.random() * 680, y: 14 + Math.random() * 60 }, true)
+              : { x: MAP_W + 20, y: 60 + Math.random() * (MAP_H - 200) },
+            6100
+          );
         else {
           const flies = document.querySelectorAll('[data-critter="butterfly"]');
           const el = flies[Math.floor(Math.random() * flies.length)];
@@ -1175,26 +1220,39 @@ export default function Island() {
     [foundBags.length, card, stamps, questsDone]
   );
 
-  // On a computer the page doesn't scroll: a camera slides the map up and down
-  // under a fixed stage. It is moved straight on the element, outside React.
+  // On a computer the page doesn't scroll: a camera slides the island left and
+  // right under a fixed stage. It is moved straight on the element, outside React.
   const camRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
   const cam = useRef({ y: 0, target: 0, raf: 0, last: 0 });
-  const camMax = useCallback(() => {
+  const panelOpenRef = useRef(panelOpen);
+  useEffect(() => {
+    panelOpenRef.current = panelOpen;
+  }, [panelOpen]);
+  /** How much of the window the map shows in: all of it but the side panel. */
+  const camRoom = useCallback(() => window.innerWidth - (panelOpenRef.current ? PANEL_OPEN_PX : PANEL_SHUT_PX), []);
+  /** How far left and right the camera may go, in pixels from the map's left end. */
+  const camRange = useCallback((): [number, number] => {
     const map = mapRef.current;
-    return map ? Math.max(0, map.offsetHeight - window.innerHeight) : 0;
-  }, []);
+    if (!map) return [0, 0];
+    const room = camRoom();
+    const over = map.offsetWidth - room;
+    // A window wider than the island: keep it in the middle.
+    if (over < -2 * CAM_PAD) return [over / 2, over / 2];
+    return [-CAM_PAD, Math.max(-CAM_PAD, over + CAM_PAD)];
+  }, [camRoom]);
   const camApply = useCallback(() => {
     const el = camRef.current;
     if (!el) return;
     const dpr = window.devicePixelRatio || 1;
-    el.style.transform = `translate3d(0, ${-Math.round(cam.current.y * dpr) / dpr}px, 0)`;
+    el.style.transform = `translate3d(${-Math.round(cam.current.y * dpr) / dpr}px, 0, 0)`;
   }, []);
-  /** Points the camera at y (pixels from the top of the map), gliding there or jumping. */
+  /** Points the camera at x (pixels from the map's left end), gliding there or jumping. */
   const camTo = useCallback(
-    (y: number, jump: boolean) => {
+    (x: number, jump: boolean) => {
       const c = cam.current;
-      c.target = Math.min(Math.max(y, 0), camMax());
+      const [lo, hi] = camRange();
+      c.target = Math.min(Math.max(x, lo), hi);
       if (jump) {
         cancelAnimationFrame(c.raf);
         c.raf = 0;
@@ -1212,7 +1270,7 @@ export default function Island() {
         c.raf = c.y === c.target ? 0 : requestAnimationFrame(glide);
       });
     },
-    [camApply, camMax]
+    [camApply, camRange]
   );
 
   // Keep the character in view: jump there on arrival, follow while walking.
@@ -1220,12 +1278,12 @@ export default function Island() {
     (p: Point, smooth: boolean) => {
       const map = mapRef.current;
       if (!map) return;
-      if (isDesk()) return camTo((p.y / MAP_H) * map.offsetHeight - window.innerHeight * 0.5, !smooth);
+      if (isDesk()) return camTo((toView(p, true).x / MAP_H) * map.offsetWidth - camRoom() * 0.5, !smooth);
       const box = map.getBoundingClientRect();
       const top = Math.max(0, window.scrollY + box.top + (p.y / MAP_H) * box.height - window.innerHeight * 0.5);
       window.scrollTo({ top: smooth ? window.scrollY + (top - window.scrollY) * 0.08 : top });
     },
-    [camTo]
+    [camTo, camRoom]
   );
   // A computer window resized (or crossing to the phone layout): re-aim, or drop the camera.
   useEffect(() => {
@@ -1250,8 +1308,10 @@ export default function Island() {
     if (!stage) return;
     const onWheel = (e: WheelEvent) => {
       if (!isDesk() || e.ctrlKey) return;
-      const dy = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
-      camTo(cam.current.target + dy, false);
+      // Either wheel direction (or a sideways trackpad swipe) looks along the island.
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const dx = e.deltaMode === 1 ? d * 18 : e.deltaMode === 2 ? d * window.innerWidth : d;
+      camTo(cam.current.target + dx, false);
     };
     stage.addEventListener("wheel", onWheel, { passive: true });
     return () => stage.removeEventListener("wheel", onWheel);
@@ -1386,7 +1446,9 @@ export default function Island() {
       const dy = goal.y - cur.y;
       const dist = Math.hypot(dx, dy);
       const stride = SPEED * dt;
-      if (Math.abs(dx) > 0.5) setFacing(dx > 0 ? 1 : -1);
+      // Face the way the walk goes on screen (on a computer the map's up is screen right).
+      const across = landRef.current ? -dy : dx;
+      if (Math.abs(across) > 0.5) setFacing(across > 0 ? 1 : -1);
       let next: Point;
       if (dist <= stride) {
         next = goal;
@@ -1461,14 +1523,17 @@ export default function Island() {
     let raf = requestAnimationFrame(function step(now) {
       const dt = Math.min(now - last, 50) / 1000;
       last = now;
-      let dx = 0;
-      let dy = 0;
+      // The keys point on screen; on a computer the island lies on its side,
+      // so screen right is the map's up (toward 靜思精舍) and screen up its left.
+      let sx = 0;
+      let sy = 0;
       for (const code of heldKeys.current) {
-        dx += MOVE_KEYS[code]?.x ?? 0;
-        dy += MOVE_KEYS[code]?.y ?? 0;
+        sx += MOVE_KEYS[code]?.x ?? 0;
+        sy += MOVE_KEYS[code]?.y ?? 0;
       }
-      dx = Math.sign(dx);
-      dy = Math.sign(dy);
+      sx = Math.sign(sx);
+      sy = Math.sign(sy);
+      const [dx, dy] = landRef.current ? [sy, -sx] : [sx, sy];
       if (keysBlocked.current || (dx === 0 && dy === 0)) {
         setKeyWalking(false);
         writeSession(POS_KEY, JSON.stringify(posRef.current));
@@ -1480,7 +1545,7 @@ export default function Island() {
       const tries: Point[] = [{ x: cur.x + (dx / len) * stride, y: cur.y + (dy / len) * stride }];
       // Going diagonally into a wall: slide along it.
       if (dx && dy) tries.push({ x: cur.x + dx * stride, y: cur.y }, { x: cur.x, y: cur.y + dy * stride });
-      if (dx) setFacing(dx > 0 ? 1 : -1);
+      if (sx) setFacing(sx > 0 ? 1 : -1);
       const next = tries.find(canStand) ?? (canStand(cur) ? null : tries[0]);
       if (next) {
         posRef.current = next;
@@ -1496,12 +1561,16 @@ export default function Island() {
     return () => cancelAnimationFrame(raf);
   }, [keyWalking, canStand, follow, say]);
 
+  /** The map point under a tap (through the turned view on a computer). */
   const mapPoint = (e: React.PointerEvent): Point | null => {
     const map = mapRef.current;
     if (!map) return null;
     const box = map.getBoundingClientRect();
-    return { x: ((e.clientX - box.left) / box.width) * MAP_W, y: ((e.clientY - box.top) / box.height) * MAP_H };
+    const { w, h } = viewSize(land);
+    return fromView({ x: ((e.clientX - box.left) / box.width) * w, y: ((e.clientY - box.top) / box.height) * h }, land);
   };
+  /** A map point moved by (dx, dy) as seen on screen: "a little above the tree". */
+  const beside = (p: Point, dx: number, dy: number) => nudge(p, dx, dy, land);
 
   const poke = (el: Element, cls: string) => {
     el.classList.remove(cls);
@@ -1511,11 +1580,17 @@ export default function Island() {
     later(() => el.classList.remove(cls), 800);
   };
 
+  /** Standing under the kite tree, close enough to shake it. */
+  const nearKiteTree = (p: Point) => {
+    const under = beside(KITE_TREE, 0, 10);
+    return Math.hypot(under.x - p.x, under.y - p.y) < 34;
+  };
+
   /** One shake of the tree the kite is stuck in; after a few, it drops. */
   const shakeKite = (el: Element) => {
     if (quest?.id !== "kite" || quest.got.includes("kite-down")) return;
     poke(el, "isle-shake");
-    spawn("leaf", { x: KITE_TREE.x - 4, y: KITE_TREE.y - 24 }, 1500);
+    spawn("leaf", beside(KITE_TREE, -4, -24), 1500);
     kiteShakes.current += 1;
     if (kiteShakes.current >= KITE_SHAKES) {
       kiteShakes.current = 0;
@@ -1540,7 +1615,7 @@ export default function Island() {
         const at = villagerAt.current[i];
         const here = posRef.current;
         if (Math.hypot(at.x - here.x, at.y - here.y) < 34 && !walk) return completeQuest(quest.id);
-        walkTo({ x: at.x + (here.x < at.x ? -14 : 14), y: at.y + 2 }, { give: i });
+        walkTo(beside(at, seen(here).x < seen(at).x ? -14 : 14, 2), { give: i });
         villagerHold.current = i;
         questHold.current = true;
         return;
@@ -1583,9 +1658,9 @@ export default function Island() {
       const item = hit!.getAttribute("data-item") ?? "";
       const here = posRef.current;
       if (item === "kite-tree") {
-        if (Math.hypot(KITE_TREE.x - here.x, KITE_TREE.y + 10 - here.y) < 34 && !walk) return shakeKite(hit!);
+        if (nearKiteTree(here) && !walk) return shakeKite(hit!);
         say("先走到樹下，再搖搖看。");
-        return walkTo({ x: KITE_TREE.x - 14, y: KITE_TREE.y + 12 });
+        return walkTo(beside(KITE_TREE, -14, 12));
       }
       const at = item === "glasses" ? GLASSES_AT : item === "kite" ? KITE_DOWN : LITTER_AT[Number(item.slice(6))];
       if (!at) return;
@@ -1595,25 +1670,27 @@ export default function Island() {
     if (kind === "villager") return talkTo(Number(hit!.getAttribute("data-villager")));
     if (kind === "tree") {
       const kiteStuck = quest?.id === "kite" && !quest.got.includes("kite-down");
-      if (kiteStuck && Math.abs(p.x - KITE_TREE.x) < 18 && p.y > KITE_TREE.y - 36 && p.y < KITE_TREE.y + 6) {
+      const tapped = seen(p);
+      const tree = seen(KITE_TREE);
+      if (kiteStuck && Math.abs(tapped.x - tree.x) < 18 && tapped.y > tree.y - 36 && tapped.y < tree.y + 6) {
         const here = posRef.current;
-        if (Math.hypot(KITE_TREE.x - here.x, KITE_TREE.y + 10 - here.y) < 34 && !walk) return shakeKite(hit!);
+        if (nearKiteTree(here) && !walk) return shakeKite(hit!);
         say("先走到樹下，再搖搖看。");
-        return walkTo({ x: KITE_TREE.x - 14, y: KITE_TREE.y + 12 });
+        return walkTo(beside(KITE_TREE, -14, 12));
       }
       play(sound.click);
-      const tree = (hit!.getAttribute("data-tree") ?? "round") as "round" | "pine" | "palm" | "bamboo";
+      const treeKind = (hit!.getAttribute("data-tree") ?? "round") as "round" | "pine" | "palm" | "bamboo";
       poke(hit!, pick(["isle-shake", "isle-hop", "isle-sway"]));
-      if (tree !== "palm" && Math.random() < 0.6) {
-        spawn("leaf", { x: p.x - 3, y: p.y }, 1500);
-        if (Math.random() < 0.5) later(() => spawn("leaf", { x: p.x + 4, y: p.y - 4 }, 1500), 200);
+      if (treeKind !== "palm" && Math.random() < 0.6) {
+        spawn("leaf", beside(p, -3, 0), 1500);
+        if (Math.random() < 0.5) later(() => spawn("leaf", beside(p, 4, -4), 1500), 200);
       }
-      if (Math.random() < 0.55) sayFrom(TAP_LINES[tree]);
+      if (Math.random() < 0.55) sayFrom(TAP_LINES[treeKind]);
       return;
     }
     if (kind === "flower") {
       poke(hit!, "isle-pop");
-      spawn("sparkle", { x: p.x, y: p.y - 4 }, 1000);
+      spawn("sparkle", beside(p, 0, -4), 1000);
       if (Math.random() < 0.5) sayFrom(TAP_LINES.flower);
       return;
     }
@@ -1625,7 +1702,7 @@ export default function Island() {
     }
     if (kind === "boat") {
       poke(hit!, pick(["isle-boat-rock", "isle-hop"]));
-      if (Math.random() < 0.3) spawn("fish", { x: p.x - 30, y: p.y + 6 }, 1200);
+      if (Math.random() < 0.3) spawn("fish", beside(p, -30, 6), 1200);
       if (Math.random() < 0.6) sayFrom(TAP_LINES.boat);
       return;
     }
@@ -1653,6 +1730,11 @@ export default function Island() {
   };
 
   const pct = (n: number, of: number) => `${(n / of) * 100}%`;
+  const view = viewSize(land);
+  /** CSS left/top of a view point (not a map point) over the map. */
+  const overMap = (x: number, y: number) => ({ left: pct(x, view.w), top: pct(y, view.h) });
+  /** Speech bubbles stay this far (view units) from the map's left and right ends. */
+  const bubbleEdge = (half: number) => (x: number) => Math.min(Math.max(x, half), view.w - half);
   /** What the player has in hand for the errand, drawn beside them. */
   const carrying: QuestThing | null = !quest
     ? null
@@ -1873,56 +1955,62 @@ export default function Island() {
       {/* On a computer: a full-screen stage of sea; the camera slides the map under it. */}
       <main ref={stageRef} className="isle-stage mx-auto w-full max-w-md pb-20 lg:fixed lg:inset-0 lg:max-w-none lg:overflow-hidden lg:pb-0">
         <div ref={camRef} className="isle-cam relative">
-        <SeaAround tint={colorMode === "mono" ? null : SEA_TINT[phase]} />
+        <SeaAround tint={colorMode === "mono" ? null : SEA_TINT[phase]} land={land} />
         <div
           ref={mapRef}
           className="isle-map hd-map-frame relative w-full"
-          style={{ aspectRatio: `${MAP_W} / ${MAP_H}` }}
+          style={{ aspectRatio: land ? `${MAP_H} / ${MAP_W}` : `${MAP_W} / ${MAP_H}` }}
           onPointerDown={onMapTap}
         >
           {/* Still background, drawn once with the sketchy filter. */}
-          <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
-            <IslandBackground lit={stamps.length} />
+          <svg viewBox={viewBoxOf(land)} className="absolute inset-0 h-full w-full" aria-hidden="true">
+            <IslandBackground lit={stamps.length} land={land} />
           </svg>
-          <RiverMouths />
+          <RiverMouths land={land} />
           {/* Time of day: a soft wash, and stars and glowing lanterns at night. */}
-          <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-            <DayLight phase={phase} mono={colorMode === "mono"} lit={stamps.length} />
+          <svg viewBox={viewBoxOf(land)} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+            <DayLight phase={phase} mono={colorMode === "mono"} lit={stamps.length} land={land} />
           </svg>
           {/* Moving things on top; only bags, the guide and the boat take taps. */}
-          <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-            <Boat />
-            <Critters />
-            <OtherPlayersLayer others={friends.others} me={where} />
-            {summitOpen && <AbodeLights x={PLACES[SUMMIT].at.x} y={PLACES[SUMMIT].at.y} />}
-            {card && <Petals x={PLACES[SUMMIT].at.x} y={PLACES[SUMMIT].at.y} />}
+          <svg viewBox={viewBoxOf(land)} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+            <Boat land={land} />
+            <Critters land={land} />
+            <OtherPlayersLayer others={friends.others} me={where} land={land} />
+            {summitOpen && <AbodeLights {...buildingView(SUMMIT, land)} />}
+            {card && <Petals {...buildingView(SUMMIT, land)} />}
             {freshLamps.map((i) => (
-              <LanternFlare key={i} index={i} />
+              <LanternFlare key={i} index={i} land={land} />
             ))}
-            <Villagers where={villagerAt} hold={villagerHold} asking={asking} />
-            {quest?.id === "glasses" && !quest.got.includes("glasses") && <QuestItem kind="glasses" item="glasses" {...GLASSES_AT} />}
+            <Villagers where={villagerAt} hold={villagerHold} asking={asking} land={land} />
+            {quest?.id === "glasses" && !quest.got.includes("glasses") && <QuestItem kind="glasses" item="glasses" {...seen(GLASSES_AT)} />}
             {quest?.id === "kite" &&
               !quest.got.includes("kite") &&
               (quest.got.includes("kite-down") ? (
-                <QuestItem kind="kite" item="kite" {...KITE_DOWN} />
+                <QuestItem kind="kite" item="kite" {...seen(KITE_DOWN)} />
               ) : (
-                <QuestItem kind="kite" item="kite-tree" {...KITE_IN_TREE} ground={false} />
+                // Caught in the tree's top, which stands upright either way.
+                <QuestItem
+                  kind="kite"
+                  item="kite-tree"
+                  {...seen(beside(KITE_TREE, KITE_IN_TREE.x - KITE_TREE.x, KITE_IN_TREE.y - KITE_TREE.y))}
+                  ground={false}
+                />
               ))}
             {quest?.id === "litter" &&
-              LITTER_AT.map((at, n) =>
-                quest.got.includes(`litter${n}`) ? null : <QuestItem key={n} kind={LITTER_KINDS[n % LITTER_KINDS.length]} item={`litter${n}`} {...at} />
+              LITTER_AT.map((spot, n) =>
+                quest.got.includes(`litter${n}`) ? null : <QuestItem key={n} kind={LITTER_KINDS[n % LITTER_KINDS.length]} item={`litter${n}`} {...seen(spot)} />
               )}
             {BAGS.map((b, i) =>
               foundBags.includes(i) ? null : (
-                <g key={i} transform={`translate(${b.x} ${b.y})`}>
+                <g key={i} transform={place(b)}>
                   <g data-kind="bag" data-bag={i} style={{ pointerEvents: "auto" }}>
                     <Bag />
                   </g>
                 </g>
               )
             )}
-            {goal && <Target key={`${goal.x},${goal.y}`} {...goal} />}
-            <g transform={`translate(${NPC.x} ${NPC.y})`}>
+            {goal && <Target key={`${goal.x},${goal.y}`} {...seen(goal)} />}
+            <g transform={place(NPC)}>
               <g data-kind="npc" style={{ pointerEvents: "auto" }}>
                 <g transform={`scale(${MAP_CHAR_SCALE})`}>
                   <Avatar look={GUIDE_LOOK} facing={1} />
@@ -1938,7 +2026,7 @@ export default function Island() {
                 </g>
               </g>
             </g>
-            <g transform={`translate(${where.x} ${where.y})`}>
+            <g transform={place(where)}>
               <g transform={`scale(${MAP_CHAR_SCALE})`}>
                 <Avatar look={look} walking={walking} facing={facing} />
               </g>
@@ -1957,24 +2045,27 @@ export default function Island() {
               )}
             </g>
             {ripples.map((r) => (
-              <circle key={r.id} cx={r.x} cy={r.y} r="4" fill="none" stroke="#ffffff" strokeWidth={2} className="isle-ripple" />
+              <circle key={r.id} cx={seen(r).x} cy={seen(r).y} r="4" fill="none" stroke="#ffffff" strokeWidth={2} className="isle-ripple" />
             ))}
             {fx.map((f) => (
-              <Fx key={f.id} kind={f.kind} x={f.x} y={f.y} />
+              <Fx key={f.id} kind={f.kind} {...seen(f)} />
             ))}
-            <Clouds />
+            <Clouds land={land} />
           </svg>
 
           {/* Name tags over each place: the main way to pick where to go. */}
-          {PLACES.map((place, i) => {
+          {PLACES.map((spot, i) => {
             const summit = i === SUMMIT;
             const locked = false;
             const done = summit ? card : stamps.includes(STAGES[i].id);
+            const stands = buildingView(i, land);
+            // Computer view: a building standing below the road keeps its sign low on its roof, off the road.
+            const below = land && stands.y > seen(DOORS[i]).y;
             return (
               <div
                 key={i}
                 className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-full justify-center pb-2"
-                style={{ left: pct(place.at.x, MAP_W), top: pct(place.at.y - place.height - 8, MAP_H), width: "46%" }}
+                style={{ ...overMap(stands.x, stands.y - spot.height + (below ? 12 : -8)), width: land ? pct(166, view.w) : "46%" }}
               >
                 <button
                   type="button"
@@ -2012,10 +2103,7 @@ export default function Island() {
             <div
               key={chat.id}
               className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full"
-              style={{
-                left: pct(Math.min(Math.max(chat.at.x, 130), MAP_W - 130), MAP_W),
-                top: pct(chat.at.y - MAP_CHAR_H * VILLAGERS[chat.i].scale - 6, MAP_H),
-              }}
+              style={overMap(bubbleEdge(130)(seen(chat.at).x), seen(chat.at).y - MAP_CHAR_H * VILLAGERS[chat.i].scale - 6)}
               role="status"
             >
               <span className="hd-bubble bubble-pop block w-max max-w-[13.5rem] px-3.5 py-2 text-sm leading-snug text-(--hd-navy)">
@@ -2027,13 +2115,13 @@ export default function Island() {
             </div>
           )}
           {chat && (
-            <BubbleTail key={`t${chat.id}`} left={pct(chat.at.x, MAP_W)} top={pct(chat.at.y - MAP_CHAR_H * VILLAGERS[chat.i].scale - 6, MAP_H)} />
+            <BubbleTail key={`t${chat.id}`} {...overMap(seen(chat.at).x, seen(chat.at).y - MAP_CHAR_H * VILLAGERS[chat.i].scale - 6)} />
           )}
 
           {bubble && (
             <div
               className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full"
-              style={{ left: pct(Math.min(Math.max(where.x, 110), MAP_W - 110), MAP_W), top: pct(where.y - MAP_CHAR_H - 6, MAP_H) }}
+              style={overMap(bubbleEdge(110)(seen(where).x), seen(where).y - MAP_CHAR_H - 6)}
               role="status"
             >
               <span className="hd-bubble bubble-pop block px-3.5 py-2 text-sm whitespace-nowrap text-(--hd-navy)">
@@ -2041,13 +2129,13 @@ export default function Island() {
               </span>
             </div>
           )}
-          {bubble && <BubbleTail left={pct(where.x, MAP_W)} top={pct(where.y - MAP_CHAR_H - 6, MAP_H)} />}
+          {bubble && <BubbleTail {...overMap(seen(where).x, seen(where).y - MAP_CHAR_H - 6)} />}
 
           {/* On a computer: a small key hint while standing at a door. */}
           {atDoor !== null && atDoor !== "hospital" && !bubble && !anySheet && (
             <div
               className="pointer-events-none absolute z-10 hidden -translate-x-1/2 lg:block"
-              style={{ left: pct(where.x, MAP_W), top: pct(where.y + 8, MAP_H) }}
+              style={overMap(seen(where).x, seen(where).y + 8)}
               aria-hidden="true"
             >
               <span className="hd-navy ui-rise flex items-center gap-1.5 py-1 pr-3 pl-1.5 text-xs whitespace-nowrap">

@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, type Look } from "./Avatar";
-import { MAP_CHAR_H, MAP_CHAR_SCALE } from "./islandArt";
+import { MAP_CHAR_H, MAP_CHAR_SCALE, toView } from "./islandArt";
 import { BEAT_MS, GREETINGS, ISLAND_CAP, NEAR, randomNick, type Greeting, type Player } from "../lib/presence";
 
 type Other = Omit<Player, "at">;
 interface Shown extends Other {
   walking: boolean;
+  /** Which way they face on the phone's map, from how they last moved. */
   facing: 1 | -1;
+  /** The same in the computer view, where the island lies on its side. */
+  facingLand: 1 | -1;
 }
 
 const ID_KEY = "island:pid";
@@ -72,8 +75,15 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }) 
         const next = data.others.map((o): Shown => {
           const before = last.get(o.id);
           const dx = before ? o.x - before.x : 0;
-          const moved = before ? Math.hypot(dx, o.y - before.y) > 1 : false;
-          return { ...o, walking: moved, facing: dx < -1 ? -1 : dx > 1 ? 1 : (before?.facing ?? 1) };
+          const dy = before ? o.y - before.y : 0;
+          const moved = before ? Math.hypot(dx, dy) > 1 : false;
+          return {
+            ...o,
+            walking: moved,
+            facing: dx < -1 ? -1 : dx > 1 ? 1 : (before?.facing ?? 1),
+            // On its side the map's up is screen right.
+            facingLand: dy > 1 ? -1 : dy < -1 ? 1 : (before?.facingLand ?? 1),
+          };
         });
         lastRef.current = new Map(next.map((o) => [o.id, o]));
         setOthers(next);
@@ -111,14 +121,26 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }) 
 }
 
 /** The other players, drawn inside the island's foreground SVG. */
-export function OtherPlayersLayer({ others, me }: { others: Shown[]; me?: { x: number; y: number } }) {
+export function OtherPlayersLayer({
+  others,
+  me,
+  land = false,
+}: {
+  others: Shown[];
+  me?: { x: number; y: number };
+  /** Drawn in the computer view (the island on its side). */
+  land?: boolean;
+}) {
   // People standing on the same spot (a doorway, say) step a little apart.
+  // Worked out where they are drawn, so they step aside on screen.
   const placed: { x: number; y: number }[] = [];
+  const meAt = me && toView(me, land);
   const spots = others.map((o) => {
-    let { x, y } = o;
-    for (let tries = 0; tries < 6 && [...placed, ...(me ? [me] : [])].some((p) => Math.hypot(p.x - x, p.y - y) < 12); tries++) {
-      x = o.x + (tries % 2 === 0 ? 1 : -1) * 14 * Math.ceil((tries + 1) / 2);
-      y = o.y + 3;
+    const seen = toView(o, land);
+    let { x, y } = seen;
+    for (let tries = 0; tries < 6 && [...placed, ...(meAt ? [meAt] : [])].some((p) => Math.hypot(p.x - x, p.y - y) < 12); tries++) {
+      x = seen.x + (tries % 2 === 0 ? 1 : -1) * 14 * Math.ceil((tries + 1) / 2);
+      y = seen.y + 3;
     }
     // Name tags of people close together stack upward instead of overlapping.
     const lift = placed.filter((p) => Math.abs(p.x - x) < 46 && Math.abs(p.y - y) < 14).length;
@@ -134,7 +156,7 @@ export function OtherPlayersLayer({ others, me }: { others: Shown[]; me?: { x: n
           style={{ transform: `translate(${spots[i].x}px, ${spots[i].y}px)`, transition: `transform ${BEAT_MS}ms linear` }}
         >
           <g opacity={spots[i].far ? 0.45 : 0.92} transform={`scale(${MAP_CHAR_SCALE})`}>
-            <Avatar look={o.look} walking={o.walking} facing={o.facing} />
+            <Avatar look={o.look} walking={o.walking} facing={land ? o.facingLand : o.facing} />
           </g>
           {!spots[i].far && <g transform={`translate(0 ${-(MAP_CHAR_H + 7 + spots[i].lift * 11)}) scale(0.85)`}>
             <rect x={-o.nick.length * 4.2 - 5} y="-7" width={o.nick.length * 8.4 + 10} height="12" rx="6" fill="#ffffff" opacity={0.95} />

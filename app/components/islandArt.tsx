@@ -92,6 +92,35 @@ export const ISLAND_PATH =
 
 export type Point = { x: number; y: number };
 
+// ---------------------------------------------------------------- the view
+// Every place on the island is kept in the tall map above (the phone's view),
+// so phones and computers share positions and rules. On a computer the island
+// is shown lying on its side instead: the dock on the left, 靜思精舍 on the
+// right. Only the drawing turns: the ground is drawn in a turned group, and
+// everything that stands (buildings, trees, people) is drawn upright at its
+// turned spot. `land` says which view is being drawn.
+
+/** Where a map point is drawn: on a computer (`land`) the island lies on its side. */
+export const toView = (p: Point, land: boolean): Point => (land ? { x: MAP_H - p.y, y: p.x } : p);
+/** The map point under a point of the view. */
+export const fromView = (p: Point, land: boolean): Point => (land ? { x: p.y, y: MAP_H - p.x } : p);
+/** A map point moved by (dx, dy) as seen on screen. */
+export const nudge = (p: Point, dx: number, dy: number, land: boolean): Point =>
+  land ? { x: p.x + dy, y: p.y - dx } : { x: p.x + dx, y: p.y + dy };
+/** Width and height of the view, in map units. */
+export const viewSize = (land: boolean) => (land ? { w: MAP_H, h: MAP_W } : { w: MAP_W, h: MAP_H });
+export const viewBoxOf = (land: boolean) => {
+  const { w, h } = viewSize(land);
+  return `0 0 ${w} ${h}`;
+};
+/** Lays the ground of the tall map on its side, for the computer view. */
+export const LAND_TURN = `matrix(0 1 -1 0 ${MAP_H} 0)`;
+/** Moves to where a map point is drawn; what is drawn there stands upright in either view. */
+export const at = (p: Point, land: boolean) => {
+  const q = toView(p, land);
+  return `translate(${q.x} ${q.y})`;
+};
+
 /** The river, west to east; the bridge crosses it at BRIDGE. */
 export const RIVER: Point[] = [
   { x: 0, y: 672 },
@@ -827,6 +856,74 @@ export const LANTERNS: Point[] = [
   { x: 198, y: 258 },
 ];
 
+// ---- the computer view: where things stand once the island lies on its side
+
+/** The spot just in front of a building's door, as the game logic has it. */
+const doorOf = (p: Point): Point => ({ x: p.x, y: p.y + 12 });
+
+/**
+ * On a computer: where each building is drawn (view units), in PLACES order,
+ * then the hospital. With the island on its side the short paths to the doors
+ * run up or down from the main road. A building above the road stands at the
+ * end of its path, as on the phone; one below it would stand on its own path,
+ * so it stands beside the path's end and a short spur runs along its front.
+ */
+const LAND_BUILDINGS: Point[] = [
+  { x: 178, y: 100 },
+  { x: 575, y: 276 },
+  { x: 556, y: 82 },
+  { x: 700, y: 290 },
+  { x: 306, y: 282 },
+  { x: 176, y: 284 },
+  { x: 872, y: 110 },
+  { x: 340, y: 84 },
+];
+/** Index of the hospital in buildingView. */
+export const HOSPITAL_INDEX = 7;
+/** Where building i (PLACES order, then HOSPITAL_INDEX) is drawn: the middle of its front. */
+export const buildingView = (i: number, land: boolean): Point =>
+  land ? LAND_BUILDINGS[i] : i === HOSPITAL_INDEX ? HOSPITAL : PLACES[i].at;
+
+/** Computer view: the bit of path from a door point to the building's door, if it needs one. */
+function landSpur(i: number): Point[] | null {
+  const a = LAND_BUILDINGS[i];
+  const d = toView(doorOf(i === HOSPITAL_INDEX ? HOSPITAL : PLACES[i].at), true);
+  // Above the road: on up to the front steps.
+  if (a.y < d.y) return Math.abs(a.x - d.x) > 1 ? [d, { x: a.x, y: d.y }, { x: a.x, y: a.y + 3 }] : [d, { x: a.x, y: a.y + 3 }];
+  return [d, { x: d.x, y: a.y + 7 }, { x: a.x, y: a.y + 7 }];
+}
+
+/** Computer view: the six stamp lanterns, either side of the road up to 靜思精舍. */
+const LAND_LANTERNS: Point[] = [
+  { x: 786, y: 162 },
+  { x: 800, y: 197 },
+  { x: 814, y: 162 },
+  { x: 828, y: 197 },
+  { x: 842, y: 162 },
+  { x: 856, y: 197 },
+];
+/** Where stamp lantern i is drawn. */
+export const lanternView = (i: number, land: boolean): Point => (land ? LAND_LANTERNS[i] : LANTERNS[i]);
+/** Computer view: the welcome arch stands on the short path up to 靜思精舍. */
+const LAND_GATE: Point = { x: 872, y: 158 };
+/** Computer view: trees moved off a building or road, by index in TREES. */
+const LAND_TREES: Record<number, Point> = {
+  0: { x: 770, y: 98 },
+  1: { x: 752, y: 120 },
+  2: { x: 748, y: 80 },
+  7: { x: 966, y: 150 },
+};
+/** Computer view: the bamboo grove, around the hut. */
+const LAND_BAMBOO: Point[] = [
+  { x: 754, y: 302 },
+  { x: 766, y: 288 },
+  { x: 778, y: 304 },
+  { x: 630, y: 320 },
+  { x: 618, y: 308 },
+];
+/** Where street lantern post i is drawn. */
+export const lanternPostView = (i: number, land: boolean): Point => toView(LANTERN_POSTS[i], land);
+
 function PathLantern({ x, y, lit }: { x: number; y: number; lit: boolean }) {
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none">
@@ -936,14 +1033,6 @@ const GRASS_LIGHT: number[][] = [
   [270, 932, 16, 6, 16],
 ];
 
-/** Small grass flicks scattered over the meadow, drawn as one path. */
-const MEADOW = (() => {
-  const pts = [
-    [70, 250], [130, 400], [236, 412], [60, 560], [150, 520], [230, 540], [318, 600], [120, 700], [250, 726], [76, 760],
-    [300, 820], [150, 840], [230, 830], [60, 980], [158, 980], [296, 912], [100, 620], [282, 700], [140, 300], [304, 380],
-  ];
-  return pts.map(([x, y]) => `M${x} ${y}l-1-3M${x + 2.2} ${y}l0.3-3.8M${x + 4.2} ${y}l1.2-2.6`).join("");
-})();
 
 /** A few pebbles along the edges of the main path, as dots. */
 const PEBBLES = (() => {
@@ -959,10 +1048,145 @@ const PEBBLES = (() => {
   return d;
 })();
 
-/** Everything that stays still: sea, land, river, paths, buildings, trees. */
-export const IslandBackground = memo(function IslandBackground({ lit }: { lit: number }) {
+/** The buildings in drawing order: the six stages, the hospital, then 靜思精舍. */
+const BUILDING_ORDER = [0, 1, 2, 3, 4, 5, HOSPITAL_INDEX, 6];
+
+/** Grass flicks at view spots: short upright blades, drawn as one path. */
+const flicks = (pts: Point[]) => pts.map(({ x, y }) => `M${x} ${y}l-1-3M${f1(x + 2.2)} ${y}l0.3-3.8M${f1(x + 4.2)} ${y}l1.2-2.6`).join("");
+const MEADOW_PTS: Point[] = [
+  [70, 250], [130, 400], [236, 412], [60, 560], [150, 520], [230, 540], [318, 600], [120, 700], [250, 726], [76, 760],
+  [300, 820], [150, 840], [230, 830], [60, 980], [158, 980], [296, 912], [100, 620], [282, 700], [140, 300], [304, 380],
+].map(([x, y]) => ({ x, y }));
+/** Small grass flicks scattered over the meadow. */
+const MEADOW = flicks(MEADOW_PTS);
+const MEADOW_LAND = flicks(MEADOW_PTS.map((p) => toView(p, true)));
+
+/** The river's reeds by the bridge: upright stems at (0, 0). */
+function Reeds() {
+  return (
+    <>
+      <path d="M-3 0v-9M0 1v-12M3 0v-8" {...S("grass-deep", 1.6)} />
+      <path d="M0 -10.6v-2.8" {...S("trunk", 2.2)} />
+    </>
+  );
+}
+
+/** A dock post standing in the water at (0, 0). */
+function DockPost() {
+  return (
+    <>
+      <ellipse cx="0" cy="0.4" rx="4.6" ry="1.6" {...S("wave", 1, 0.9)} />
+      <path d="M-1.6 0v-14h3.2v14z" {...F("trunk")} />
+    </>
+  );
+}
+
+/** One building drawn a little larger than its art, with a big tap target. */
+function BuildingAt({ i, p, lit }: { i: number; p: Point; lit: number }) {
+  if (i === HOSPITAL_INDEX) {
+    return (
+      <g transform={`translate(${p.x} ${p.y})`}>
+        <g data-kind="hospital">
+          <g transform={`scale(${HOSPITAL_SCALE})`}>
+            <Hospital />
+          </g>
+        </g>
+      </g>
+    );
+  }
+  if (i === PLACES.length - 1) {
+    return (
+      <g transform={`translate(${p.x} ${p.y})`}>
+        <g data-kind="building" data-stop={i}>
+          <g transform={`scale(${ABODE_SCALE})`}>
+            <Abode open={lit >= LANTERNS.length} />
+          </g>
+          <rect x="-66" y="-64" width="132" height="74" fill="transparent" />
+        </g>
+      </g>
+    );
+  }
+  const [Art, k] = BUILDING_ART[i];
+  return (
+    <g transform={`translate(${p.x} ${p.y})`}>
+      <g data-kind="building" data-stop={i}>
+        <g transform={`scale(${k})`}>
+          <Art />
+        </g>
+        <rect x="-58" y={-PLACES[i].height - 6} width="116" height={PLACES[i].height + 14} fill="transparent" />
+      </g>
+    </g>
+  );
+}
+
+/** Welcome arch on the way up to the Abode, with a small grey tiled top; always open. */
+function Gate({ p }: { p: Point }) {
+  return (
+    <g transform={`translate(${p.x} ${p.y})`} pointerEvents="none">
+      <ellipse cx="-17" cy="0.8" rx="4" ry="1.1" {...GROUND} />
+      <ellipse cx="19" cy="0.8" rx="4" ry="1.1" {...GROUND} />
+      <path d="M-19.6 0v-29h3.2v29zM16.4 0v-29h3.2v29z" {...F("wall")} />
+      <path d="M-17.6 0v-29h1.2v29zM18.4 0v-29h1.2v29z" {...F("wall-shade")} />
+      <path d="M-21 0.6l0.4-3h5.2l0.4 3zM15 0.6l0.4-3h5.2l0.4 3z" {...F("stone-dark")} />
+      <path d="M-17 -25.6h34v3h-34z" {...F("door")} />
+      <path d="M-25 -28.6q2 1.2 5 1.2h40q3 0 5-1.2l-2.4-4.2c-8-1.6-37.2-1.6-45.2 0z" {...F("roof-grey")} />
+      <path d="M-20 -27.4h40v1.6h-40z" {...F("roof-dark")} />
+      <path d={wavy(-18, 18, -31, 4, 0.9)} {...S("tile", 1)} />
+    </g>
+  );
+}
+
+/**
+ * Everything that stays still: sea, land, river, paths, buildings, trees.
+ * `land`: the computer view, with the ground turned on its side and
+ * everything standing on it drawn upright, nearer (lower) things in front.
+ */
+export const IslandBackground = memo(function IslandBackground({ lit, land = false }: { lit: number; land?: boolean }) {
   const allPaths = [TRUNK, ...BRANCHES];
   const river = smoothD(RIVER);
+  const { w, h } = viewSize(land);
+  const V = (x: number, y: number) => toView({ x, y }, land);
+  const waves = WAVES.map(([x, y, k], i) => {
+    const p = V(x, y);
+    return (
+      <g key={i} transform={`translate(${p.x} ${p.y}) scale(${k})`}>
+        <path d="M-6 0q3-3 6 0q3-3 6 0" {...S("wave", 1.5, 0.9)} />
+      </g>
+    );
+  });
+  const rocks = [
+    <Rock key="r1" {...V(300, 1056)} s={0.8} seed={3} />,
+    <Rock key="r2" {...V(60, 1064)} s={0.6} seed={5} />,
+    <Rock key="r3" {...V(262, 646)} s={0.5} seed={9} />,
+  ];
+  const flowers = FLOWERS.map(([x, y, c], i) => <Flower key={`fl${i}`} {...V(x, y)} c={c} />);
+  const tufts = TUFTS.map(([x, y], i) => <Grass key={`tu${i}`} {...V(x, y)} />);
+  const trees = TREES.map(([x, y, k, s], i) => <Tree key={`t${i}`} {...((land && LAND_TREES[i]) || V(x, y))} kind={k} s={s} />);
+  const bamboo = BAMBOO.map(([x, y], i) => <Tree key={`b${i}`} {...(land ? LAND_BAMBOO[i] : V(x, y))} kind="bamboo" s={0.9} />);
+  const posts = LANTERN_POSTS.map((_, i) => <LanternPost key={`lp${i}`} {...lanternPostView(i, land)} />);
+  const buildings = BUILDING_ORDER.map((i) => (
+    <BuildingAt key={`h${i}`} i={i} p={buildingView(i, land)} lit={lit} />
+  ));
+  const gate = <Gate key="gate" p={land ? LAND_GATE : GATE} />;
+  const lamps = LANTERNS.map((_, i) => <PathLantern key={`pl${i}`} {...lanternView(i, land)} lit={i < lit} />);
+
+  /** Computer view: what stands on the island, sorted so nearer things are drawn in front. */
+  const standing = () => {
+    const keyed = (nodes: ReactNode[], y: (i: number) => number) => nodes.map((n, i) => ({ n, y: y(i) }));
+    const all = [
+      ...keyed(rocks, (i) => [V(300, 1056), V(60, 1064), V(262, 646)][i].y),
+      ...keyed(flowers, (i) => V(FLOWERS[i][0], FLOWERS[i][1]).y),
+      ...keyed(tufts, (i) => V(TUFTS[i][0], TUFTS[i][1]).y),
+      ...keyed(trees, (i) => (LAND_TREES[i] ?? V(TREES[i][0], TREES[i][1])).y),
+      ...keyed(bamboo, (i) => LAND_BAMBOO[i].y),
+      ...keyed(posts, (i) => lanternPostView(i, true).y),
+      ...keyed(buildings, (i) => buildingView(BUILDING_ORDER[i], true).y),
+      { n: gate, y: LAND_GATE.y },
+      ...keyed(lamps, (i) => LAND_LANTERNS[i].y),
+    ];
+    return all.sort((a, b) => a.y - b.y).map((a) => a.n);
+  };
+
   return (
     <>
       <defs>
@@ -971,166 +1195,147 @@ export const IslandBackground = memo(function IslandBackground({ lit }: { lit: n
         </clipPath>
       </defs>
 
-      <rect width={MAP_W} height={MAP_H} style={v("sea-deep")} data-kind="sea" />
+      <rect width={w} height={h} style={v("sea-deep")} data-kind="sea" />
 
-      <g pointerEvents="none">
-        {/* Open water: a lighter band of sea around the island, little white wave marks. */}
-        <path d={ISLAND_PATH} transform={scaleIsland(1.17, 1.1)} style={v("sea")} />
-        {WAVES.map(([x, y, k], i) => (
-          <g key={i} transform={`translate(${x} ${y}) scale(${k})`}>
-            <path d="M-6 0q3-3 6 0q3-3 6 0" {...S("wave", 1.5, 0.9)} />
-          </g>
-        ))}
-        {/* The shallows with a dashed line of foam, then the beach. */}
-        <path d={ISLAND_PATH} transform={scaleIsland(1.09, 1.058)} style={v("shallow")} />
-        <path d={ISLAND_PATH} transform={scaleIsland(1.068, 1.044)} {...S("wave", 1.8, 0.95)} strokeDasharray="16 9 6 9" />
-        <path d={ISLAND_PATH} transform={scaleIsland(1.042, 1.027)} style={v("sand-dark")} />
-        <path d={ISLAND_PATH} transform={scaleIsland(1.034, 1.022)} style={v("sand")} />
-      </g>
-      <path d={ISLAND_PATH} style={v("grass")} data-land="" />
-      <g pointerEvents="none">
-        <g clipPath="url(#isle-land)">
-          {GRASS_DARK.map(([cx, cy, rx, ry, s]) => (
-            <path key={s} d={blob(cx, cy, rx, ry, 8, s * 13, 0.08)} style={v("grass-dark")} />
-          ))}
-          {GRASS_LIGHT.map(([cx, cy, rx, ry, s]) => (
-            <path key={s} d={blob(cx, cy, rx, ry, 7, s * 13, 0.08)} style={v("grass-light")} />
-          ))}
-          <path d={MEADOW} {...S("grass-deep", 1)} />
+      <g transform={land ? LAND_TURN : undefined}>
+        <g pointerEvents="none">
+          {/* Open water: a lighter band of sea around the island, little white wave marks. */}
+          <path d={ISLAND_PATH} transform={scaleIsland(1.17, 1.1)} style={v("sea")} />
+          {!land && waves}
+          {/* The shallows with a dashed line of foam, then the beach. */}
+          <path d={ISLAND_PATH} transform={scaleIsland(1.09, 1.058)} style={v("shallow")} />
+          <path d={ISLAND_PATH} transform={scaleIsland(1.068, 1.044)} {...S("wave", 1.8, 0.95)} strokeDasharray="16 9 6 9" />
+          <path d={ISLAND_PATH} transform={scaleIsland(1.042, 1.027)} style={v("sand-dark")} />
+          <path d={ISLAND_PATH} transform={scaleIsland(1.034, 1.022)} style={v("sand")} />
         </g>
+        <path d={ISLAND_PATH} style={v("grass")} data-land="" />
+        <g pointerEvents="none">
+          <g clipPath="url(#isle-land)">
+            {GRASS_DARK.map(([cx, cy, rx, ry, s]) => (
+              <path key={s} d={blob(cx, cy, rx, ry, 8, s * 13, 0.08)} style={v("grass-dark")} />
+            ))}
+            {GRASS_LIGHT.map(([cx, cy, rx, ry, s]) => (
+              <path key={s} d={blob(cx, cy, rx, ry, 7, s * 13, 0.08)} style={v("grass-light")} />
+            ))}
+            {!land && <path d={MEADOW} {...S("grass-deep", 1)} />}
+          </g>
 
-        {/* The hill under the summit: a lighter rise with a darker front band. */}
-        <path d="M44 352C66 262 116 160 180 148C252 136 302 240 322 352C262 334 222 340 180 335C130 340 88 334 44 352Z" style={v("hill")} />
-        <path d="M44 352C88 334 130 342 180 336C222 342 262 334 322 352C262 344 222 350 180 345C130 350 88 344 44 352Z" style={v("grass-dark")} />
+          {/* The hill under the summit: a lighter rise with a darker front band. */}
+          <path d="M44 352C66 262 116 160 180 148C252 136 302 240 322 352C262 334 222 340 180 335C130 340 88 334 44 352Z" style={v("hill")} />
+          <path d="M44 352C88 334 130 342 180 336C222 342 262 334 322 352C262 344 222 350 180 345C130 350 88 344 44 352Z" style={v("grass-dark")} />
 
-        {/* River: sandy banks, the water, a few white ripples, a lily pad and reeds. */}
-        <path d={river} {...S("sand", 26)} />
-        <path d={river} {...S("river", 17)} />
-        <path d="M58 662c6-2 10-3 16-4M238 641c6-2 10-3 14-5M290 626c4-1.4 7-2.2 11-3M150 648c4 0.4 7 0.4 10 0" {...S("wave", 1.4, 0.9)} />
-        <ellipse cx="120" cy="645" rx="4" ry="2.4" {...F("tree")} />
-        <circle cx="121" cy="644" r="1.3" {...F("pink")} />
-        <ellipse cx="128" cy="647.4" rx="2.6" ry="1.5" {...F("tree-dark")} />
-        <path d="M300 612v-9M303 613v-12M306 612v-8" {...S("grass-deep", 1.6)} />
-        <path d="M303 601.4v-2.8" {...S("trunk", 2.2)} />
+          {/* River: sandy banks, the water, a few white ripples, a lily pad and reeds. */}
+          <path d={river} {...S("sand", 26)} />
+          <path d={river} {...S("river", 17)} />
+          <path d="M58 662c6-2 10-3 16-4M238 641c6-2 10-3 14-5M290 626c4-1.4 7-2.2 11-3M150 648c4 0.4 7 0.4 10 0" {...S("wave", 1.4, 0.9)} />
+          <ellipse cx="120" cy="645" rx="4" ry="2.4" {...F("tree")} />
+          <circle cx="121" cy="644" r="1.3" {...F("pink")} />
+          <ellipse cx="128" cy="647.4" rx="2.6" ry="1.5" {...F("tree-dark")} />
+          {!land && (
+            <g transform="translate(303 612)">
+              <Reeds />
+            </g>
+          )}
 
-        {/* Paths: a soft darker band under each, then the cream path, then a few pebbles. */}
-        <g transform="translate(0 1.4)">
+          {/* Paths: a soft darker band under each, then the cream path, then a few pebbles. */}
+          <g transform={land ? "translate(1.4 0)" : "translate(0 1.4)"}>
+            {allPaths.map((p, i) => (
+              <path key={`e${i}`} d={pathD(p)} {...S("grass-dark", i ? 9.6 : 14.2)} />
+            ))}
+            <path d={pathD(SUMMIT_PATH)} {...S("grass-dark", 12.4)} />
+          </g>
           {allPaths.map((p, i) => (
-            <path key={`e${i}`} d={pathD(p)} {...S("grass-dark", i ? 9.6 : 14.2)} />
+            <path key={`f${i}`} d={pathD(p)} {...S("path", i ? 9.6 : 14.2)} />
           ))}
-          <path d={pathD(SUMMIT_PATH)} {...S("grass-dark", 12.4)} />
-        </g>
-        {allPaths.map((p, i) => (
-          <path key={`f${i}`} d={pathD(p)} {...S("path", i ? 9.6 : 14.2)} />
-        ))}
-        <path d={pathD(SUMMIT_PATH)} {...S("path", 12.4)} />
-        <path d={PEBBLES} {...S("path-dark", 1.8)} />
-        {[260, 272, 284, 296, 308, 320].map((y) => (
-          <path key={y} d={`M174.4 ${y}q5.6 0.8 11.2 0`} {...S("path-dark", 1.2)} />
-        ))}
+          <path d={pathD(SUMMIT_PATH)} {...S("path", 12.4)} />
+          <path d={PEBBLES} {...S("path-dark", 1.8)} />
+          {[260, 272, 284, 296, 308, 320].map((y) => (
+            <path key={y} d={`M174.4 ${y}q5.6 0.8 11.2 0`} {...S("path-dark", 1.2)} />
+          ))}
 
-        {/* Bridge: planks, rails and posts. */}
-        <g transform={`translate(${BRIDGE.x + 1} ${BRIDGE.y + 2.4}) rotate(-79)`}>
-          <path d="M-21 -11h42v22h-42z" {...GROUND} />
-        </g>
-        <g transform={`translate(${BRIDGE.x} ${BRIDGE.y}) rotate(-79)`}>
-          <path d="M-20.5 -9h41v18h-41z" {...F("wood-dark")} />
-          {[-19.6, -14.6, -9.6, -4.6, 0.4, 5.4, 10.4, 15.4].map((x) => (
-            <path key={x} d={`M${x} -8.6h4.2v17.2h-4.2z`} {...F("wood")} />
+          {/* Bridge: planks, rails and posts. */}
+          <g transform={land ? `translate(${BRIDGE.x + 2.4} ${BRIDGE.y - 1}) rotate(-79)` : `translate(${BRIDGE.x + 1} ${BRIDGE.y + 2.4}) rotate(-79)`}>
+            <path d="M-21 -11h42v22h-42z" {...GROUND} />
+          </g>
+          <g transform={`translate(${BRIDGE.x} ${BRIDGE.y}) rotate(-79)`}>
+            <path d="M-20.5 -9h41v18h-41z" {...F("wood-dark")} />
+            {[-19.6, -14.6, -9.6, -4.6, 0.4, 5.4, 10.4, 15.4].map((x) => (
+              <path key={x} d={`M${x} -8.6h4.2v17.2h-4.2z`} {...F("wood")} />
+            ))}
+            <path d="M-22 -11h44v2.2h-44zM-22 8.8h44v2.2h-44z" {...F("wood-dark")} />
+            {[-21, 0, 21].map((x) => (
+              <g key={x}>
+                <circle cx={x} cy="-10" r="2.1" {...F("trunk")} />
+                <circle cx={x} cy="10" r="2.1" {...F("trunk")} />
+              </g>
+            ))}
+          </g>
+
+          {/* Dock: posts and planks. */}
+          {!land &&
+            [224, 250].map((x) => (
+              <g key={x} transform={`translate(${x} 1116)`}>
+                <DockPost />
+              </g>
+            ))}
+          <path d="M225 1058h24v52h-24z" {...F("wood-dark")} />
+          {[1058.6, 1064, 1069.4, 1074.8, 1080.2, 1085.6, 1091, 1096.4, 1101.8].map((y) => (
+            <path key={y} d={`M226 ${y}h22v4.4h-22z`} {...F("wood")} />
           ))}
-          <path d="M-22 -11h44v2.2h-44zM-22 8.8h44v2.2h-44z" {...F("wood-dark")} />
-          {[-21, 0, 21].map((x) => (
-            <g key={x}>
-              <circle cx={x} cy="-10" r="2.1" {...F("trunk")} />
-              <circle cx={x} cy="10" r="2.1" {...F("trunk")} />
+          <path d="M241 1058h7v52h-7z" {...SHADE} />
+          {!land && rocks}
+        </g>
+      </g>
+
+      {land ? (
+        <>
+          {/* The ground bits that stand up, upright on the turned ground. */}
+          <g pointerEvents="none">
+            {waves}
+            <path d={MEADOW_LAND} {...S("grass-deep", 1)} />
+            <g transform={at({ x: 303, y: 612 }, true)}>
+              <Reeds />
             </g>
-          ))}
-        </g>
-
-        {/* Dock: posts and planks. */}
-        {[224, 250].map((x) => (
-          <g key={x}>
-            <ellipse cx={x} cy="1116.4" rx="4.6" ry="1.6" {...S("wave", 1, 0.9)} />
-            <path d={`M${x - 1.6} 1116v-14h3.2v14z`} {...F("trunk")} />
-          </g>
-        ))}
-        <path d="M225 1058h24v52h-24z" {...F("wood-dark")} />
-        {[1058.6, 1064, 1069.4, 1074.8, 1080.2, 1085.6, 1091, 1096.4, 1101.8].map((y) => (
-          <path key={y} d={`M226 ${y}h22v4.4h-22z`} {...F("wood")} />
-        ))}
-        <path d="M241 1058h7v52h-7z" {...SHADE} />
-        <Rock x={300} y={1056} s={0.8} seed={3} />
-        <Rock x={60} y={1064} s={0.6} seed={5} />
-        <Rock x={262} y={646} s={0.5} seed={9} />
-      </g>
-
-      {/* Flower beds and a few tufts. */}
-      <g pointerEvents="none">
-        {FLOWERS.map(([x, y, c], i) => (
-          <Flower key={i} x={x} y={y} c={c} />
-        ))}
-        {TUFTS.map(([x, y], i) => (
-          <Grass key={i} x={x} y={y} />
-        ))}
-      </g>
-
-      {/* Trees and the bamboo grove. */}
-      {TREES.map(([x, y, k, s], i) => (
-        <Tree key={i} x={x} y={y} kind={k} s={s} />
-      ))}
-      {BAMBOO.map(([x, y], i) => (
-        <Tree key={`b${i}`} x={x} y={y} kind="bamboo" s={0.9} />
-      ))}
-
-      <g pointerEvents="none">
-        {LANTERN_POSTS.map((p, i) => (
-          <LanternPost key={i} {...p} />
-        ))}
-      </g>
-
-      {/* Buildings, drawn a little larger than their art. */}
-      {BUILDING_ART.map(([Art, k], i) => (
-        <g key={i} transform={`translate(${PLACES[i].at.x} ${PLACES[i].at.y})`}>
-          <g data-kind="building" data-stop={i}>
-            <g transform={`scale(${k})`}>
-              <Art />
+            {[224, 250].map((x) => (
+              <g key={x} transform={at({ x, y: 1116 }, true)}>
+                <DockPost />
+              </g>
+            ))}
+            {/* Short spurs of path from the door points to the doors. */}
+            <g transform="translate(0 1.4)">
+              {LAND_BUILDINGS.map((_, i) => {
+                const s = landSpur(i);
+                return s && <path key={i} d={pathD(s)} {...S("grass-dark", 9.6)} />;
+              })}
             </g>
-            <rect x="-58" y={-PLACES[i].height - 6} width="116" height={PLACES[i].height + 14} fill="transparent" />
+            {LAND_BUILDINGS.map((_, i) => {
+              const s = landSpur(i);
+              return s && <path key={i} d={pathD(s)} {...S("path", 9.6)} />;
+            })}
           </g>
-        </g>
-      ))}
-      <g transform={`translate(${HOSPITAL.x} ${HOSPITAL.y})`}>
-        <g data-kind="hospital">
-          <g transform={`scale(${HOSPITAL_SCALE})`}>
-            <Hospital />
+          {standing()}
+        </>
+      ) : (
+        <>
+          {/* Flower beds and a few tufts. */}
+          <g pointerEvents="none">
+            {flowers}
+            {tufts}
           </g>
-        </g>
-      </g>
-      <g transform={`translate(${PLACES[6].at.x} ${PLACES[6].at.y})`}>
-        <g data-kind="building" data-stop={6}>
-          <g transform={`scale(${ABODE_SCALE})`}>
-            <Abode open={lit >= LANTERNS.length} />
-          </g>
-          <rect x="-66" y="-64" width="132" height="74" fill="transparent" />
-        </g>
-      </g>
 
-      {/* Welcome arch on the way up to the Abode, with a small grey tiled top; always open. */}
-      <g transform={`translate(${GATE.x} ${GATE.y})`} pointerEvents="none">
-        <ellipse cx="-17" cy="0.8" rx="4" ry="1.1" {...GROUND} />
-        <ellipse cx="19" cy="0.8" rx="4" ry="1.1" {...GROUND} />
-        <path d="M-19.6 0v-29h3.2v29zM16.4 0v-29h3.2v29z" {...F("wall")} />
-        <path d="M-17.6 0v-29h1.2v29zM18.4 0v-29h1.2v29z" {...F("wall-shade")} />
-        <path d="M-21 0.6l0.4-3h5.2l0.4 3zM15 0.6l0.4-3h5.2l0.4 3z" {...F("stone-dark")} />
-        <path d="M-17 -25.6h34v3h-34z" {...F("door")} />
-        <path d="M-25 -28.6q2 1.2 5 1.2h40q3 0 5-1.2l-2.4-4.2c-8-1.6-37.2-1.6-45.2 0z" {...F("roof-grey")} />
-        <path d="M-20 -27.4h40v1.6h-40z" {...F("roof-dark")} />
-        <path d={wavy(-18, 18, -31, 4, 0.9)} {...S("tile", 1)} />
-      </g>
-      {/* One lantern per stamp along the path up; each stamp lights one. */}
-      {LANTERNS.map((p, i) => (
-        <PathLantern key={i} x={p.x} y={p.y} lit={i < lit} />
-      ))}
+          {/* Trees and the bamboo grove. */}
+          {trees}
+          {bamboo}
+
+          <g pointerEvents="none">{posts}</g>
+
+          {/* Buildings, drawn a little larger than their art. */}
+          {buildings}
+          {gate}
+          {/* One lantern per stamp along the path up; each stamp lights one. */}
+          {lamps}
+        </>
+      )}
     </>
   );
 });
@@ -1150,19 +1355,30 @@ function Cloud({ x, y, s = 1, delay }: { x: number; y: number; s?: number; delay
   );
 }
 
-export function Clouds() {
+export function Clouds({ land = false }: { land?: boolean }) {
+  // On a computer the clouds drift over the sea above and below the island, spread along it.
   return (
     <g pointerEvents="none">
-      <Cloud x={40} y={40} delay={0} />
-      <Cloud x={220} y={120} s={0.8} delay={-16} />
-      <Cloud x={120} y={640} s={0.7} delay={-30} />
+      {land ? (
+        <>
+          <Cloud x={120} y={22} delay={0} />
+          <Cloud x={560} y={346} s={0.8} delay={-16} />
+          <Cloud x={900} y={20} s={0.7} delay={-30} />
+        </>
+      ) : (
+        <>
+          <Cloud x={40} y={40} delay={0} />
+          <Cloud x={220} y={120} s={0.8} delay={-16} />
+          <Cloud x={120} y={640} s={0.7} delay={-30} />
+        </>
+      )}
     </g>
   );
 }
 
-export function Boat() {
+export function Boat({ land = false }: { land?: boolean }) {
   return (
-    <g transform="translate(300 1090)">
+    <g transform={at({ x: 300, y: 1090 }, land)}>
       <g className="isle-boat" data-kind="boat" style={{ pointerEvents: "auto" }}>
         <path d="M-0.8 0v-26h1.6v26z" {...F("trunk")} />
         <path d="M2 -24c5 6 10 13 14 21h-14z" fill={WHITE} />
@@ -1175,14 +1391,17 @@ export function Boat() {
 }
 
 /** Small moving life: smoke, steam, gulls, butterflies and a jumping fish. */
-export const Critters = memo(function Critters() {
+export const Critters = memo(function Critters({ land = false }: { land?: boolean }) {
   return (
     <g pointerEvents="none">
       {/* Smoke from the workshop chimney and steam from the kitchen. */}
       {[
-        [289, 515],
-        [241.5, 786],
-      ].map(([x, y], i) => (
+        [1, 25, -75],
+        [4, -20.5, -84],
+      ].map(([b, dx, dy]) => {
+        const { x, y } = buildingView(b, land);
+        return [x + dx, y + dy];
+      }).map(([x, y], i) => (
         <g key={i}>
           <circle cx={x} cy={y} r="3.4" fill={WHITE} fillOpacity={0.95} className="isle-smoke" />
           <circle cx={x + 4} cy={y - 7} r="2.6" fill={WHITE} fillOpacity={0.95} className="isle-smoke" style={{ animationDelay: "1s" }} />
@@ -1193,7 +1412,7 @@ export const Critters = memo(function Critters() {
         [26, 520, -6],
         [334, 800, -12],
       ].map(([x, y, d], i) => (
-        <g key={i} transform={`translate(${x} ${y})`}>
+        <g key={i} transform={at({ x, y }, land)}>
           <g className="isle-gull" style={{ animationDelay: `${d}s` }}>
             <g data-kind="critter" data-critter="gull" style={{ pointerEvents: "auto" }}>
               <circle r="10" fill="transparent" />
@@ -1207,7 +1426,7 @@ export const Critters = memo(function Critters() {
         [260, 720, "var(--isle-yellow)", -2],
         [120, 420, "var(--isle-blue)", -4],
       ].map(([x, y, c, d], i) => (
-        <g key={i} transform={`translate(${x} ${y})`}>
+        <g key={i} transform={at({ x: x as number, y: y as number }, land)}>
           <g className="isle-fly" style={{ animationDelay: `${d}s` }}>
             <g data-kind="critter" data-critter="butterfly" style={{ pointerEvents: "auto" }}>
               <circle r="10" fill="transparent" />
@@ -1218,7 +1437,7 @@ export const Critters = memo(function Critters() {
           </g>
         </g>
       ))}
-      <g transform="translate(120 1106)">
+      <g transform={at({ x: 120, y: 1106 }, land)}>
         <g className="isle-fish">
           <path d="M-5 0c3-4 8-4 10 0c-2 4-7 4-10 0zM-5 0l-4-3v6z" {...F("coral")} />
           <circle cx="2.4" cy="-0.6" r="0.8" {...F("ink")} />
@@ -1391,24 +1610,25 @@ const STARS: [number, number, number][] = [
  * stars come out over the sea and the street lanterns glow. Mono mode skips
  * the wash so contrast stays as it is.
  */
-export function DayLight({ phase, mono, lit }: { phase: DayPhase; mono: boolean; lit: number }) {
+export function DayLight({ phase, mono, lit, land = false }: { phase: DayPhase; mono: boolean; lit: number; land?: boolean }) {
   const tint = TINT[phase];
   const dark = phase === "night" || phase === "dusk";
+  const { w, h } = viewSize(land);
   return (
     <g pointerEvents="none">
-      {tint && !mono && <rect width={MAP_W} height={MAP_H} fill={tint.fill} opacity={tint.opacity} />}
+      {tint && !mono && <rect width={w} height={h} fill={tint.fill} opacity={tint.opacity} />}
       {phase === "night" &&
         STARS.map(([x, y, d], i) => (
-          <g key={i} transform={`translate(${x} ${y})`}>
+          <g key={i} transform={at({ x, y }, land)}>
             <path d="M0 -3.4v6.8M-3.4 0h6.8" stroke="#fffff3" strokeWidth={1.2} strokeLinecap="round" className="isle-twinkle" style={{ animationDelay: `${d}s` }} />
           </g>
         ))}
       {dark &&
-        LANTERN_POSTS.map((p, i) => (
+        LANTERN_POSTS.map((_, i) => lanternPostView(i, land)).map((p, i) => (
           <circle key={i} cx={p.x + 7} cy={p.y - 17} r={phase === "night" ? 10 : 7} fill="#ffe7a8" opacity={0.45} className="isle-glow" style={{ animationDelay: `${-i * 0.5}s` }} />
         ))}
       {dark &&
-        LANTERNS.slice(0, lit).map((p, i) => (
+        LANTERNS.slice(0, lit).map((_, i) => lanternView(i, land)).map((p, i) => (
           <circle key={`l${i}`} cx={p.x} cy={p.y - 15} r="11" fill="#ffe7a8" opacity={0.4} className="isle-glow" style={{ animationDelay: `${-i * 0.4}s` }} />
         ))}
     </g>
@@ -1416,9 +1636,9 @@ export function DayLight({ phase, mono, lit }: { phase: DayPhase; mono: boolean;
 }
 
 /** A newly lit path lantern: a warm glow that swells a few times. */
-export function LanternFlare({ index }: { index: number }) {
-  const p = LANTERNS[index];
-  if (!p) return null;
+export function LanternFlare({ index, land = false }: { index: number; land?: boolean }) {
+  if (!LANTERNS[index]) return null;
+  const p = lanternView(index, land);
   return (
     <g transform={`translate(${p.x} ${p.y - 15})`} pointerEvents="none">
       <circle r="10" fill="#fff1b8" className="isle-flare" />
@@ -1560,32 +1780,38 @@ export const Villagers = memo(function Villagers({
   where,
   hold,
   asking = [],
+  land = false,
 }: {
   where: MutableRefObject<Point[]>;
   hold: MutableRefObject<number | null>;
   /** Villagers with an errand to ask about get a small bubble overhead. */
   asking?: number[];
+  /** Drawn in the computer view (the island on its side). */
+  land?: boolean;
 }) {
   const nodes = useRef<(SVGGElement | null)[]>([]);
   const sizes = useRef<(SVGGElement | null)[]>([]);
   const bodies = useRef<(SVGGElement | null)[]>([]);
+  /** Where each one is on its route; kept when the view changes. */
+  const walkers = useRef<{ at: Point; next: number; dir: 1 | -1; wait: number; face: 1 | -1; moving: boolean }[] | null>(null);
 
   useEffect(() => {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const state = VILLAGERS.map((vl, i) => ({
+    const state = (walkers.current ??= VILLAGERS.map((vl, i) => ({
       at: { ...vl.route[startAt(i)] },
       next: startAt(i) + 1,
       dir: 1 as 1 | -1,
       wait: Math.random() * 2,
       face: 1 as 1 | -1,
       moving: false,
-    }));
+    })));
     const draw = (i: number) => {
       const s = state[i];
       const vl = VILLAGERS[i];
       where.current[i] = s.at;
       const k = vl.scale * MAP_CHAR_SCALE;
-      nodes.current[i]?.setAttribute("transform", `translate(${s.at.x.toFixed(1)} ${s.at.y.toFixed(1)})`);
+      const p = toView(s.at, land);
+      nodes.current[i]?.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
       sizes.current[i]?.setAttribute("transform", `scale(${(k * s.face).toFixed(3)} ${k.toFixed(3)})`);
       bodies.current[i]?.classList.toggle("isle-stroll", s.moving);
     };
@@ -1617,7 +1843,9 @@ export const Villagers = memo(function Villagers({
         const dy = goal.y - s.at.y;
         const dist = Math.hypot(dx, dy);
         const stride = vl.speed * dt;
-        if (Math.abs(dx) > 0.3) s.face = dx > 0 ? 1 : -1;
+        // Face the way they walk on screen.
+        const across = land ? -dy : dx;
+        if (Math.abs(across) > 0.3) s.face = across > 0 ? 1 : -1;
         s.moving = true;
         if (dist <= stride) {
           s.at = { ...goal };
@@ -1635,7 +1863,7 @@ export const Villagers = memo(function Villagers({
       raf = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(raf);
-  }, [where, hold]);
+  }, [where, hold, land]);
 
   return (
     <g>
@@ -1643,7 +1871,7 @@ export const Villagers = memo(function Villagers({
         const p = vl.route[startAt(i)];
         const k = vl.scale * MAP_CHAR_SCALE;
         return (
-          <g key={i} ref={(el) => void (nodes.current[i] = el)} transform={`translate(${p.x} ${p.y})`}>
+          <g key={i} ref={(el) => void (nodes.current[i] = el)} transform={at(p, land)}>
             <g data-kind="villager" data-villager={i} style={{ pointerEvents: "auto" }}>
               <circle cx="0" cy="-16" r="23" fill="transparent" />
               <g ref={(el) => void (sizes.current[i] = el)} transform={`scale(${k} ${k})`}>
