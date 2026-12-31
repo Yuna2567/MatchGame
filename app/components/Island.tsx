@@ -2424,7 +2424,7 @@ export default function Island() {
             ))}
             <g transform={place(cinemaAt(land))}>
               <Cinema />
-              {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={land ? 13 : -49 - 17 * tagK} />}
+              {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={-49 - 17 * tagK} />}
             </g>
             <g transform={place(wordsAt(land))}>
               <WordBox />

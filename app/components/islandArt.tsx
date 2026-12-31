@@ -378,22 +378,6 @@ function Win({ x, y, w, h, bars = true }: { x: number; y: number; w: number; h: 
   );
 }
 
-/** A door with a rounded top, a shady right half and a small knob. */
-function Door({ x, w, h, fill = "door", double = false }: { x: number; w: number; h: number; fill?: string; double?: boolean }) {
-  const r = w / 2;
-  return (
-    <g>
-      <path d={`M${x} 0v${-(h - r)}a${r} ${r} 0 0 1 ${w} 0v${h - r}z`} {...F(fill)} />
-      <path d={`M${x + r} ${-h}a${r} ${r} 0 0 1 ${r} ${r}v${h - r}h${-r}z`} {...SHADE} />
-      {double ? (
-        <path d={`M${x + r - 2.4} ${-h * 0.42}h1.4M${x + r + 1} ${-h * 0.42}h1.4`} {...S("yellow", 1.3)} />
-      ) : (
-        <circle cx={x + w * 0.78} cy={-h * 0.42} r="1" {...F("yellow")} />
-      )}
-    </g>
-  );
-}
-
 const POT_LEAVES = blob(0, -9.4, 4.8, 4.2, 6, 21, 0.18);
 
 /** A potted shrub standing on the ground at (x, 0). */
@@ -724,43 +708,66 @@ function Station() {
   );
 }
 
-/** 竹林小屋: a hut on short stilts, with bamboo walls and a tall thatched roof. */
+/**
+ * 竹林小屋, after Taiwan's old 竹管厝: whitewashed walls showing their bamboo
+ * frame, a low thatched roof held down by poles, a pair of plank doors,
+ * barred windows, and a bench by the wall.
+ */
 function BambooHut() {
+  const post = (x: number) => (
+    <g key={x}>
+      <path d={`M${x - 1.3} -2.6v-25h2.6v25z`} {...F("bamboo")} />
+      <path d={`M${x - 1.6} -10.6h3.2v1h-3.2zM${x - 1.6} -19.4h3.2v1h-3.2z`} {...F("bamboo-dark")} />
+    </g>
+  );
+  const tube = (x: number, y: number, h: number) => (
+    <g key={x} transform={`translate(${x} ${y})`}>
+      <rect x="-3" y={-h} width="6" height={h} rx="1.1" {...F("tree")} />
+      <path d={`M0.8 ${-h}h2.2v${h}h-2.2z`} {...SHADE} />
+      <path d={`M-3 ${-h / 2}h6v1h-6z`} {...F("tree-dark")} />
+      <path d={`M-1.3 ${1.6 - h}h2.6v1h-2.6z`} {...F("ink")} />
+    </g>
+  );
   return (
     <g>
-      <Shadow rx={40} cx={0} />
-      {/* Stilts and the deck. */}
-      {[-26, -6, 20].map((x) => (
-        <path key={x} d={`M${x - 1.2} 0v-9h2.4v9z`} {...F("wood-dark")} />
+      <Shadow rx={40} cx={-2} />
+      {/* A low stone footing. */}
+      <path d="M-33 0v-3h62v3z" {...F("stone-dark")} />
+      <path d="M-9 1.6v-2.4h14v2.4z" {...F("stone")} />
+      {/* Whitewashed wall in its bamboo frame. */}
+      <path d="M-31 -3v-25h58v25z" {...F("wall")} />
+      <path d="M-31 -28h58v4.6h-58z" {...SHADE} />
+      <path d="M-31 -9.6h20v1.6h-20zM7 -9.6h20v1.6h-20z" {...F("bamboo")} />
+      {[-30, -11.4, 7.4, 26].map(post)}
+      {/* A pair of plank doors under a lintel. */}
+      <path d="M-9.4 -2.8v-19.6h14.8v19.6z" {...F("trunk")} />
+      <path d="M-8.2 -2.8v-18.2h5.8v18.2zM-1.6 -2.8v-18.2h5.8v18.2z" {...F("wood-dark")} />
+      <path d="M-5.3 -20.4v17M1.3 -20.4v17" {...S("trunk", 0.6, 0.7)} />
+      <circle cx="-3.5" cy="-11.4" r="0.7" {...F("ink")} />
+      <circle cx="-0.5" cy="-11.4" r="0.7" {...F("ink")} />
+      {/* Barred wooden windows. */}
+      {[-26, 11.4].map((x) => (
+        <g key={x}>
+          <path d={`M${x} -21.8h11v9.6h-11z`} {...F("wood-dark")} />
+          <path d={`M${x + 1.2} -20.6h8.6v7.2h-8.6z`} {...F("window")} />
+          <path d={[3.2, 5.5, 7.8].map((d) => `M${x + d} -20.6v7.2`).join("")} {...S("wood-dark", 0.9)} />
+        </g>
       ))}
-      <path d="M-30 -6v-3.4h56v3.4z" {...F("wood")} />
-      <path d="M-30 -6v-1.2h56v1.2z" {...F("wood-dark")} />
-      {/* Ladder up to the door. */}
-      <path d="M-5 1v-9M5 1v-9" {...S("wood-dark", 1.3)} />
-      <path d="M-5 -2h10M-5 -5.4h10" {...S("wood-dark", 1)} />
-      {/* Bamboo walls. */}
-      <path d="M-24 -9.4v-23.6h44v23.6z" {...F("bamboo")} />
-      <path d={[-20, -16, -12, -8, 8, 12, 16].map((x) => `M${x} -33v23.6`).join("")} {...S("bamboo-dark", 0.8)} />
-      <path d="M-24 -22h44v1.6h-44z" {...F("bamboo-dark")} />
-      <path d="M-24 -33h44v4h-44z" {...SHADE} />
-      <g transform="translate(0 -9.4)">
-        <Door x={-6} w={12} h={17} fill="door" />
-      </g>
-      <Win x={9} y={-28} w={8} h={8} />
-      <Win x={-20} y={-28} w={8} h={8} />
-      {/* Tall thatched roof with two rows of straw, a scalloped edge and the tied ridge. */}
-      <path d="M-37 -30H31L13 -64H-19z" {...F("beige")} />
-      <path d="M-3 -64H13L31 -30H-3z" {...SHADE} opacity={0.6} />
-      <path d="M-31.4 -40.6H25.4M-25.6 -51.6H19.6" {...S("beige-dark", 1.4)} />
-      <path d={scallops(-37, 31, -30.4, 3.4)} {...F("beige-dark")} />
-      <path d="M-21 -63v-3.6h36v3.6z" {...F("wood-dark")} />
-      {/* A big bamboo coin tube by the hut. */}
-      <g transform="translate(-37 0)">
-        <ellipse cx="0.6" cy="0.4" rx="5" ry="1.2" {...GROUND} />
-        <rect x="-4" y="-16" width="8" height="16" rx="1.4" {...F("tree")} />
-        <path d="M1 -16h3v16h-3z" {...SHADE} />
-        <path d="M-4 -8.6h8v1.2h-8z" {...F("tree-dark")} />
-        <path d="M-1.6 -14.2h3.2v1.2h-3.2z" {...F("ink")} />
+      {/* Low thatched roof: the straw in layers, two poles laid across, a rounded ridge. */}
+      <path d="M-40 -25.6Q-31 -33 -27 -46.5H23Q27 -33 36 -25.6z" {...F("beige")} />
+      <path d={scallops(-40, 36, -26, 3.8)} {...F("beige-dark")} />
+      <path d="M-20 -44l-4 9M-10 -44l-2 7M2 -44v8M13 -44l2 7M20 -43l3 8M-29 -33l-3 4M-17 -33l-2 4.5M-5 -33v4.5M8 -33l1 4.5M20 -33l2 4.5" {...S("beige-dark", 0.9, 0.8)} />
+      <path d="M-29.4 -38.6H25.4M-34.4 -31H30.4" {...S("bamboo-dark", 1.5)} />
+      <path d="M-29.5 -44.6q-1 -4.4 3.5 -4.4h48q4.5 0 3.5 4.4z" {...F("wood-dark")} />
+      <path d="M-20 -49v4.4M-6 -49v4.4M8 -49v4.4M20 -49v4.4" {...S("bamboo", 1.2)} />
+      {/* Coin tubes waiting on a bench, and a big one at the corner. */}
+      <path d="M11 1v-5M23 1v-5" {...S("trunk", 1.3)} />
+      <path d="M9 -5.4h16v1.8h-16z" {...F("wood")} />
+      {tube(13, -5.4, 9)}
+      {tube(20.6, -5.4, 9)}
+      <g transform="translate(-37 1) scale(1.25)">
+        <ellipse cx="0.4" cy="0.3" rx="4" ry="1" {...GROUND} />
+        {tube(0, 0, 13)}
       </g>
     </g>
   );
@@ -918,7 +925,7 @@ function CareCentre() {
  * roof with lifted eaves, a gabled porch edged in dark red on four white
  * columns, dark red doors, wooden shutters, low red railings and small pines.
  */
-/** Once every lantern is lit the lamps inside are on: warm windows and doorway, two lit lanterns on the porch. */
+/** Once every lantern is lit the lamps are on: warm windows and two lit lanterns on the porch. The walls keep their own grey. */
 function Abode({ open }: { open: boolean }) {
   return (
     <g>
@@ -957,7 +964,7 @@ function Abode({ open }: { open: boolean }) {
       <circle cx="2.6" cy="-54.4" r="1.3" {...F("abode-ridge")} />
       <circle cx="0" cy="-56.6" r="1.4" {...F("abode-ridge")} />
       {/* Inside the porch: the wall in shade, the door and a bell-shaped relief on each side. */}
-      <path d="M-25 -4v-19.8h50v19.8z" {...F(open ? "lamp-wall" : "granite-dark")} />
+      <path d="M-25 -4v-19.8h50v19.8z" {...F("granite-dark")} />
       <path d="M-6.4 -4v-17h12.8v17z" {...F("maroon")} />
       <path d="M0 -4v-17M-6.4 -15.4h12.8M-6.4 -9.6h12.8" {...S("shutter", 0.7, 0.8)} />
       {[-1, 1].map((k) => (
@@ -1053,7 +1060,7 @@ export const PLACES: Place[] = [
   { at: { x: 372, y: 322 }, height: 66 }, // 靜思書軒
   { at: { x: 124, y: 812 }, height: 50 }, // 大愛屋
   { at: { x: 138, y: 696 }, height: 54 }, // 環保站
-  { at: { x: 368, y: 486 }, height: 84 }, // 竹林小屋
+  { at: { x: 368, y: 486 }, height: 70 }, // 竹林小屋
   { at: { x: 372, y: 742 }, height: 72 }, // 香積廚房
   { at: { x: 344, y: 856 }, height: 50 }, // 物資倉庫
   { at: { x: 250, y: 140 }, height: 70 }, // 靜思精舍
