@@ -143,8 +143,8 @@ export const questById = (id: QuestId) => QUESTS.find((q) => q.id === id)!;
 export const GLASSES_AT: Spot = { x: 152, y: 566 };
 /** The round tree south-west of the bridge (TREES[KITE_TREE_INDEX] in islandArt). */
 export const KITE_TREE: Spot = { x: 212, y: 664 };
-export const KITE_IN_TREE: Spot = { x: 216, y: 638 };
-export const KITE_DOWN: Spot = { x: 232, y: 676 };
+export const KITE_IN_TREE: Spot = { x: 208, y: 640 };
+export const KITE_DOWN: Spot = { x: 229, y: 690 };
 export const LITTER_AT: Spot[] = [
   { x: 208, y: 424 },
   { x: 284, y: 672 },

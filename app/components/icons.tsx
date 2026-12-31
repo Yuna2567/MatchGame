@@ -393,19 +393,15 @@ const DRAW: Record<TileType, (p: Pal) => ReactNode> = {
     );
   },
 
-  // 平安健康: a first-aid box with a heart on the lid.
+  // 平安健康: an apple (蘋果, for 平安) with a leaf and a heart.
   ripple: ({ m, a, n }) => (
     <>
-      <path d="M23.5 19v-4.5a3.5 3.5 0 0 1 3.5-3.5h10a3.5 3.5 0 0 1 3.5 3.5V19" stroke={m[1]} strokeWidth={4} fill="none" />
-      <rect x={7} y={18} width={50} height={39} rx={8} fill={m[0]} />
-      <path d="M7 47h50v2a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8z" fill={m[1]} />
-      <rect x={7} y={26} width={50} height={2.6} fill={m[1]} />
-      <rect x={12} y={21} width={15} height={2.4} rx={1.2} fill={m[2]} />
-      <rect x={14} y={27} width={6} height={3.5} rx={1} fill={n.metalS} />
-      <rect x={44} y={27} width={6} height={3.5} rx={1} fill={n.metalS} />
-      <circle cx={32} cy={39} r={9.5} fill={n.paper} />
-      <path d="M41.2 41.5a9.5 9.5 0 0 1-15.8 4.3a11 11 0 0 0 15.8-4.3z" fill={n.paperS} />
-      <Heart x={32} y={38.8} s={5.4} t={a} />
+      <path d="M32 19C31 13 33 9 37 6" stroke={n.metalS} strokeWidth={3.2} strokeLinecap="round" fill="none" />
+      <path d="M36 14C39 6 48 4 55 7C52 15 44 18 36 14z" fill={m[1]} />
+      <path d="M32 20C24 13 7 15 7 34C7 48 17 60 25 60C28 60 30 58.5 32 58.5S36 60 39 60C47 60 57 48 57 34C57 15 40 13 32 20z" fill={m[0]} />
+      <path d="M50 19.5C54.5 22.5 57 27 57 34C57 48 47 60 39 60C36 60 34 58.5 32 58.5C45 55 53 40 50 19.5z" fill={m[1]} />
+      <path d="M14 35C13.5 28 16 23.5 21 22" stroke={m[2]} strokeWidth={3.4} strokeLinecap="round" fill="none" />
+      <Heart x={31} y={39} s={9} t={a} />
     </>
   ),
 
@@ -455,24 +451,19 @@ const DRAW: Record<TileType, (p: Pal) => ReactNode> = {
     );
   },
 
-  // 璀璨奪目: a syringe, with a little sparkle.
+  // 璀璨奪目: a cut gem catching the light, with two sparkles.
   gift: ({ m, a, n }) => (
     <>
-      <g transform="rotate(-45 32 32)">
-        <rect x={46} y={31} width={15} height={2} rx={1} fill={n.metalS} />
-        <rect x={42} y={28.5} width={6} height={7} rx={1.5} fill={n.metal} />
-        <rect x={5} y={30} width={13} height={4} fill={n.metal} />
-        <rect x={2} y={23.5} width={5} height={17} rx={2.5} fill={m[1]} />
-        <rect x={14} y={20} width={3.5} height={24} rx={1.75} fill={n.metalS} />
-        <rect x={16} y={24} width={28} height={16} rx={4} fill={n.paper} />
-        <path d="M16 35h28v1a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4z" fill={n.paperS} />
-        <rect x={27} y={27} width={15.5} height={10} rx={2.2} fill={m[0]} />
-        <path d="M27 33.5h15.5v1.3a2.2 2.2 0 0 1-2.2 2.2h-11.1a2.2 2.2 0 0 1-2.2-2.2z" fill={m[1]} />
-        <path d="M23 24v4M28 24v3M33 24v4M38 24v3" stroke={m[1]} strokeWidth={1.4} strokeLinecap="round" />
-        <rect x={19} y={27} width={6} height={2} rx={1} fill={m[2]} />
-      </g>
-      <Sparkle x={50} y={14} r={6} fill={a[0]} />
-      <Sparkle x={58} y={25} r={3} fill={a[2]} />
+      <path d="M17 20h28l12 14L31 60L5 34z" fill={m[0]} strokeLinejoin="round" stroke={m[0]} strokeWidth={3} />
+      {/* Facets: the crown on top, then the point, light on the left. */}
+      <path d="M17 20h14l-10 14H5z" fill={m[2]} />
+      <path d="M31 20l10 14H21z" fill={n.paper} />
+      <path d="M45 20l12 14H41L31 20z" fill={m[0]} />
+      <path d="M5 34h16l10 26z" fill={m[0]} />
+      <path d="M21 34h20L31 60z" fill={m[2]} />
+      <path d="M41 34h16L31 60z" fill={m[1]} />
+      <Sparkle x={53} y={12} r={8} fill={a[2]} />
+      <Sparkle x={10} y={12} r={4.5} fill={a[0]} />
     </>
   ),
 

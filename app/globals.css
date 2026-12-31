@@ -12,6 +12,9 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* The games switch off text selection; Safari then refuses typing in text boxes too. */
+input, textarea { -webkit-user-select: text; user-select: text; }
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
@@ -627,6 +630,14 @@ body {
   60% { transform: rotate(-4deg); }
   80% { transform: rotate(2deg); }
 }
+/* The kite drifting down from the tree, side to side. */
+.isle-kite-fall { animation: isle-kite-fall 1.5s ease-in-out; }
+@keyframes isle-kite-fall {
+  0% { transform: translate(var(--fx), var(--fy)); }
+  30% { transform: translate(calc(var(--fx) * 0.75 + 11px), calc(var(--fy) * 0.7)); }
+  62% { transform: translate(calc(var(--fx) * 0.4 - 9px), calc(var(--fy) * 0.32)); }
+  100% { transform: translate(0, 0); }
+}
 .isle-boat { animation: isle-boat 3s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 @keyframes isle-boat { from { transform: rotate(-3deg); } to { transform: rotate(3deg) translateY(1px); } }
 .isle-boat-rock { animation: isle-boat-rock 0.7s ease-in-out; transform-origin: 50% 100%; }
@@ -654,7 +665,7 @@ body {
 .stamp-pop { animation: bubble-pop 0.35s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
-  .isle-cloud, .isle-shake, .isle-boat, .isle-boat-rock, .isle-lantern, .isle-wish, .isle-smoke,
+  .isle-cloud, .isle-shake, .isle-kite-fall, .isle-boat, .isle-boat-rock, .isle-lantern, .isle-wish, .isle-smoke,
   .isle-glow, .isle-bag, .isle-bounce, .sheet-in, .bubble-pop, .stamp-slam, .stamp-pop { animation: none; }
 }
 

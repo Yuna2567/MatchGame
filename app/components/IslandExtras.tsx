@@ -70,7 +70,7 @@ export function CinemaSheet({ daily, onPoints, onClose }: { daily: Daily; onPoin
       ) : (
         <>
           <div className={`mt-4 flex items-center gap-3 p-3 ${noteBox}`}>
-            <svg viewBox="-29 -40 58 46" className="h-20 shrink-0" aria-hidden="true">
+            <svg viewBox="-31 -50 62 62" className="h-24 shrink-0" aria-hidden="true">
               <Cinema />
             </svg>
             <p className="text-[16px] leading-relaxed text-(--hd-navy)">
@@ -290,7 +290,7 @@ const TOUR: { title: string; body: string; art: ReactNode }[] = [
     body: "露天電影院可以看慈濟的影片，走到紅屋頂的小攤子可以抽一張靜思語。長照據點可以陪長輩動一動。",
     art: scene(
       <>
-        <g transform="translate(-32 8) scale(1.7)">
+        <g transform="translate(-34 4) scale(1.6)">
           <Cinema />
         </g>
         <g transform="translate(58 10) scale(1.25)">

@@ -77,6 +77,7 @@ import {
   PlayerTag,
   QuestArt,
   QuestItem,
+  StuckKite,
   RIVER,
   RoleTag,
   TRUNK,
@@ -85,8 +86,8 @@ import {
   Villagers,
   at,
   buildingView,
-  CINEMA,
   Cinema,
+  cinemaAt,
   WordBox,
   wordsAt,
   doorOf,
@@ -188,7 +189,7 @@ const siteName = (i: number) => (i === SUMMIT ? "靜思精舍" : i >= EXTRA_BASE
 /** Where to stand to use the 大竹筒. */
 const GIVING_SPOT: Point = { x: GIVING.x + 2, y: GIVING.y + 10 };
 /** Where to stand for the cinema and the 靜思語 stand. */
-const CINEMA_SPOT: Point = { x: CINEMA.x, y: CINEMA.y + 14 };
+const cinemaSpot = (land: boolean): Point => ({ x: cinemaAt(land).x, y: cinemaAt(land).y + 14 });
 const CINEMA_TAG: RoleTagStyle = { text: "露天電影院", bg: "var(--tc-navy)", fg: "#ffffff" };
 const GIVE_AMOUNTS = [10, 30, 50, 100];
 
@@ -1680,7 +1681,7 @@ export default function Island() {
       writeSession(POS_KEY, JSON.stringify(end));
       if (stop === null) return;
       if (stop === "giving" || stop === "guide" || stop === "cinema" || stop === "words") return setSheet(stop);
-      if (stop === "kite-tree") return shakeRef.current();
+      if (stop === "kite-tree") return say("就是這棵樹，搖一搖！");
       if (typeof stop === "object") {
         if ("pick" in stop) return pickUp(stop.pick);
         if (questHold.current) {
@@ -1703,12 +1704,11 @@ export default function Island() {
         setSheet("abode");
       } else setPrompt(stop);
     },
-    [card, completeQuest, pickUp, play, quest, summitOpen]
+    [card, completeQuest, pickUp, play, quest, say, summitOpen]
   );
 
-  /** The latest talkNow() and shakeTree(), for what happens once the player has walked over. */
+  /** The latest talkNow(), for what happens once the player has walked over. */
   const talkRef = useRef<(i: number) => void>(() => {});
-  const shakeRef = useRef<() => void>(() => {});
 
   // The walk loop reads the latest arrive() through a ref, so progress changes
   // mid-walk (an errand step, say) don't restart the walk from its first point.
@@ -1836,7 +1836,7 @@ export default function Island() {
   );
 
   const goTo = (stop: number | "giving" | "guide" | "cinema" | "words" | "kite-tree") => {
-    const spot = stop === "giving" ? GIVING_SPOT : stop === "cinema" ? CINEMA_SPOT : stop === "words" ? wordsSpot(land) : stop === "guide" ? beside(guideAt(land), 15, 5) : stop === "kite-tree" ? beside(KITE_TREE, 14, 13) : DOORS[stop];
+    const spot = stop === "giving" ? GIVING_SPOT : stop === "cinema" ? cinemaSpot(land) : stop === "words" ? wordsSpot(land) : stop === "guide" ? beside(guideAt(land), 15, 5) : stop === "kite-tree" ? beside(KITE_TREE, 27, 4) : DOORS[stop];
     if (Math.hypot(spot.x - where.x, spot.y - where.y) < 6 && !walk) return arrive(posRef.current, stop);
     walkTo(spot, stop);
   };
@@ -1918,25 +1918,40 @@ export default function Island() {
     later(() => el.classList.remove(cls), 800);
   };
 
-  /** Standing under the kite tree, close enough to shake it. */
+  /** Standing by the kite tree, close enough to shake it. */
   const nearKiteTree = (p: Point) => {
-    const under = beside(KITE_TREE, 0, 10);
+    const under = beside(KITE_TREE, 8, 6);
     return Math.hypot(under.x - p.x, under.y - p.y) < 34;
   };
 
+  const questLive = useRef(quest);
+  useEffect(() => {
+    questLive.current = quest;
+  }, [quest]);
+  const kiteInTree = beside(KITE_TREE, KITE_IN_TREE.x - KITE_TREE.x, KITE_IN_TREE.y - KITE_TREE.y);
+  /** Beside the tree with the kite still up there: the buttons say 「搖一搖」. */
+  const canShake = quest?.id === "kite" && !quest.got.includes("kite-down") && !walk && nearKiteTree(where);
+
   /** One shake of the tree the kite is stuck in; after a few, it drops. */
   const shakeTree = () => {
-    const el = mapRef.current?.querySelector('[data-item="kite-tree"]');
-    if (!el) return;
     if (quest?.id !== "kite" || quest.got.includes("kite-down")) return;
-    poke(el, "isle-shake");
-    spawn("leaf", beside(KITE_TREE, -4, -24), 1500);
+    // Tree and kite rock together.
+    mapRef.current?.querySelectorAll('[data-item="kite-tree"], [data-kite-tree]').forEach((el) => poke(el, "isle-shake"));
+    spawn("leaf", beside(KITE_TREE, 4, -18), 1500);
     kiteShakes.current += 1;
     if (kiteShakes.current >= KITE_SHAKES) {
-      kiteShakes.current = 0;
-      setQuest({ ...quest, got: [...quest.got, "kite-down"] });
-      play(sound.match);
-      say("風箏掉下來了！");
+      // Lets the tree finish rocking first; until then more shakes do nothing.
+      if (kiteShakes.current > KITE_SHAKES) return;
+      play(sound.click);
+      later(() => {
+        kiteShakes.current = 0;
+        // Given up in the meantime: nothing to drop.
+        const now = questLive.current;
+        if (now?.id !== "kite" || now.got.includes("kite-down")) return;
+        setQuest({ ...now, got: [...now.got, "kite-down"] });
+        play(sound.match);
+        say("風箏掉下來了！");
+      }, 450);
     } else {
       play(sound.click);
       say(kiteShakes.current === 1 ? "風箏動了一下……" : "再搖一下！");
@@ -1992,7 +2007,6 @@ export default function Island() {
 
   useEffect(() => {
     talkRef.current = talkNow;
-    shakeRef.current = shakeTree;
   });
 
   /** 「帶我去」: walks to the next step of the errand under way. */
@@ -2000,7 +2014,7 @@ export default function Island() {
     if (!q) return;
     const step = nextStep(q);
     if (step === "station") return goTo(RECYCLE_STOP);
-    if (step === "kite-tree") return goTo("kite-tree");
+    if (step === "kite-tree") return tapKiteTree();
     if ("meet" in step) return talkTo(step.meet);
     walkTo(step.at, { pick: step.pick });
   };
@@ -2150,7 +2164,7 @@ export default function Island() {
     };
     DOORS.forEach((d, i) => consider(d, DOOR_REACH, i, `進${siteName(i)}`));
     consider(GIVING_SPOT, DOOR_REACH, "giving", "投竹筒");
-    consider(CINEMA_SPOT, DOOR_REACH, "cinema", "看影片");
+    consider(cinemaSpot(land), DOOR_REACH, "cinema", "看影片");
     consider(wordsSpot(land), DOOR_REACH, "words", "抽靜思語");
     consider(guideAt(land), TALK_REACH, "guide", "問阿福");
     villagerAt.current.forEach((at, i) => consider(at, TALK_REACH, { meet: i }, `跟${VILLAGERS[i].name}說話`));
@@ -2242,7 +2256,8 @@ export default function Island() {
     const panel = e.currentTarget;
     requestAnimationFrame(() => {
       const el = document.activeElement;
-      if (el instanceof HTMLElement && panel.contains(el)) el.blur();
+      // Never a text box: someone is about to type there.
+      if (el instanceof HTMLElement && panel.contains(el) && !isTyping(el)) el.blur();
     });
   };
 
@@ -2307,7 +2322,7 @@ export default function Island() {
                 onClick={() => leadOn()}
                 className="hd-coral relative h-6 shrink-0 px-2.5 text-xs transition duration-150 after:absolute after:-inset-y-1.5 after:inset-x-0 active:opacity-80"
               >
-                帶我去
+                {canShake ? "搖一搖" : "帶我去"}
               </button>
               <button
                 type="button"
@@ -2407,9 +2422,9 @@ export default function Island() {
             {freshLamps.map((i) => (
               <LanternFlare key={i} index={i} land={land} />
             ))}
-            <g transform={place(CINEMA)}>
+            <g transform={place(cinemaAt(land))}>
               <Cinema />
-              {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={land ? 7 : -40 - 17 * tagK} />}
+              {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={land ? 13 : -49 - 17 * tagK} />}
             </g>
             <g transform={place(wordsAt(land))}>
               <WordBox />
@@ -2420,11 +2435,11 @@ export default function Island() {
             </g>
             <Villagers where={villagerAt} hold={villagerHold} asking={asking} land={land} tagK={tagK} quiet={anySheet} />
             {itemsOf(quest).map((x) => (
-              <QuestItem key={x.item} kind={x.kind} item={x.item} {...seen(x.at)} />
+              <QuestItem key={x.item} kind={x.kind} item={x.item} {...seen(x.at)} from={x.item === "kite" ? seen(kiteInTree) : undefined} />
             ))}
             {quest?.id === "kite" && !quest.got.includes("kite-down") && (
               // Caught in the tree's top, which stands upright either way.
-              <QuestItem kind="kite" item="kite-tree" {...seen(beside(KITE_TREE, KITE_IN_TREE.x - KITE_TREE.x, KITE_IN_TREE.y - KITE_TREE.y))} ground={false} />
+              <StuckKite {...seen(kiteInTree)} dx={KITE_TREE.x - KITE_IN_TREE.x} dy={KITE_TREE.y - KITE_IN_TREE.y + 3} />
             )}
             {BAGS.map((b, i) =>
               foundBags.includes(i) ? null : (
@@ -2756,7 +2771,7 @@ export default function Island() {
             <div className="hd-navy flex items-center gap-2 rounded-[18px]! py-2 pr-1.5 pl-3.5 text-[15px]" role="status">
               <span className="min-w-0 flex-1 leading-snug">{questStep(quest)}</span>
               <button type="button" onClick={() => leadOn()} className="hd-coral h-8 shrink-0 px-3 text-xs transition duration-150 hover:opacity-90">
-                帶我去
+                {canShake ? "搖一搖" : "帶我去"}
               </button>
               <button
                 type="button"
@@ -2834,15 +2849,16 @@ export default function Island() {
       {!anySheet && prompt === null && (
         <button
           type="button"
-          onClick={() => setSheet("places")}
-          className={`hd-font hd-press fixed bottom-[calc(6.2rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-center rounded-full border-4 border-white bg-(--tc-yellow) ${easy ? "inset-x-4 mx-auto min-h-16 max-w-sm gap-2.5 px-6 text-[24px]" : "left-1/2 min-h-14 -translate-x-1/2 gap-2 pr-6 pl-5 text-[19px]"} whitespace-nowrap text-(--tc-ink) shadow-[0_4px_14px_rgb(48_60_68/0.35)] lg:hidden`}
+          onClick={() => (canShake ? shakeTree() : setSheet("places"))}
+          className={`hd-font hd-press fixed bottom-[calc(6.2rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-center rounded-full border-4 border-white bg-(--tc-yellow) ${easy ? "inset-x-4 mx-auto min-h-16 max-w-sm gap-2.5 px-6 text-[24px]" : "left-1/2 min-h-14 -translate-x-1/2 gap-2 px-6 text-[19px]"} whitespace-nowrap text-(--tc-ink) shadow-[0_4px_14px_rgb(48_60_68/0.35)] lg:hidden`}
         >
-          {/* A map pin, in a colour no sign on the map uses this large. */}
-          <svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0" aria-hidden="true">
-            <path d="M12 22.4C7 16.6 4.4 13 4.4 9.4a7.6 7.6 0 0 1 15.2 0c0 3.6-2.6 7.2-7.6 13z" fill="var(--tc-coral)" />
-            <circle cx="12" cy="9.4" r="3" fill="#ffffff" />
-          </svg>
-          要去哪裡？
+          {canShake ? null : (
+            <svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0" aria-hidden="true">
+              <path d="M12 22.4C7 16.6 4.4 13 4.4 9.4a7.6 7.6 0 0 1 15.2 0c0 3.6-2.6 7.2-7.6 13z" fill="var(--tc-coral)" />
+              <circle cx="12" cy="9.4" r="3" fill="#ffffff" />
+            </svg>
+          )}
+          {canShake ? "搖一搖樹" : "要去哪裡？"}
         </button>
       )}
 

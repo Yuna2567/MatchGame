@@ -270,7 +270,7 @@ const TREE_SHAPES = {
   front: blob(-0.8, -23, 11.6, 10.6, 7, 3, 0.14),
 };
 
-export function Tree({ x, y, s = 1, kind = "round" }: { x: number; y: number; s?: number; kind?: "round" | "pine" | "palm" | "bamboo" }) {
+export function Tree({ x, y, s = 1, kind = "round", kite }: { x: number; y: number; s?: number; kind?: "round" | "pine" | "palm" | "bamboo"; /** The tree the kite gets caught in. */ kite?: boolean }) {
   let art: ReactNode;
   if (kind === "palm") {
     art = (
@@ -333,7 +333,7 @@ export function Tree({ x, y, s = 1, kind = "round" }: { x: number; y: number; s?
   }
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <g className="isle-tree" data-kind="tree" data-tree={kind}>
+      <g className="isle-tree" data-kind="tree" data-tree={kind} data-kite-tree={kite || undefined}>
         <ellipse cx="1" cy="0.6" rx="10" ry="2.6" {...GROUND} />
         {art}
       </g>
@@ -1167,7 +1167,7 @@ export function footprints(land: boolean): Box[] {
   });
   // The arch's two pillars (the arch stands on the phone's map only).
   if (!land) for (const dx of [-18, 18]) boxes.push({ x0: GATE.x + dx - 3.5, x1: GATE.x + dx + 3.5, y0: GATE.y - 26, y1: GATE.y + 1 });
-  const c = toView(CINEMA, land);
+  const c = toView(cinemaAt(land), land);
   boxes.push(viewBoxToMap({ x0: c.x - 27, x1: c.x + 27, y0: c.y - 30, y1: c.y - 1 }, land));
   const d = toView(DESK, land);
   boxes.push(viewBoxToMap({ x0: d.x - 16, x1: d.x + 16, y0: d.y - 12, y1: d.y }, land));
@@ -1462,7 +1462,7 @@ export const IslandBackground = memo(function IslandBackground({ lit, land = fal
   );
   const flowers = FLOWERS.map(([x, y, c], i) => <Flower key={`fl${i}`} {...V(x, y)} c={c} />);
   const tufts = TUFTS.map(([x, y], i) => <Grass key={`tu${i}`} {...V(x, y)} />);
-  const trees = TREES.map(([x, y, k, s], i) => <Tree key={`t${i}`} {...((land && LAND_TREES[i]) || V(x, y))} kind={k} s={s} />);
+  const trees = TREES.map(([x, y, k, s], i) => <Tree key={`t${i}`} {...((land && LAND_TREES[i]) || V(x, y))} kind={k} s={s} kite={i === KITE_TREE_INDEX} />);
   const bamboo = BAMBOO.map(([x, y], i) => <Tree key={`b${i}`} {...(land ? LAND_BAMBOO[i] : V(x, y))} kind="bamboo" s={0.9} />);
   const posts = LANTERN_POSTS.map((_, i) => <LanternPost key={`lp${i}`} {...lanternPostView(i, land)} />);
   const buildings = BUILDING_ORDER.map((i) => (
@@ -1532,9 +1532,16 @@ export const IslandBackground = memo(function IslandBackground({ lit, land = fal
 
           {/* The hill under the summit: a lighter rise with a darker front band. */}
           <g clipPath="url(#isle-land)">
-            <path d="M0 0H500V300C440 282 330 296 250 288C170 296 60 282 0 300Z" style={v("hill")} />
-            <path d="M0 300C60 282 170 296 250 288C330 296 440 282 500 300V310C440 292 330 306 250 298C170 306 60 292 0 310Z" style={v("grass-dark")} />
-            <path d="M70 218C130 196 190 214 250 206C310 214 370 196 430 218C380 236 310 226 250 230C190 226 120 236 70 218Z" style={v("hill-top")} />
+            {land ? (
+              // Turned on its side, a front band would read as a stray stripe: a round rise instead.
+              <path d={blob(250, 96, 196, 176, 9, 31, 0.05)} style={v("hill")} />
+            ) : (
+              <>
+                <path d="M0 0H500V300C440 282 330 296 250 288C170 296 60 282 0 300Z" style={v("hill")} />
+                <path d="M0 300C60 282 170 296 250 288C330 296 440 282 500 300V310C440 292 330 306 250 298C170 306 60 292 0 310Z" style={v("grass-dark")} />
+                <path d="M70 218C130 196 190 214 250 206C310 214 370 196 430 218C380 236 310 226 250 230C190 226 120 236 70 218Z" style={v("hill-top")} />
+              </>
+            )}
           </g>
 
           {/* River: sandy banks, the water, a few white ripples, a lily pad and reeds. */}
@@ -1845,7 +1852,7 @@ export function QuestArt({ kind }: { kind: QuestThing }) {
     case "lunch":
       return (
         <g>
-          <path d="M-7 5v-9h14v9z" {...F("white")} />
+          <path d="M-7 5v-9h14v9z" {...F("yellow")} />
           <path d="M2 5v-9h5v9z" {...SHADE} />
           <path d="M-7 -2.2v-3.2h14v3.2z" {...F("coral")} />
           <path d="M-3 -5.4c0-2.6 6-2.6 6 0" {...S("coral", 1.2)} />
@@ -1872,7 +1879,7 @@ export function QuestArt({ kind }: { kind: QuestThing }) {
       );
     case "water":
       return (
-        <g>
+        <g transform="translate(0.8 0.4) scale(0.86)">
           <path d="M4 -2.6Q9.4 -5.4 9 1.6Q8.4 4 4 3.4" {...S("blue-dark", 1.4)} />
           <path d="M-4.4 -3.6h9v8.2h-9z" {...F("blue")} />
           <path d="M-4.4 1.6L-9.6 -4.4L-8.4 -5.4L-4.4 -1.8z" {...F("blue")} />
@@ -1881,10 +1888,12 @@ export function QuestArt({ kind }: { kind: QuestThing }) {
       );
     case "note":
       return (
-        <g transform="rotate(-6)">
-          <rect x="-7" y="-5" width="14" height="10" rx="1.4" fill={WHITE} />
-          <path d="M-7 -4.2L0 1.2L7 -4.2" {...S("coral", 1.1)} />
-          <circle cx="0" cy="1.4" r="1.8" {...F("coral")} />
+        // A folded card standing a little open, a big heart on the front. No thin
+        // lines meeting in the middle: in the round badge those looked like clock hands.
+        <g transform="rotate(-8)">
+          <path d="M-4.4 -7.4L6.8 -8.6V6L-4.4 7.4z" {...F("yellow-dark")} />
+          <path d="M-7 -7h10.6a1 1 0 0 1 1 1V6.6a1 1 0 0 1 -1 1H-7z" {...F("yellow")} />
+          <path d="M-1.2 3.8C-7.4 -0.4 -4.4 -5 -1.2 -2.2C2 -5 5 -0.4 -1.2 3.8Z" {...F("coral")} />
         </g>
       );
     case "heart":
@@ -1908,15 +1917,41 @@ export function QuestArt({ kind }: { kind: QuestThing }) {
   }
 }
 
-/** An errand item lying on the map, with a soft ground shadow and a big tap target. */
-export function QuestItem({ kind, item, x, y, ground = true }: { kind: QuestThing; item: string; x: number; y: number; ground?: boolean }) {
+/**
+ * The kite caught in the tree. (dx, dy) is the foot of the trunk seen from the
+ * kite: it rocks about that point, so tree and kite sway as one.
+ */
+export function StuckKite({ x, y, dx, dy }: { x: number; y: number; dx: number; dy: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <g data-kind="quest" data-item={item} style={{ pointerEvents: "auto" }}>
+      <g data-kind="quest" data-item="kite-tree" style={{ pointerEvents: "auto", transformBox: "view-box", transformOrigin: `${dx}px ${dy}px` }}>
+        <g transform="rotate(-24) scale(1.35)">
+          <QuestArt kind="kite" />
+        </g>
+        <g className="isle-quest-arrow">
+          <path d="M-5 -27h10l-5 6z" {...F("coral")} />
+        </g>
+        {/* The whole tree takes the tap. */}
+        <rect x={dx - 17} y={-16} width={34} height={dy + 20} fill="transparent" />
+      </g>
+    </g>
+  );
+}
+
+/** An errand item lying on the map, with a soft ground shadow and a big tap target. */
+export function QuestItem({ kind, item, x, y, from }: { kind: QuestThing; item: string; x: number; y: number; /** Floats down from here when it appears. */ from?: Point }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <g
+        data-kind="quest"
+        data-item={item}
+        className={from ? "isle-kite-fall" : undefined}
+        style={{ pointerEvents: "auto", ...(from && { ["--fx" as string]: `${from.x - x}px`, ["--fy" as string]: `${from.y - y}px` }) }}
+      >
         {/* A soft pulsing ring and a bobbing arrow, so it's easy to spot. */}
         <circle cy="1" r="15" fill={WHITE} opacity={0.6} />
         <circle cy="1" r="15" fill="none" style={{ stroke: C("coral") }} strokeWidth={2} className="isle-quest-ping" />
-        {ground && <ellipse cx="0" cy="8" rx="11" ry="2.6" {...GROUND} />}
+        <ellipse cx="0" cy="8" rx="11" ry="2.6" {...GROUND} />
         <g className="isle-bag">
           <g transform="scale(1.75)">
             <QuestArt kind={kind} />
@@ -1963,26 +1998,63 @@ export function GivingBox() {
   );
 }
 
-/** The open-air cinema on the grass south of the river: a screen between two posts and two benches. */
-export const CINEMA: Point = { x: 286, y: 641 };
+/** Where the cinema stands, in map units: clear of the bridge (phone), and of the kitchen's sign (computer). */
+export const cinemaAt = (land: boolean): Point => ({ x: land ? 287 : 296, y: 643 });
+/**
+ * An old-time outdoor film show: a white cloth tied between two bamboo poles, a
+ * string of bulbs, and a reel projector on a crate throwing its light past the stools.
+ */
 export function Cinema() {
+  const stool = (x: number, y: number) => (
+    <g key={x} transform={`translate(${x} ${y})`}>
+      <path d="M-3.4 0l0.8 -4h1.4l-0.6 4zM3.4 0l-0.8 -4h-1.4l0.6 4z" {...F("wood-dark")} />
+      <rect x="-4.4" y="-5.6" width="8.8" height="2.2" rx="1.1" {...F("wood")} />
+    </g>
+  );
   return (
     <g data-kind="cinema" style={{ pointerEvents: "auto" }}>
-      <ellipse cx="0" cy="0.6" rx="29" ry="3.4" {...GROUND} />
-      <path d="M-25 0v-37h2.4v37zM22.6 0v-37h2.4v37z" {...F("wood-dark")} />
-      <path d="M-24 -37h48v26h-48z" {...F("navy")} />
-      <path d="M-22 -35h44v22h-44z" {...F("window")} />
-      <path d="M-22 -19q9 -6 18 -1.6q12 -8 26 -0.6v8.2h-44z" {...F("tree")} />
-      <circle cx="13" cy="-29.4" r="3" {...F("yellow")} />
-      <circle cx="0" cy="-24" r="6.4" fill={WHITE} opacity={0.94} />
-      <path d="M-2 -27.4l5.8 3.4l-5.8 3.4z" {...F("coral")} />
-      <g transform="translate(-12 4) scale(0.8)">
-        <Bench x={0} w={20} />
+      <ellipse cx="0" cy="-1.4" rx="30" ry="3" {...GROUND} />
+      {/* Bamboo poles with their joints. */}
+      {[-27, 27].map((x) => (
+        <g key={x}>
+          <path d={`M${x - 1.3} -1v-46h2.6v46z`} {...F("bamboo")} />
+          <path d={`M${x - 1.7} -12h3.4v1.2h-3.4zM${x - 1.7} -24h3.4v1.2h-3.4zM${x - 1.7} -36h3.4v1.2h-3.4z`} {...F("bamboo-dark")} />
+        </g>
+      ))}
+      {/* The cloth, tied at the corners, hanging a little loose. */}
+      <path d="M-27 -41L-22 -38.5M27 -41L22 -38.5M-27 -13L-22 -14.5M27 -13L22 -14.5" {...S("wood-dark", 0.9)} />
+      <path d="M-23 -39.5Q0 -36.8 23 -39.5Q21.8 -26 23 -13.5Q12 -11.4 0 -12.8Q-12 -11.4 -23 -13.5Q-21.8 -26 -23 -39.5z" fill={WHITE} />
+      {/* The film: a sunset over the hills, and a big one leading a small one by the hand. */}
+      <path d="M-19.5 -36Q0 -34 19.5 -36Q18.8 -26 19.5 -16.8Q0 -15.4 -19.5 -16.8Q-18.8 -26 -19.5 -36z" {...F("yellow")} opacity={0.55} />
+      <circle cx="8" cy="-25" r="5" {...F("coral")} />
+      <path d="M-19.3 -21.5Q-10 -26.5 -1 -22Q9 -25 19.3 -20.5L19.5 -16.8Q0 -15.4 -19.5 -16.8z" {...F("forest")} />
+      <g {...F("navy")}>
+        <circle cx="-8" cy="-29.6" r="1.9" />
+        <path d="M-10.2 -21.4q0 -6 2.2 -6t2.2 6z" />
+        <circle cx="-3" cy="-26.2" r="1.5" />
+        <path d="M-4.7 -21q0 -3.9 1.7 -3.9t1.7 3.9z" />
+        <path d="M-6.6 -25.4L-4 -23.6l-0.5 0.9L-7 -24.4z" />
       </g>
-      <g transform="translate(12 4) scale(0.8)">
-        <Bench x={0} w={20} />
-      </g>
-      <rect x="-28" y="-40" width="56" height="46" fill="transparent" />
+      {/* Bulbs strung from pole to pole. */}
+      <path d="M-27 -46.5Q0 -39 27 -46.5" {...S("wood-dark", 0.7)} />
+      {[-20, -12, -4, 4, 12, 20].map((x, i) => (
+        <circle key={x} cx={x} cy={-42.1 - (x * x) / 196} r="1.7" {...F(i % 2 ? "coral" : "yellow")} />
+      ))}
+      {/* Light from the projector, then the stools, then the projector on its crate. */}
+      <path d="M0 -2.5L-18 -14.5H18z" fill={WHITE} opacity={0.38} />
+      {stool(-20, 5)}
+      {stool(-10, 7)}
+      {stool(11, 7)}
+      {stool(21, 5)}
+      <ellipse cx="0" cy="9.6" rx="7" ry="1.5" {...GROUND} />
+      <path d="M-4.8 3.6h9.6v6h-9.6z" {...F("wood")} />
+      <path d="M-4.8 5.8h9.6v1.1h-9.6z" {...F("wood-dark")} />
+      <path d="M-3.8 -1.6h7.6v5.2h-7.6z" {...F("blue")} />
+      <circle cx="-2.7" cy="-4" r="3" {...F("navy")} />
+      <circle cx="3.1" cy="-4" r="3" {...F("navy")} />
+      <circle cx="-2.7" cy="-4" r="1.1" fill={WHITE} />
+      <circle cx="3.1" cy="-4" r="1.1" fill={WHITE} />
+      <rect x="-30" y="-49" width="60" height="60" fill="transparent" />
     </g>
   );
 }
