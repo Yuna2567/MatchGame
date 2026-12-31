@@ -13,6 +13,8 @@ export interface Player {
   wave?: Greeting;
   /** A short line the player typed (checked by names.ts); gone after a few seconds and kept nowhere. */
   say?: string;
+  /** Tells one line from the next, so the same words said twice show twice. */
+  line?: number;
   /** Which copy of the island this player is on (1, 2, 3…). */
   room: number;
   /** When the server last heard from this player (ms). */
@@ -35,6 +37,8 @@ export type Greeting = (typeof GREETING_GROUPS)[number]["items"][number];
 /** How often each phone reports in, and when a quiet player disappears. */
 export const BEAT_MS = 2500;
 export const GONE_MS = 10000;
+/** How long a typed line is sent out, and the pause before the next one. */
+export const SAY_MS = 6000;
 /**
  * With nobody else on the island there is nothing to show, so the phone reports
  * far less often (each report costs Upstash commands). Someone arriving sees

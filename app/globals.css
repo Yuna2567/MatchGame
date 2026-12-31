@@ -862,3 +862,26 @@ html.easy [class~="text-[21px]"],
 html.easy [class~="text-[22px]"] { font-size: 25px; }
 html.easy [class~="text-[23px]"],
 html.easy [class~="text-[24px]"] { font-size: 27px; }
+
+/*
+ * Scrolling lists and popups on a computer: a slim rounded bar with no track, so
+ * it never cuts across a popup's round corners. Phones keep their own.
+ * `both-edges` leaves the same room on the left, so popups stay centred.
+ */
+:root { --sheet-x: 1.25rem; }
+@media (hover: hover) and (pointer: fine) {
+  [class*="overflow-y-auto"]::-webkit-scrollbar { width: 10px; }
+  [class*="overflow-y-auto"]::-webkit-scrollbar-track { background: transparent; margin-block: 26px; }
+  [class*="overflow-y-auto"]::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: rgb(53 97 207 / 0.28) content-box;
+  }
+  [class*="overflow-y-auto"]::-webkit-scrollbar-thumb:hover { background-color: rgb(53 97 207 / 0.55); }
+  .hd-sheet { scrollbar-gutter: stable both-edges; --sheet-x: 0.625rem; }
+  /* Firefox */
+  @supports not selector(::-webkit-scrollbar) {
+    [class*="overflow-y-auto"] { scrollbar-width: thin; scrollbar-color: rgb(53 97 207 / 0.35) transparent; }
+    .hd-sheet { --sheet-x: 0.75rem; }
+  }
+}

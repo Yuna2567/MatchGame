@@ -12,7 +12,7 @@ export const NAME_MAX = 8;
 const FINE = [
   "幹部", "幹練", "幹勁", "幹事", "幹線", "幹員", "能幹", "主幹", "骨幹", "樹幹", "才幹", "苦幹", "實幹", "幹活",
   "教練", "睡懶覺", "白木耳", "柏木", "媽媽的", "妈妈的", "小馬的", "體操", "操場", "早操", "做操", "操作", "操心", "情操",
-  "dickson", "dickens", "dickins", "fuku", "yoshit", "morishit", "kinoshit", "torpedo", "peacock", "hancock", "cocktail", "cockatoo", "scrap", "sussex", "essex", "shiitake", "scunthorpe", "grape", "drape", "therapy", "analyst", "analog",
+  "dickson", "dickens", "dickins", "fuku", "yoshit", "morishit", "kinoshit", "torpedo", "peacock", "hancock", "cocktail", "cockatoo", "scrap", "sussex", "essex", "shiitake", "scunthorpe", "grape", "drape", "therapy", "analyst", "analog", "reputation", "computation",
 ];
 
 // Characters that sound alike, for the patterns below.
@@ -111,14 +111,20 @@ const unleet = (text: string) => text.replace(/[0-9]/g, (d) => LEET[d] ?? d);
 /** fuuuck → fuck */
 const squeeze = (text: string) => text.replace(/([a-z])\1+/g, "$1");
 
-export function hasBadWord(text: string): boolean {
-  let t = plain(text);
-  for (const word of FINE) t = t.replaceAll(word, "|");
-  if (PATTERNS.some((p) => p.test(t))) return true;
+/** Takes the everyday words out of plain text, so they aren't mistaken for what they contain. */
+const dropFine = (t: string) => FINE.reduce((left, word) => left.replaceAll(word, "|"), t);
+const badPattern = (t: string) => PATTERNS.some((p) => p.test(t));
+/** Checks Latin letters and digits: as written, read as leet, and with repeats squeezed. */
+function badLatin(t: string): boolean {
   const latin = t.replace(/[^a-z0-9]/g, "");
   const forms = new Set([latin, unleet(latin), latin.replace(/1/g, "l"), latin.replace(/[0-9]/g, "")].flatMap((f) => [f, squeeze(f)]));
   for (const f of forms) if (f && (WHOLE.includes(f) || LATIN_STEMS.some((w) => f.includes(w)))) return true;
   return false;
+}
+
+export function hasBadWord(text: string): boolean {
+  const t = dropFine(plain(text));
+  return badPattern(t) || badLatin(t);
 }
 
 export const tidyName = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g, " ");
@@ -140,9 +146,15 @@ export const isGoodName = (text: unknown): text is string => typeof text === "st
 
 // ---------------------------------------------------------------- 打字聊天
 
+/** Chinese characters in one line; two letters or digits count as one. */
 export const CHAT_MAX = 12;
-/** Trimmed, but full-width punctuation stays as typed. */
-export const tidyChat = (text: string) => text.trim().replace(/\s+/g, " ");
+const chatLength = (text: string) => [...text].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.5 : 1), 0);
+/** Trimmed; full-width letters and digits become plain ones, other punctuation stays as typed. */
+export const tidyChat = (text: string) =>
+  text
+    .replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .trim()
+    .replace(/\s+/g, " ");
 /** Ordinary sentences the name rules would trip over. */
 const CHAT_FINE = ["三小時", "愛心", "謝謝特別", "撿垃圾", "垃圾分類", "垃圾桶", "丟垃圾"];
 /** Asking for contact details or money, impersonating, and picking on people. */
@@ -154,23 +166,58 @@ const CHAT_NO: RegExp[] = [
   /神棍|邪教|斂財|假慈悲|選舉|政黨|投票給/u,
 ];
 
+/** English words that aren't for this island, matched whole. */
+const CHAT_NO_WORDS = new Set(
+  (
+    "stupid idiot idiots moron dumb ugly fat loser hate kill killed killer die dead suicide murder sexy sexual nude nudes naked suck sucks sucker hell bullshit bs shut xxx drugs weed kb kbb kp mlgb nmd rnm cnmd tnnd sm av 3p ons lmfao ffs omfg effing freaking " +
+    // Ways to take the talk elsewhere, and money
+    "line lineid ig insta instagram fb facebook messenger wechat weixin whatsapp telegram tg discord snapchat twitter tiktok threads email gmail hotmail yahoo phone cellphone address password passwd http https www com net tw money cash bitcoin crypto casino bet gambling " +
+    "admin official staff"
+  ).split(" ")
+);
+/** Two ordinary words that only look bad once the space is gone. */
+const CHAT_FINE_PAIRS = /\b(push|wish|finish|wash|fish|crash|smash|brush|this|has|his|yes|is|was|as|lets) (it|hit|hits)\b/g;
+/** Numbers people use as insults or for sex, unless they count something. */
+const SLANG_NUMBER = /(?<!\d)(?:(?:87)+|38|748|7414|250|69|1069|5278)(?!\d|\s*(?:分|點|秒|號|關|個|次|人|歲|%|points?|pts))/i;
+
 /**
  * Why a typed line can't be sent, in words for the player; null when it is
- * fine. Only Chinese characters and plain punctuation: without digits, Latin
- * letters or Bopomofo there is no way to pass on numbers, links or accounts,
- * and far fewer ways to spell around the word lists. No list catches
- * everything, so readers can also stop seeing a person's words.
+ * fine. Chinese, English and digits are allowed, but no links, accounts or
+ * long numbers. English is checked word by word and again with the gaps
+ * closed (f u c k). No list catches everything, so readers can also stop
+ * seeing a person's words.
  */
 export function chatProblem(raw: string): string | null {
   const text = tidyChat(raw);
   if (!text) return "先打幾個字吧";
-  if ([...text].length > CHAT_MAX) return `最多 ${CHAT_MAX} 個字`;
-  if (!/^[\p{Script=Han}，。！？、～,.!?~ ]+$/u.test(text)) return "只能打中文字，不能有數字和英文";
-  if (!/\p{Script=Han}/u.test(text)) return "先打幾個字吧";
-  let t = plain(text);
-  for (const word of CHAT_FINE) t = t.replaceAll(word, "");
-  if (hasBadWord(t) || CHAT_NO.some((p) => p.test(t))) return "換句話說說看";
-  if (/[零〇一二三四五六七八九十百壹貳參肆伍陸柒捌玖兩]{4,}/u.test(t)) return "請不要放電話或其他號碼";
+  if (chatLength(text) > CHAT_MAX) return `最多 ${CHAT_MAX} 個中文字，或 ${CHAT_MAX * 2} 個英文字母`;
+  if (!/^[\p{Script=Han}A-Za-z0-9，。！？、：～,.!?~:%'’\- ]+$/u.test(text)) return "只能打中文、英文和數字";
+  if (!/[\p{Script=Han}A-Za-z0-9]/u.test(text)) return "先打幾個字吧";
+  const no = "換句話說說看";
+  const low = text.toLowerCase().replace(/[’']/g, "");
+  const words = low.match(/[a-z0-9]+/g) ?? [];
+
+  // Phone numbers, accounts and links.
+  const digits = (low.match(/\d/g) ?? []).length;
+  const t = plain(text);
+  const numerals = /[零〇一二三四五六七八九十百壹貳參肆伍陸柒捌玖兩]{4,}/u;
+  if (digits > 4 || numerals.test(t) || (digits > 0 && /[\d零〇一二三四五六七八九壹貳參肆伍陸柒捌玖]{5,}/u.test(t))) return "請不要放電話或其他號碼";
+  if (/[a-z0-9]\.[a-z]/.test(low) || words.some((w) => /[a-z]/.test(w) && (w.match(/\d/g) ?? []).length >= 3)) return "請不要放帳號或網址";
+
+  // Latin letters and digits.
+  if (SLANG_NUMBER.test(low)) return no;
+  if (words.some((w) => CHAT_NO_WORDS.has(w) || CHAT_NO_WORDS.has(unleet(w)) || badLatin(dropFine(w)))) return no;
+  // Spelled out one letter at a time.
+  if (CHAT_NO_WORDS.has((low.match(/(?<![a-z0-9])[a-z0-9](?![a-z0-9])/g) ?? []).join(""))) return no;
+  if (words.length > 1 && badLatin(dropFine((low.replace(CHAT_FINE_PAIRS, "|").match(/[a-z0-9|]+/g) ?? []).join("")))) return no;
+
+  // Chinese, with whole English words and plain numbers out of the way.
+  const chinese = low
+    .replace(/[a-z]{3,}/g, (w) => (/^(gan|kan|cao)$/.test(w) ? w : "|"))
+    .replace(/(?<!\d)\d{2,}/g, "|");
+  let rest = chinese.replace(/[^\p{L}\p{N}|]/gu, "");
+  for (const word of CHAT_FINE) rest = rest.replaceAll(word, "");
+  if (badPattern(dropFine(rest)) || CHAT_NO.some((p) => p.test(rest))) return no;
   return null;
 }
 export const isGoodChat = (text: unknown): text is string => typeof text === "string" && text === tidyChat(text) && chatProblem(text) === null;

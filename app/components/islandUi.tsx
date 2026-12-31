@@ -143,11 +143,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="hd-sheet hd-sheet-bottom sheet-in relative max-h-[92dvh] w-full max-w-sm overflow-y-auto overscroll-contain px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-(--hd-text) outline-none sm:pb-5 lg:max-h-[88dvh] lg:max-w-[480px]"
+        className="hd-sheet hd-sheet-bottom sheet-in relative max-h-[92dvh] w-full max-w-sm overflow-y-auto overscroll-contain px-(--sheet-x) pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-(--hd-text) outline-none sm:pb-5 lg:max-h-[88dvh] lg:max-w-[480px]"
       >
         {/* The 懶人包 title: a tilted coral pill with a tail, the × on the right. Stays put while the rest scrolls. */}
-        <div className="sticky -top-5 z-10 -mx-5 -mt-5 -mb-2.5 flex items-start justify-between gap-2 bg-white px-5 pt-5 pb-2.5 pl-5.5">
-          <h2 className="hd-pill text-[22px]">{title}</h2>
+        <div className="sticky -top-5 z-10 -mx-(--sheet-x) -mt-5 -mb-2.5 flex items-start justify-between gap-2 bg-white px-(--sheet-x) pt-5 pb-2.5">
+          <h2 className="hd-pill ml-0.5 text-[22px]">{title}</h2>
           <button
             type="button"
             onClick={onClose}

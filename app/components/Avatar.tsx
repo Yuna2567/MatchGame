@@ -1365,6 +1365,18 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
           )}
           {has("sheephat") && (
             <>
+              {/* The hood comes down over the ears in wool, so no lining shows beside the hair. */}
+              {[-1, 1].map((s) => (
+                <g key={s}>
+                  <F d={`M${s * 9.2} -3Q${s * 8.6} 3 ${s * 9} 7.4Q${s * 10.8} 8.4 ${s * 12} 6Q${s * 13.2} 1.6 ${s * 11.8} -3Z`} c={s === 1 ? shade(FUR, 0.95) : FUR} />
+                  {[0.4, 3.4, 6.2].map((y) => (
+                    <Dot key={y} x={s * 11.7} y={y} r={1.9} c={s === 1 ? shade(FUR, 0.95) : FUR} />
+                  ))}
+                  {[-0.4, 2.2, 4.8, 7.2].map((y) => (
+                    <Dot key={y} x={s * 9.5} y={y} r={1.5} c={shade(FUR, 0.97)} />
+                  ))}
+                </g>
+              ))}
               {/* Ears out to the sides, wool all over, curled horns. */}
               {[-1, 1].map((s) => (
                 <g key={s} transform={`scale(${s} 1)`}>

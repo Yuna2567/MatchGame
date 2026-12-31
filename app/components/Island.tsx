@@ -20,6 +20,7 @@ import { DEFAULT_LOOK,
 } from "./Avatar";
 import ColorModeModal from "./ColorModeModal";
 import { CloseIcon } from "./GameChrome";
+import { ChatBox } from "./ChatBox";
 import { FriendsBar, OtherPlayersLayer, WaveBubbles, usePresence } from "./OtherPlayers";
 import type { ColorMode } from "./icons";
 import { CareSheet, DailyList, GuideSheet, HallSheet, StageArt, VisitSheet, type Hint } from "./IslandPlaces";
@@ -188,8 +189,8 @@ const siteName = (i: number) => (i === SUMMIT ? "靜思精舍" : i >= EXTRA_BASE
 
 /** Where to stand to use the 大竹筒. */
 const GIVING_SPOT: Point = { x: GIVING.x + 2, y: GIVING.y + 10 };
-/** Where to stand for the cinema and the 靜思語 stand. */
-const cinemaSpot = (land: boolean): Point => ({ x: cinemaAt(land).x, y: cinemaAt(land).y + 14 });
+/** Where to stand for the cinema: in front of the stools, to one side of the film. */
+const cinemaSpot = (land: boolean): Point => nudge(cinemaAt(land), 20, 16, land);
 const CINEMA_TAG: RoleTagStyle = { text: "露天電影院", bg: "var(--tc-navy)", fg: "#ffffff" };
 const GIVE_AMOUNTS = [10, 30, 50, 100];
 
@@ -2337,20 +2338,7 @@ export default function Island() {
         )}
         {/* Who else is here floats over the map, so the bar stays one row. */}
         <div className="pointer-events-none absolute inset-x-0 top-full mx-auto flex max-w-md px-2.5 pt-1">
-          <FriendsBar
-            total={friends.total}
-            nick={nick}
-            online={friends.online}
-            room={friends.room}
-            onWave={(g) => {
-              friends.wave(g);
-              say(`你跟大家說：「${g}」`);
-            }}
-            others={friends.others}
-            quiet={friends.quiet}
-            onQuiet={friends.toggleQuiet}
-            canType={friends.canType}
-          />
+          <FriendsBar friends={friends} nick={nick} />
         </div>
       </header>
 
@@ -2416,7 +2404,6 @@ export default function Island() {
           <svg viewBox={viewBoxOf(land)} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
             <Boat land={land} />
             <Critters land={land} />
-            <OtherPlayersLayer others={friends.others} me={where} land={land} tagK={tagK} />
             {summitOpen && <AbodeLights {...buildingView(SUMMIT, land)} />}
             {card && <Petals {...buildingView(SUMMIT, land)} />}
             {freshLamps.map((i) => (
@@ -2433,6 +2420,8 @@ export default function Island() {
               <GivingBox />
               {tagK > 0 && !anySheet && <RoleTag tag={GIVING_TAG} k={tagK} y={3} />}
             </g>
+            {/* After everything standing on the grass, so nobody is hidden behind it. */}
+            <OtherPlayersLayer others={friends.others} me={where} land={land} tagK={tagK} />
             <Villagers where={villagerAt} hold={villagerHold} asking={asking} land={land} tagK={tagK} quiet={anySheet} />
             {itemsOf(quest).map((x) => (
               <QuestItem key={x.item} kind={x.kind} item={x.item} {...seen(x.at)} from={x.item === "kite" ? seen(kiteInTree) : undefined} />
@@ -2797,20 +2786,7 @@ export default function Island() {
 
         <section className={`p-4 ${noteBox}`}>
           <SectionLabel>朋友</SectionLabel>
-          <FriendsBar
-            total={friends.total}
-            nick={nick}
-            online={friends.online}
-            room={friends.room}
-            onWave={(g) => {
-              friends.wave(g);
-              say(`你跟大家說：「${g}」`);
-            }}
-            others={friends.others}
-            quiet={friends.quiet}
-            onQuiet={friends.toggleQuiet}
-            canType={friends.canType}
-          />
+          <FriendsBar friends={friends} nick={nick} />
         </section>
 
         <div className="grid grid-cols-4 gap-2">
@@ -2845,8 +2821,10 @@ export default function Island() {
         </div>
       )}
 
+      <ChatBox friends={friends} nick={nick} hidden={anySheet} easy={easy} />
+
       {/* On a phone: go anywhere from one button, a very big one in 長輩模式. */}
-      {!anySheet && prompt === null && (
+      {!anySheet && prompt === null && !friends.chat.open && (
         <button
           type="button"
           onClick={() => (canShake ? shakeTree() : setSheet("places"))}

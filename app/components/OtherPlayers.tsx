@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, type Look } from "./Avatar";
-import { CloseIcon } from "./GameChrome";
 import { MAP_CHAR_H, MAP_CHAR_SCALE, PLAYER_TAG_H, PlayerTag, toView, viewSize, walksAway } from "./islandArt";
-import { CHAT_MAX, chatProblem, tidyChat } from "../lib/names";
-import { BEAT_MS, GREETINGS, GREETING_GROUPS, ISLAND_CAP, NEAR, SLOW_BEAT_MS, type Greeting, type Player } from "../lib/presence";
+import { BEAT_MS, GREETINGS, NEAR, SAY_MS, SLOW_BEAT_MS, type Greeting, type Player } from "../lib/presence";
 
 type Other = Omit<Player, "at">;
 interface Shown extends Other {
@@ -19,9 +17,27 @@ interface Shown extends Other {
 }
 
 const ID_KEY = "island:pid";
-const WAVE_MS = 3500;
-/** Typed lines stay up longer, and there is a pause before the next one. */
-const SAY_MS = 6000;
+
+/** One line in the chat window. */
+export interface ChatLine {
+  key: string;
+  who: string;
+  nick: string;
+  text: string;
+  mine: boolean;
+}
+interface Chat {
+  /** Lines are kept only from the moment the player joins. */
+  joined: boolean;
+  open: boolean;
+  lines: ChatLine[];
+  unread: number;
+}
+const NO_CHAT: Chat = { joined: false, open: false, lines: [], unread: 0 };
+const CHAT_KEEP = 40;
+/** Survives a visit to a game page and back; gone when the page closes. */
+let chatMemory: Chat = NO_CHAT;
+const lineKey = (o: Other) => `${o.id}:${o.line ?? o.say ?? o.wave}`;
 
 /**
  * Name-tag colours for other players, picked by their id, so two people in
@@ -66,10 +82,19 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
   const [canType, setCanType] = useState(false);
   /** People whose typed words this player has turned off, until the page closes. */
   const [quiet, setQuiet] = useState<string[]>([]);
+  const quietRef = useRef(quiet);
+  // Back from a game the window stays folded: nothing opens by itself.
+  const [chat, setChat] = useState<Chat>(() => ({ ...chatMemory, open: false }));
+  useEffect(() => {
+    chatMemory = chat;
+    quietRef.current = quiet;
+  }, [chat, quiet]);
+  /** Reports at once, for a line said while reports are slow. */
+  const beatNow = useRef<() => void>(() => {});
   const lookRef = useRef(look);
   const getPosRef = useRef(getPos);
   const nickRef = useRef(nick);
-  const waveRef = useRef<{ text: string; until: number } | null>(null);
+  const waveRef = useRef<{ text: string; until: number; line: number } | null>(null);
   const lastRef = useRef(new Map<string, Shown>());
 
   useEffect(() => {
@@ -98,8 +123,8 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
       if (!nickRef.current) return schedule(500);
       busy = true;
       const { x, y } = getPosRef.current();
-      const line = waveRef.current && waveRef.current.until > Date.now() ? waveRef.current.text : undefined;
-      const words = line === undefined ? {} : GREETINGS.includes(line as Greeting) ? { wave: line } : { say: line };
+      const said = waveRef.current && waveRef.current.until > Date.now() ? waveRef.current : null;
+      const words = !said ? {} : GREETINGS.includes(said.text as Greeting) ? { wave: said.text, line: said.line } : { say: said.text, line: said.line };
       try {
         const res = await fetch("/api/presence", {
           method: "POST",
@@ -124,7 +149,21 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
             facingLand: dy > 1 ? -1 : dy < -1 ? 1 : (before?.facingLand ?? 1),
           };
         });
+        // Lines not seen in the last report go into the chat, if the player has joined.
+        const fresh = next.filter((o) => {
+          const before = last.get(o.id);
+          return (o.say ?? o.wave) && !(before && (before.say ?? before.wave) && lineKey(before) === lineKey(o));
+        });
         lastRef.current = new Map(next.map((o) => [o.id, o]));
+        if (fresh.length) {
+          setChat((c) => {
+            if (!c.joined) return c;
+            const more = fresh
+              .filter((o) => !quietRef.current.includes(o.id) && (o.line === undefined || !c.lines.some((l) => l.key === lineKey(o))))
+              .map((o): ChatLine => ({ key: o.line === undefined ? `${lineKey(o)}:${Date.now()}` : lineKey(o), who: o.id, nick: o.nick, text: (o.say ?? o.wave)!, mine: false }));
+            return more.length ? { ...c, lines: [...c.lines, ...more].slice(-CHAT_KEEP), unread: c.open ? 0 : c.unread + more.length } : c;
+          });
+        }
         setOthers(next);
         alone = data.total === 0;
         setTotal(data.total);
@@ -145,6 +184,9 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
     const bye = () => {
       fetch(`/api/presence?id=${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).catch(() => {});
     };
+    beatNow.current = () => {
+      if (alone) schedule(0);
+    };
     schedule(0);
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("pagehide", bye);
@@ -159,12 +201,20 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
 
   const toggleQuiet = useCallback((id: string) => setQuiet((q) => (q.includes(id) ? q.filter((x) => x !== id) : [...q, id])), []);
   const wave = useCallback((text: string) => {
-    waveRef.current = { text, until: Date.now() + (GREETINGS.includes(text as Greeting) ? WAVE_MS : SAY_MS) };
+    const line = Date.now();
+    waveRef.current = { text, line, until: line + SAY_MS };
+    setChat((c) => ({ ...c, lines: [...c.lines, { key: `me:${line}`, who: "me", nick: nickRef.current, text, mine: true }].slice(-CHAT_KEEP) }));
+    beatNow.current();
   }, []);
+  const openChat = useCallback(() => setChat((c) => ({ ...c, joined: true, open: true, unread: 0 })), []);
+  const foldChat = useCallback(() => setChat((c) => ({ ...c, open: false })), []);
+  const leaveChat = useCallback(() => setChat(NO_CHAT), []);
 
-  const shown = useMemo(() => others.map((o) => (o.say && quiet.includes(o.id) ? { ...o, say: undefined } : o)), [others, quiet]);
-  return { others: shown, total, online, wave, room, canType, quiet, toggleQuiet };
+  // Typed words are only for those who joined the chat; preset greetings show for everyone.
+  const shown = useMemo(() => others.map((o) => (o.say && (!chat.joined || quiet.includes(o.id)) ? { ...o, say: undefined } : o)), [others, quiet, chat.joined]);
+  return { others: shown, total, online, wave, room, canType, quiet, toggleQuiet, chat, openChat, foldChat, leaveChat };
 }
+export type Presence = ReturnType<typeof usePresence>;
 
 /**
  * Where each other player is drawn (view units). People standing on the same
@@ -276,149 +326,19 @@ export function OtherPlayersLayer({
   );
 }
 
-/** A small pill: how many friends are on the island, and preset greetings. */
-export function FriendsBar({
-  total,
-  nick,
-  online,
-  room = 0,
-  onWave,
-  others,
-  quiet,
-  onQuiet,
-  canType,
-}: {
-  room?: number;
-  total: number;
-  nick: string;
-  online: boolean;
-  onWave: (text: string) => void;
-  others: Shown[];
-  quiet: string[];
-  onQuiet: (id: string) => void;
-  /** The server takes typed lines. */
-  canType: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  /** A short rest after sending, so nobody floods the island. */
-  const [resting, setResting] = useState(false);
-  useEffect(() => {
-    if (!resting) return;
-    const id = setTimeout(() => setResting(false), SAY_MS);
-    return () => clearTimeout(id);
-  }, [resting]);
-  const send = () => {
-    const line = tidyChat(text);
-    const wrong = resting ? "等一下再說下一句" : chatProblem(line);
-    setProblem(wrong);
-    if (wrong) return;
-    onWave(line);
-    setText("");
-    setResting(true);
-    setOpen(false);
-  };
+/** A small pill: how many friends are on the island. Tapping it opens the chat, bottom left. */
+export function FriendsBar({ friends, nick }: { friends: Presence; nick: string }) {
+  const { online, room, total, chat, openChat } = friends;
   if (!nick) return null;
   return (
-    <div className="pointer-events-auto flex flex-col items-start gap-1.5">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="group flex h-10 max-w-full items-center"
-        aria-expanded={open}
-      >
-        <span
-          className={`hd-chip flex h-8 max-w-full min-w-0 items-center gap-1.5 px-3 text-[13px] text-(--hd-navy) tabular-nums transition duration-150 group-active:translate-y-px ${
-            open ? "bg-(--tc-pink-card)!" : ""
-          }`}
-        >
-          <span
-            className={`h-2 w-2 shrink-0 rounded-full ${online ? "bg-(--tc-blue)" : "bg-(--hd-text)/30"}`}
-            aria-hidden="true"
-          />
-          <span className="truncate">
-            {online ? `${room > 1 ? `${room} 號島・` : ""}${total > 0 ? `島上還有 ${total} 位朋友` : "島上目前只有你"}` : "連不上其他朋友"}
-            <span className="ml-1 text-(--hd-coral-text)">· 聊天</span>
-          </span>
+    <button type="button" onClick={openChat} aria-expanded={chat.open} className="group pointer-events-auto flex h-10 max-w-full items-center">
+      <span className="hd-chip flex h-8 max-w-full min-w-0 items-center gap-1.5 px-3 text-[13px] text-(--hd-navy) tabular-nums transition duration-150 group-active:translate-y-px">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${online ? "bg-(--tc-blue)" : "bg-(--hd-text)/30"}`} aria-hidden="true" />
+        <span className="truncate">
+          {online ? `${room > 1 ? `${room} 號島・` : ""}${total > 0 ? `島上還有 ${total} 位朋友` : "島上目前只有你"}` : "連不上其他朋友"}
+          <span className="ml-1 text-(--hd-coral-text)">· 聊天</span>
         </span>
-      </button>
-      {open && (
-        <div className="hd-card bubble-pop relative origin-top-left p-2.5">
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="關閉聊天"
-            className="absolute top-1 right-1 flex h-10 w-10 items-center justify-center rounded-full text-(--tc-blue) hover:bg-white/70 active:scale-95"
-          >
-            <CloseIcon className="h-4 w-4" />
-          </button>
-          <p className="px-1 pr-9 pb-2 text-xs text-(--hd-text)/75">
-            你在島上叫「{nick}」{room > 0 && `，在 ${room} 號島（每座島最多 ${ISLAND_CAP} 人，滿了會開新的島）`}
-          </p>
-          {canType && (
-            <form
-              className="mb-2 px-0.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                send();
-              }}
-            >
-              <div className="flex gap-1.5">
-                <input
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    setProblem(null);
-                  }}
-                  placeholder={`說句話，最多 ${CHAT_MAX} 個字`}
-                  aria-label="自己打字說句話"
-                  autoComplete="off"
-                  enterKeyHint="send"
-                  className="min-h-11 min-w-0 flex-1 rounded-full bg-white px-4 text-[16px] text-(--hd-navy) outline-none focus-visible:ring-2 focus-visible:ring-(--tc-blue)"
-                />
-                <button type="submit" className="hd-btn min-h-11 shrink-0 px-4 text-[15px]">
-                  說
-                </button>
-              </div>
-              <p role="status" className={`mt-1 px-1 text-xs ${problem ? "text-(--hd-coral-text)" : "text-(--hd-text)/75"}`}>
-                {problem ?? "附近的人都看得到，請不要說個人資料。"}
-              </p>
-            </form>
-          )}
-          <div className="max-h-[min(40dvh,300px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5">
-            {GREETING_GROUPS.map((group) => (
-              <div key={group.name}>
-                <p className="px-1 pb-1 text-[11px] tracking-[0.12em] text-(--hd-coral-text)">{group.name}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {group.items.map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => {
-                        onWave(g);
-                        setOpen(false);
-                      }}
-                      className="hd-btn min-h-10 px-3 text-sm"
-                    >
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {canType && others.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {others.map((o) => (
-                  <button key={o.id} type="button" aria-pressed={quiet.includes(o.id)} onClick={() => onQuiet(o.id)} className="min-h-9 rounded-full bg-white px-3 text-xs text-(--hd-navy)">
-                    {quiet.includes(o.id) ? `再看「${o.nick}」說的話` : `不看「${o.nick}」說的話`}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+      </span>
+    </button>
   );
 }

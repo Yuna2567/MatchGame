@@ -114,6 +114,8 @@ export async function POST(request: Request) {
 
   const say = CHAT_ON && isGoodChat(body.say) ? body.say : undefined;
 
+  const line = (wave || say) && Number.isSafeInteger(body.line) ? (body.line as number) : undefined;
+
   try {
     const now = Date.now();
     const everyone = await store.all();
@@ -129,12 +131,12 @@ export async function POST(request: Request) {
     const others = here.filter((p) => p.id !== id && p.room === room);
     // The client slows down on the same rule (total === 0), so allow it a longer silence.
     const slow = others.length === 0;
-    await store.put({ id, nick: body.nick, look: parseLook(JSON.stringify(body.look ?? null)), x, y, wave, say, room, at: now, slow });
+    await store.put({ id, nick: body.nick, look: parseLook(JSON.stringify(body.look ?? null)), x, y, wave, say, line, room, at: now, slow });
 
     // Nearest players first, so the ones on screen are the ones drawn.
     others.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     return Response.json({
-      others: others.slice(0, MAX_SHOWN).map(({ id, nick, look, x, y, wave, say }) => ({ id, nick, look, x, y, wave, say })),
+      others: others.slice(0, MAX_SHOWN).map(({ id, nick, look, x, y, wave, say, line }) => ({ id, nick, look, x, y, wave, say, line })),
       total: others.length,
       room,
       chat: CHAT_ON,

@@ -958,11 +958,11 @@ function Abode({ open }: { open: boolean }) {
       <text x="0" y="-27.6" textAnchor="middle" fontSize="5.2" fontWeight="800" letterSpacing="0.9" style={v("ink")}>
         靜思精舍
       </text>
-      {/* The three round jewels on the ridge end. */}
-      <path d="M-5 -50.6Q-4.4 -54.4 0 -56.6Q4.4 -54.4 5 -50.6L0 -47.4Z" {...F("abode-ridge")} />
-      <circle cx="-2.6" cy="-54.4" r="1.3" {...F("abode-ridge")} />
-      <circle cx="2.6" cy="-54.4" r="1.3" {...F("abode-ridge")} />
-      <circle cx="0" cy="-56.6" r="1.4" {...F("abode-ridge")} />
+      {/* The ridge end: a low rounded cap over the point of the gable, with three round tile ends. */}
+      <path d="M-7.4 -47Q-5.4 -48.6 -5.2 -50.4Q-4.8 -53.2 0 -53.2Q4.8 -53.2 5.2 -50.4Q5.4 -48.6 7.4 -47L4.6 -45.4Q1.6 -47.6 0 -49Q-1.6 -47.6 -4.6 -45.4Z" {...F("abode-ridge")} />
+      {[[-2.7, -50], [0, -51.3], [2.7, -50]].map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="1" {...F("abode-line")} />
+      ))}
       {/* Inside the porch: the wall in shade, the door and a bell-shaped relief on each side. */}
       <path d="M-25 -4v-19.8h50v19.8z" {...F("granite-dark")} />
       <path d="M-6.4 -4v-17h12.8v17z" {...F("maroon")} />
@@ -1174,8 +1174,14 @@ export function footprints(land: boolean): Box[] {
   });
   // The arch's two pillars (the arch stands on the phone's map only).
   if (!land) for (const dx of [-18, 18]) boxes.push({ x0: GATE.x + dx - 3.5, x1: GATE.x + dx + 3.5, y0: GATE.y - 26, y1: GATE.y + 1 });
-  const c = toView(cinemaAt(land), land);
-  boxes.push(viewBoxToMap({ x0: c.x - 27, x1: c.x + 27, y0: c.y - 30, y1: c.y - 1 }, land));
+  // The cinema (cloth down to the stools), the 靜思語 book and the 大竹筒: nobody ends up hidden behind them.
+  const add = (at: Point, half: number, up: number, down: number) => {
+    const c = toView(at, land);
+    boxes.push(viewBoxToMap({ x0: c.x - half, x1: c.x + half, y0: c.y - up, y1: c.y + down }, land));
+  };
+  add(cinemaAt(land), 29, 36, 10);
+  add(wordsAt(land), 24, 30, 1);
+  add(GIVING, 9, 20, 1);
   const d = toView(DESK, land);
   boxes.push(viewBoxToMap({ x0: d.x - 16, x1: d.x + 16, y0: d.y - 12, y1: d.y }, land));
   return boxes;
@@ -2005,8 +2011,8 @@ export function GivingBox() {
   );
 }
 
-/** Where the cinema stands, in map units: clear of the bridge (phone), and of the kitchen's sign (computer). */
-export const cinemaAt = (land: boolean): Point => ({ x: land ? 287 : 296, y: 643 });
+/** Where the cinema stands, in map units: clear of the bridge and the road behind it (and, on a computer, of the kitchen's sign). */
+export const cinemaAt = (land: boolean): Point => ({ x: land ? 294 : 296, y: 643 });
 /**
  * An old-time outdoor film show: a white cloth tied between two bamboo poles, a
  * string of bulbs, and a reel projector on a crate throwing its light past the stools.
