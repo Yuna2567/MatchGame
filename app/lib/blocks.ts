@@ -75,7 +75,7 @@ export function newBag(random: () => number = Math.random): number[] {
 
 /**
  * A new piece at the top middle, its first filled row on the top row. With
- * `fu`, one of its blocks is a 福 block, which clears its whole row on landing.
+ * `fu`, one of its blocks is a 福 block: a full row it helps to fill scores extra.
  */
 export function spawn(kind: number, fu = false): Piece {
   let cells = shapeOf(kind);
@@ -141,7 +141,8 @@ export function dropped(board: Board, p: Piece): Piece {
 /**
  * Writes the piece into the board and clears full rows. `toppedOut` is true
  * when part of the piece is left above the top edge: the stack has reached
- * the top and the game is over.
+ * the top and the game is over. `fuRows` are the cleared rows that hold a 福 block
+ * just landed.
  */
 export function lock(
   board: Board,
@@ -161,11 +162,10 @@ export function lock(
       }
     })
   );
-  const gone = (row: number[], y: number) => row.every(Boolean) || fuRows.includes(y);
-  const cleared = next.flatMap((row, y) => (gone(row, y) ? [y] : []));
-  const kept = next.filter((row, y) => !gone(row, y));
+  const cleared = next.flatMap((row, y) => (row.every(Boolean) ? [y] : []));
+  const kept = next.filter((_, y) => !cleared.includes(y));
   const fresh = Array.from({ length: cleared.length }, () => Array(COLS).fill(0));
-  return { board: [...fresh, ...kept], cleared, toppedOut, fuRows };
+  return { board: [...fresh, ...kept], cleared, toppedOut, fuRows: fuRows.filter((y) => cleared.includes(y)) };
 }
 
 const LINE_POINTS = [0, 100, 300, 500, 800];
@@ -191,6 +191,9 @@ export function fallInterval(level: number, linesIntoLevel = 0): number {
   const breather = level % 3 === 0 && linesIntoLevel < 3 ? 1.15 : 1;
   return Math.max(90, Math.round(base * creep * breather));
 }
+
+/** Extra points for each full row that a 福 block helped to fill. */
+export const FU_BONUS = 100;
 
 /** Pieces before the first 福 block can show up, and the chance after that. */
 export const FU_AFTER = 6;

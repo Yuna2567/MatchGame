@@ -325,7 +325,7 @@ export default function ReliefGame() {
       onClose={() => setShowColorMode(false)}
       preview={() => (
         <span className="flex gap-1.5">
-          {(["blanket", "water", "med", "coat", "mat"] as const).map((id) => (
+          {(["blanket", "bed", "xiangji", "rice", "water"] as const).map((id) => (
             <ItemArt key={id} id={id} className="h-11 w-11" />
           ))}
         </span>
@@ -361,10 +361,13 @@ export default function ReliefGame() {
       <>
         <div className="rf-start-card lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-10">
         <div className="rf-lg-art lg:flex lg:items-center lg:justify-center">
-        <div aria-hidden="true" className="relative mx-auto mt-4 h-40 w-full max-w-[19rem] lg:mt-0 lg:scale-[1.3]">
-          <TruckArt boxes={4} className="absolute right-0 bottom-0 w-[64%]" />
-          <BoxArt items={["blanket", "water", "rice", "light"]} closed={false} className="absolute bottom-0 left-0 w-[36%]" />
-          <ItemArt id="coat" className="absolute top-0 left-[30%] h-12 w-12 -rotate-12" />
+        <div aria-hidden="true" className="mx-auto w-full max-w-[21rem] pt-4 lg:max-w-none lg:px-6 lg:py-8">
+          <div className="flex items-end justify-center gap-1">
+            <ItemArt id="bed" className="h-16 w-16 lg:h-24 lg:w-24" />
+            <BoxArt items={["blanket", "water", "rice", "xiangji"]} closed={false} className="w-[46%]" />
+            <ItemArt id="screen" className="h-16 w-16 lg:h-24 lg:w-24" />
+          </div>
+          <TruckArt boxes={5} className="mx-auto mt-3 w-[88%] lg:mt-10 lg:w-full" />
         </div>
         </div>
         <div className="relative lg:self-center">
@@ -372,7 +375,7 @@ export default function ReliefGame() {
         <Sparkle className="absolute top-7 right-10 h-3.5 w-3.5 lg:-top-1 lg:right-11 lg:h-4 lg:w-4" />
         <h1 className="tc-title mt-5 text-center text-4xl lg:mt-0 lg:text-6xl">物資打包</h1>
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
-        <p className="mt-3 text-center text-base lg:text-lg"><Mark>照著清單</Mark>裝箱，{ROUND_SECONDS} 秒能裝幾箱？</p>
+        <p className="mt-3 text-center text-base lg:text-lg"><Mark>照著清單</Mark>打包慈濟的賑災物資，{ROUND_SECONDS} 秒能裝幾箱？</p>
         {best > 0 && <p className="rf-muted mt-1 text-center text-sm">最高分 <span className="tc-num text-base">{best}</span></p>}
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始打包
@@ -382,11 +385,11 @@ export default function ReliefGame() {
           <ul className="tc-list space-y-1">
             <li>看清單，點架子上的東西<Mark>放進箱子</Mark>。</li>
             <li>清單上沒有的、或數量已經夠了，就放不進去。</li>
-            <li>清單打勾完，箱子會自己封好送上車。</li>
+            <li>東西裝齊，箱子會自己封好送上車。</li>
             <li>
               每放一件 {ITEM_POINTS} 分，裝好一箱再加 {BOX_BONUS} 分。
             </li>
-            <li><Mark>每箱有自己的需要</Mark>，像寒流多帶毛毯、大雨多帶雨衣。</li>
+            <li><Mark>每箱有自己的需要</Mark>，像寒流多帶環保毛毯、停水多帶飲用水。</li>
             <li>
               偶爾來個急件，在小時鐘走完前裝好，多加 {URGENT_BONUS} 分。
             </li>
@@ -445,7 +448,7 @@ export default function ReliefGame() {
   return shell(
     <div className="flex flex-1 flex-col lg:grid lg:flex-none lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">
       <aside className="hidden lg:col-start-2 lg:row-start-1 lg:block">
-      <div className="hidden flex-col gap-4 text-sm lg:flex">
+      <div className="hidden flex-col gap-4 text-base lg:flex">
         <div className="rf-note rf-sketch-alt p-4">
           <p className="flex items-baseline justify-between">
             <span>{RELIEF_GOAL_BOXES} 箱印章</span>
@@ -453,6 +456,7 @@ export default function ReliefGame() {
               {Math.min(boxes, RELIEF_GOAL_BOXES)} / {RELIEF_GOAL_BOXES}
             </span>
           </p>
+          <TruckArt boxes={boxes} className={`mt-3 w-full ${boxes > 0 && shipping ? "rf-bump" : ""}`} />
           <div className="rf-timer rf-sketch mt-2 h-2.5 overflow-hidden" style={{ background: "var(--rf-paper-2)" }}>
             <div className="rf-timer-fill h-full" style={{ width: `${Math.min(1, boxes / RELIEF_GOAL_BOXES) * 100}%` }} />
           </div>
@@ -461,7 +465,7 @@ export default function ReliefGame() {
           <TitlePill className="absolute -top-3.5 left-4 text-base">怎麼玩</TitlePill>
           <ul className="tc-list space-y-1">
             <li>看清單，點架子上的東西放進箱子。</li>
-            <li>清單打勾完，箱子會自己封好送上車。</li>
+            <li>東西裝齊，箱子會自己封好送上車。</li>
           </ul>
           <ul className="rf-muted mt-3 space-y-1.5 pt-1">
             <KeyRow keys={["1 – 0"]}>拿架子上的東西</KeyRow>
@@ -472,50 +476,37 @@ export default function ReliefGame() {
       </aside>
 
       <div className="flex flex-1 flex-col lg:col-start-1 lg:row-start-1">
-      {/* Slip, box and truck share the spare height, so tall phones don't get a gap under the shelf. */}
-      <div className="rf-stage flex flex-1 flex-col justify-center p-2.5 lg:mt-0 lg:p-5">
-        <div className="grid grid-cols-[1fr_1fr] gap-2 lg:gap-6">
-          <section aria-label="清單" className="rf-note rf-sketch-alt p-2.5 lg:p-5">
-            <p className="rf-muted text-xs">第 {boxes + 1} 箱清單</p>
-            {urgent ? (
-              <div className="mt-1 mb-1.5" aria-label={`急件，剩 ${Math.ceil(urgent.ms / 1000)} 秒`}>
-                <span className="rf-urgent inline-block px-2 py-0.5 text-xs">急件 +{URGENT_BONUS}</span>
-                <div className="rf-urgent-bar mt-1 h-1.5 overflow-hidden">
-                  <div className="rf-urgent-fill h-full" style={{ width: `${(urgent.ms / urgent.total) * 100}%` }} />
-                </div>
+      {/* What this box is for, large, then the slip beside the box. */}
+      <div className="rf-stage flex flex-1 flex-col gap-2.5 p-2.5 lg:gap-3.5 lg:p-4">
+        <section aria-label="這一箱的任務" className={`rf-task flex items-center gap-3 px-4 py-2.5 lg:gap-5 lg:px-6 lg:py-3 ${urgent ? "rf-task-urgent" : ""}`}>
+          <p className="shrink-0 text-center text-xs leading-tight lg:text-base">
+            第 <span className="tc-num block text-2xl leading-none text-white lg:text-4xl" style={{ color: "inherit" }}>{boxes + 1}</span> 箱
+          </p>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold lg:text-lg">{request?.tag}</p>
+            <p className="text-xl leading-tight font-bold lg:text-[2rem]">{request?.text}</p>
+          </div>
+          {urgent && (
+            <div className="w-20 shrink-0 text-center lg:w-28" aria-label={`急件，剩 ${Math.ceil(urgent.ms / 1000)} 秒`}>
+              <span className="text-base font-bold lg:text-xl">急件 +{URGENT_BONUS}</span>
+              <div className="rf-urgent-bar mt-1 h-2 overflow-hidden">
+                <div className="rf-urgent-fill h-full" style={{ width: `${(urgent.ms / urgent.total) * 100}%` }} />
               </div>
-            ) : (
-              request && (
-                <p className="mt-1 mb-1.5 flex flex-wrap items-center gap-1 text-xs leading-tight font-bold">
-                  <span className="rf-req px-1.5 py-0.5">{request.tag}</span>
-                  <span>{request.text}</span>
-                </p>
-              )
-            )}
-            <ul className="space-y-1 [@media(min-height:700px)]:space-y-2">
+            </div>
+          )}
+        </section>
+
+        <div className="grid flex-1 grid-cols-[1.12fr_1fr] gap-2 lg:grid-cols-2 lg:gap-5">
+          <section aria-label="清單" className="rf-note rf-sketch-alt p-3 lg:px-5 lg:py-4">
+            <ul className="flex h-full flex-col justify-center gap-1.5 lg:gap-1.5">
               {slip.map((l) => {
                 const done = l.have >= l.need;
                 return (
-                  <li key={l.id} className="flex items-center gap-1" aria-label={`${itemName(l.id)} ${l.have}/${l.need}`}>
-                    <ItemArt id={l.id} className="h-6 w-6 shrink-0 [@media(min-height:700px)]:h-8 [@media(min-height:700px)]:w-8" />
-                    <span className={`min-w-0 flex-1 truncate text-sm ${done ? "rf-slip-line-done" : ""}`}>{itemName(l.id)}</span>
-                    <span className="flex gap-0.5" aria-hidden="true">
-                      {Array.from({ length: l.need }, (_, i) => (
-                        <span key={i} className={`rf-tick flex h-3.5 w-3.5 items-center justify-center ${i < l.have ? "rf-tick-on" : ""}`}>
-                          {i < l.have && (
-                            <svg viewBox="0 0 12 12" className="h-2.5 w-2.5">
-                              <path
-                                d="M2 6.5l2.5 2.5L10 3"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth={2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
-                          )}
-                        </span>
-                      ))}
+                  <li key={l.id} className="flex items-center gap-1.5 lg:gap-3" aria-label={`${itemName(l.id)} ${l.have}/${l.need}`}>
+                    <ItemArt id={l.id} className="h-8 w-8 shrink-0 lg:h-11 lg:w-11" />
+                    <span className={`min-w-0 flex-1 text-[15px] leading-tight whitespace-nowrap lg:text-xl ${done ? "rf-slip-line-done" : ""}`}>{itemName(l.id)}</span>
+                    <span className={`rf-count tc-num shrink-0 px-2 text-base lg:px-3 lg:text-xl ${done ? "rf-count-done" : ""}`} aria-hidden="true">
+                      {l.have}/{l.need}
                     </span>
                   </li>
                 );
@@ -523,23 +514,23 @@ export default function ReliefGame() {
             </ul>
           </section>
 
-          <div className="relative flex flex-col items-center justify-end">
+          <div className="relative flex flex-col items-center justify-center lg:justify-end">
             <div
               key={boxNo}
-              className={`w-full max-w-[10rem] [@media(min-height:700px)]:max-w-[11.5rem] lg:[@media(min-height:700px)]:max-w-[15rem] ${phase === "open" ? "rf-box-in" : phase === "closing" ? "rf-box-close" : "rf-box-ship"}`}
+              className={`w-full max-w-[11.5rem] lg:max-w-[15rem] ${phase === "open" ? "rf-box-in" : phase === "closing" ? "rf-box-close" : "rf-box-ship"}`}
             >
               <BoxArt items={inBox} closed={phase !== "open"} className="w-full" />
             </div>
-            <p className="mt-1 h-5 text-center text-sm font-bold" role="status">
+            <p className="mt-1 min-h-6 text-center text-sm leading-tight font-bold lg:text-lg" role="status">
               {phase !== "open" ? (
                 <span className="rf-note-in inline-block">封箱上車</span>
               ) : restockNote && !note ? (
                 <span key={`r${restockNo}`} className="rf-note-in rf-head inline-block">
-                  物資到貨，架子換位置了
+                  架子換位置了
                 </span>
               ) : (
                 note && (
-                  <span key={note.n} className="rf-note-in rf-muted inline-block">
+                  <span key={note.n} className="rf-note-in rf-head inline-block">
                     {note.text}
                   </span>
                 )
@@ -548,9 +539,7 @@ export default function ReliefGame() {
           </div>
         </div>
 
-        <div className="mt-1 flex items-end justify-end">
-          <TruckArt boxes={boxes} className={`w-40 [@media(min-height:700px)]:w-52 lg:[@media(min-height:700px)]:w-60 ${boxes > 0 && shipping ? "rf-bump" : ""}`} />
-        </div>
+        <TruckArt boxes={boxes} className={`ml-auto w-40 lg:hidden [@media(max-height:760px)]:hidden ${boxes > 0 && shipping ? "rf-bump" : ""}`} />
       </div>
 
       <section
@@ -567,9 +556,9 @@ export default function ReliefGame() {
           >
             <Kbd className="rf-muted absolute top-1 left-1">{NUMBER_KEYS[i]}</Kbd>
             <span key={shake?.id === id ? shake.n : 0} className={shake?.id === id ? "rf-shake block" : "block"}>
-              <ItemArt id={id} className="h-10 w-10 [@media(min-height:700px)]:h-13 [@media(min-height:700px)]:w-13" />
+              <ItemArt id={id} className="h-11 w-11 [@media(min-height:700px)]:h-14 [@media(min-height:700px)]:w-14 lg:h-16 lg:w-16 lg:[@media(min-height:700px)]:h-16 lg:[@media(min-height:700px)]:w-16" />
             </span>
-            <span className="rf-tag mt-0.5 px-1.5 text-[12px] leading-tight whitespace-nowrap">{itemName(id)}</span>
+            <span className="rf-tag mt-0.5 px-1 text-[13px] leading-tight whitespace-nowrap lg:mt-1 lg:px-3 lg:py-0.5 lg:text-[17px]">{itemName(id)}</span>
           </button>
         ))}
       </section>

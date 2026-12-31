@@ -420,6 +420,8 @@ body {
 .avatar-idle {
   animation: avatar-breathe 1.6s ease-in-out infinite alternate;
 }
+/* A hand that holds something stays with it. */
+.avatar-walk .avatar-still { animation: none; }
 @keyframes avatar-swing {
   from { transform: rotate(22deg); }
   to { transform: rotate(-22deg); }
@@ -458,12 +460,19 @@ body {
   --isle-lantern-off: #e6e0d8;
   --isle-coral: #dd7b7c;
   --isle-coral-2: #ed9b86;
-  /* 靜思精舍: granite walls, white tiles, dark red wood. */
+  /* 靜思精舍: granite walls, grey tiles, dark red wood. */
   --isle-granite: #d5d2cc;
   --isle-granite-dark: #bcb8b1;
   --isle-granite-light: #e6e3de;
-  --isle-tile-white: #f3f7fb;
-  --isle-tile-line: #c5d4e2;
+  --isle-abode-tile: #a9adb0;
+  --isle-abode-line: #c9cccd;
+  --isle-abode-ridge: #8d9296;
+  --isle-wall-soft: #e9e9e9;
+  --isle-gilt: #a88c56;
+  /* 靜思書軒 shopfront. */
+  --isle-shop-green: #2f6650;
+  --isle-shelf-black: #4a4744;
+  --isle-glow: #fbf1dc;
   --isle-maroon: #7f4146;
   --isle-shutter: #b4684f;
   --isle-coral-dark: #c9696b;
@@ -520,6 +529,14 @@ body {
   --isle-wall: #f6f6f6;
   --isle-white: #ffffff;
   --isle-wall-shade: #d4d4d4;
+  --isle-abode-tile: #a6a6a6;
+  --isle-abode-line: #cccccc;
+  --isle-abode-ridge: #8a8a8a;
+  --isle-wall-soft: #e8e8e8;
+  --isle-gilt: #6e6e6e;
+  --isle-shop-green: #4a4a4a;
+  --isle-shelf-black: #3f3f3f;
+  --isle-glow: #f4f4f4;
   --isle-roof-grey: #a0a0a0;
   --isle-roof-dark: #808080;
   --isle-tile: #cecece;
@@ -750,8 +767,6 @@ body {
 .pose-up .avatar-arm-r { transform: rotate(-126deg); }
 .pose-side .avatar-arm-l { transform: rotate(84deg); }
 .pose-side .avatar-arm-r { transform: rotate(-84deg); }
-.pose-hug .avatar-arm-l { transform: rotate(-62deg); }
-.pose-hug .avatar-arm-r { transform: rotate(62deg); }
 .pose-step .avatar-leg-l { transform: translateY(-5px) rotate(12deg); }
 .pose-step .avatar-arm-r { transform: rotate(-118deg); }
 @media (prefers-reduced-motion: reduce) {

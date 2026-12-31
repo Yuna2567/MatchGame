@@ -1,35 +1,37 @@
 // Rules for 物資打包: pack each box to match its slip before time runs out.
-// The supplies are ordinary relief goods, not any particular product.
+// The supplies are ones the foundation has really sent out (news reports of the
+// 2025 新營 and 2026 熊本 relief and of 玉里): 福慧床, 福慧隔屏, 環保毛毯,
+// 香積飯, 香積麵, 五穀粉, rice, water, washing things and a letter of blessing.
 
 export type ReliefItemId =
   | "blanket"
+  | "bed"
+  | "screen"
+  | "wash"
+  | "letter"
+  | "xiangji"
+  | "noodle"
+  | "grain"
   | "rice"
-  | "water"
-  | "food"
-  | "mat"
-  | "med"
-  | "light"
-  | "coat"
-  | "mask"
-  | "flask";
+  | "water";
 
 export interface ReliefItem {
   id: ReliefItemId;
   name: string;
 }
 
-/** Shelf order. Slips list their lines in this order too, so they're easy to scan. */
+/** Shelf order: things to live with on top, food and drink below. Slips use it too. */
 export const RELIEF_ITEMS: ReliefItem[] = [
-  { id: "blanket", name: "毛毯" },
+  { id: "blanket", name: "環保毛毯" },
+  { id: "bed", name: "福慧床" },
+  { id: "screen", name: "福慧隔屏" },
+  { id: "wash", name: "盥洗用品" },
+  { id: "letter", name: "祝福信" },
+  { id: "xiangji", name: "香積飯" },
+  { id: "noodle", name: "香積麵" },
+  { id: "grain", name: "五穀粉" },
   { id: "rice", name: "白米" },
-  { id: "water", name: "礦泉水" },
-  { id: "food", name: "乾糧" },
-  { id: "mat", name: "睡墊" },
-  { id: "med", name: "醫藥包" },
-  { id: "light", name: "手電筒" },
-  { id: "coat", name: "雨衣" },
-  { id: "mask", name: "口罩" },
-  { id: "flask", name: "保溫杯" },
+  { id: "water", name: "飲用水" },
 ];
 
 export const itemName = (id: ReliefItemId) => RELIEF_ITEMS.find((i) => i.id === id)!.name;
@@ -69,17 +71,17 @@ export interface BoxRequest {
 }
 
 export const REQUESTS: BoxRequest[] = [
-  { tag: "寒流", text: "多帶毛毯", more: ["blanket"] },
-  { tag: "寒流", text: "毛毯、保溫杯", more: ["blanket", "flask"] },
-  { tag: "大雨", text: "雨衣和手電筒", more: ["coat", "light"] },
-  { tag: "停電", text: "手電筒要夠", more: ["light"] },
-  { tag: "停水", text: "多帶礦泉水", more: ["water"] },
+  { tag: "寒流來了", text: "多帶環保毛毯", more: ["blanket"] },
+  { tag: "收容所", text: "福慧床和隔屏", more: ["bed", "screen"] },
+  { tag: "收容所", text: "福慧床和毛毯", more: ["blanket", "bed"] },
+  { tag: "停水了", text: "多帶飲用水", more: ["water"] },
   { tag: "大熱天", text: "水多帶一些", more: ["water"] },
-  { tag: "臨時安置", text: "睡墊和毛毯", more: ["mat", "blanket"] },
-  { tag: "流感季", text: "口罩和醫藥包", more: ["mask", "med"] },
-  { tag: "路程遠", text: "乾糧多一點", more: ["food"] },
-  { tag: "大家一起煮", text: "白米要夠", more: ["rice"] },
-  { tag: "一般補給", text: "照清單裝", more: [] },
+  { tag: "沒辦法開伙", text: "多帶香積飯", more: ["xiangji"] },
+  { tag: "熱水就能泡", text: "香積飯和香積麵", more: ["xiangji", "noodle"] },
+  { tag: "早餐", text: "五穀粉多一點", more: ["grain"] },
+  { tag: "生活包", text: "盥洗用品要夠", more: ["wash"] },
+  { tag: "安心家訪", text: "別忘了祝福信", more: ["letter"] },
+  { tag: "冬令發放", text: "白米和毛毯", more: ["blanket", "rice"] },
 ];
 
 /** A request that isn't the same as the last one. Event handlers only. */

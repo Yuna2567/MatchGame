@@ -23,6 +23,7 @@ import {
   spawn,
   type Board,
   type Piece,
+  FU_BONUS,
 } from "../lib/blocks";
 import { BLOCKS_GOAL_LINES, earnStamp } from "../lib/island";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
@@ -268,7 +269,7 @@ export default function BlockGame() {
     go("playing");
   };
   const [blessing, setBlessing] = useState<string | null>(null);
-  /** Rows a 福 block just cleared, for a short burst on the board. */
+  /** Full rows a 福 block just helped to clear, for a short burst on the board. */
   const [burst, setBurst] = useState<{ rows: number[]; n: number } | null>(null);
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [, setFrame] = useState(0);
@@ -333,15 +334,15 @@ export default function BlockGame() {
       g.lines += n;
       earned = g.lines >= BLOCKS_GOAL_LINES && earnStamp("blocks");
       if (earned) setNewStamp(true);
-      g.score += linePoints(n, level);
-      g.flash += 1;
       const fu = result.fuRows.length > 0;
+      g.score += linePoints(n, level) + result.fuRows.length * FU_BONUS;
+      g.flash += 1;
       const levelUp = levelFor(g.lines) > level;
       play(n >= 4 || fu ? sound.win : sound.match);
       if (levelUp) play(sound.win);
       const word = TILE_DEFS[Math.floor(Math.random() * TILE_DEFS.length)].name;
       setBlessing(
-        fu ? `福到了！${word}` : n >= 4 ? `${word}！四行全消` : levelUp ? `${word}・第 ${levelFor(g.lines)} 級` : word
+        fu ? `福到了！多 ${result.fuRows.length * FU_BONUS} 分` : n >= 4 ? `${word}！四行全消` : levelUp ? `${word}・第 ${levelFor(g.lines)} 級` : word
       );
       if (fu) {
         setBurst((b) => ({ rows: result.fuRows, n: (b?.n ?? 0) + 1 }));
@@ -591,7 +592,7 @@ export default function BlockGame() {
                 <li>用下方按鈕左右移動、旋轉，讓它擺進空位。</li>
                 <li><Mark>一整行排滿</Mark>就會消除並得分，一次消越多行分數越高。</li>
                 <li>每消 10 行升一級，方塊會掉得更快，盤面的底色也會換。</li>
-                <li>偶爾會有帶「福」字的方塊，放下後<Mark>那一整行會直接消掉</Mark>。</li>
+                <li>偶爾會有帶「福」字的方塊，用它湊滿一行，<Mark>多 {FU_BONUS} 分</Mark>。</li>
                 <li>不想要現在這個方塊，可以按「換一個」先收起來，之後再換回來用。每個方塊只能換一次。</li>
                 <li>方塊堆到最上面就結束。</li>
               </ul>

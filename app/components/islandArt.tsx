@@ -135,40 +135,51 @@ export const RIVER: Point[] = [
 ];
 export const BRIDGE: Point = { x: 250, y: 590 };
 
-/** The main path from the dock to 靜思精舍's gate, then short paths to each door. */
-export const TRUNK: Point[] = [
-  { x: 250, y: 952 },
-  { x: 250, y: 900 },
-  { x: 248, y: 820 },
-  { x: 250, y: 727 },
-  { x: 251, y: 660 },
-  { x: 250, y: 590 },
-  { x: 249, y: 512 },
-  { x: 251, y: 440 },
-  { x: 250, y: 362 },
-  { x: 250, y: 334 },
-];
-export const SUMMIT_PATH: Point[] = [
-  { x: 250, y: 334 },
-  { x: 250, y: 240 },
-  { x: 250, y: 152 },
-];
+/** A gently winding line through [x, y] points, as closely spaced points, so walking follows the bends too. */
+function bend(pts: [number, number][]): Point[] {
+  const out: Point[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [p0, p1, p2, p3] = [pts[Math.max(0, i - 1)], pts[i], pts[i + 1], pts[Math.min(pts.length - 1, i + 2)]];
+    for (let k = 0; k < 6; k++) {
+      const t = k / 6;
+      const c = (n: 0 | 1) =>
+        0.5 * (2 * p1[n] + (p2[n] - p0[n]) * t + (2 * p0[n] - 5 * p1[n] + 4 * p2[n] - p3[n]) * t * t + (3 * p1[n] - p0[n] - 3 * p2[n] + p3[n]) * t * t * t);
+      out.push({ x: Math.round(c(0) * 10) / 10, y: Math.round(c(1) * 10) / 10 });
+    }
+  }
+  const [x, y] = pts[pts.length - 1];
+  return [...out, { x, y }];
+}
+/** Where a north-south path is at height y. */
+function pathX(line: Point[], y: number): number {
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    if (y <= a.y && y >= b.y) return a.x + ((a.y - y) / (a.y - b.y || 1)) * (b.x - a.x);
+  }
+  return line[0].x;
+}
+
+/** The main path, winding from the dock over the bridge to 靜思精舍's gate, then short paths to each door. */
+export const TRUNK: Point[] = bend([
+  [250, 952], [250, 895], [266, 850], [258, 800], [232, 760], [230, 722], [246, 665], [250, 612], [250, 590], [250, 566], [268, 526], [266, 490], [238, 446], [236, 404], [250, 362], [250, 334],
+]);
+export const SUMMIT_PATH: Point[] = bend([[250, 334], [252, 316], [266, 286], [236, 238], [250, 190], [250, 152]]);
 /** Short paths from the main path to each door, south to north, west then east. */
 export const BRANCHES: Point[][] = [
-  [{ x: 249, y: 862 }, { x: 160, y: 862 }],
-  [{ x: 249, y: 862 }, { x: 345, y: 862 }],
-  [{ x: 250, y: 727 }, { x: 130, y: 727 }],
-  [{ x: 250, y: 727 }, { x: 370, y: 727 }],
-  [{ x: 250, y: 512 }, { x: 130, y: 512 }],
-  [{ x: 250, y: 512 }, { x: 370, y: 512 }],
-  [{ x: 250, y: 362 }, { x: 130, y: 362 }],
-  [{ x: 250, y: 362 }, { x: 370, y: 362 }],
+  bend([[262, 866], [212, 878], [160, 862]]),
+  bend([[262, 866], [306, 850], [345, 862]]),
+  bend([[230, 722], [180, 740], [130, 727]]),
+  bend([[230, 722], [282, 714], [328, 733], [370, 727]]),
+  bend([[268, 512], [200, 528], [130, 512]]),
+  bend([[268, 512], [322, 526], [370, 512]]),
+  bend([[250, 362], [188, 378], [130, 362]]),
+  bend([[250, 362], [312, 376], [370, 362]]),
 ];
 /** Little paved squares where the paths meet: [x, y, radius]. */
 const PLAZAS: [number, number, number][] = [
-  [250, 892, 30],
-  [250, 727, 17],
-  [250, 512, 17],
+  [250, 895, 30],
+  [230, 722, 17],
+  [268, 512, 17],
   [250, 362, 27],
 ];
 export const GATE: Point = { x: 250, y: 332 };
@@ -355,17 +366,6 @@ function Win({ x, y, w, h, bars = true }: { x: number; y: number; w: number; h: 
   );
 }
 
-/** A latticed window like the 靜思堂's: beige panes and a darker grille. */
-function Grille({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
-  return (
-    <g>
-      <path d={`M${x} ${y}h${w}v${h}h${-w}z`} {...F("grille")} />
-      <path d={`M${x + w / 3} ${y}v${h}M${x + (2 * w) / 3} ${y}v${h}M${x} ${y + h / 2}h${w}`} {...S("grille-dark", 0.7)} />
-      <path d={`M${x} ${y + h - 1.4}h${w}v1.4h${-w}z`} {...F("grille-dark")} />
-    </g>
-  );
-}
-
 /** A door with a rounded top, a shady right half and a small knob. */
 function Door({ x, w, h, fill = "door", double = false }: { x: number; w: number; h: number; fill?: string; double?: boolean }) {
   const r = w / 2;
@@ -431,152 +431,164 @@ function Shadow({ rx, cx = 2 }: { rx: number; cx?: number }) {
 }
 
 /** A grey tiled temple roof with lifted eave tips, as on the 靜思堂. */
-function TempleRoof({
-  eave,
-  top,
-  hw,
-  thw,
-  rows,
-}: {
-  /** Height of the eave line. */
-  eave: number;
-  /** Height of the ridge line. */
-  top: number;
-  /** Half width at the eave tips. */
-  hw: number;
-  /** Half width at the ridge. */
-  thw: number;
-  /** Tile rows as [y, half width]. */
-  rows: [number, number][];
-}) {
-  const e = eave;
-  const k = hw - 14;
+/** A small 卍, the Buddhist sign over the gable, `u` wide per stroke, centred at (x, y). */
+function Manji({ x, y, u, c }: { x: number; y: number; u: number; c: string }) {
   return (
-    <>
-      {/* Underside of the eaves: one darker grey. */}
-      <path d={`M${-hw} ${e - 2}Q${-hw + 8} ${e + 2.6} ${-k} ${e + 2.6}H${k}Q${hw - 8} ${e + 2.6} ${hw} ${e - 2}z`} {...F("roof-dark")} />
-      <path
-        d={`M${-hw} ${e - 2}Q${-hw + 8} ${e} ${-k} ${e}H${k}Q${hw - 8} ${e} ${hw} ${e - 2}L${hw - 2} ${e - 4}Q${f1(hw - 12)} ${f1(e - 7)} ${thw} ${top}H${-thw}Q${f1(-hw + 12)} ${f1(e - 7)} ${-hw + 2} ${e - 4}Z`}
-        {...F("roof-grey")}
-      />
-      {rows.map(([y, w]) => (
-        <path key={y} d={wavy(-w, w, y)} {...S("tile", 1.1)} />
-      ))}
-      {/* Ridge beam with curled ends. */}
-      <path
-        d={`M${-thw - 4} ${top - 2}q-1.2-1.2-0.6-3q1.4 1.4 3 2q1.4 0.4 2.8 0.4h${2 * thw - 2.4}q1.4 0 2.8-0.4q1.6-0.6 3-2q0.6 1.8-0.6 3l-3 3h${-2 * thw + 2}z`}
-        {...F("roof-dark")}
-      />
-    </>
+    <path
+      transform={`translate(${x} ${y}) scale(${u})`}
+      d="M-2.5 -2.5h3v2h1v-2h1v3h-2v1h2v1h-3v-2h-1v2h-1v-3h2v-1h-2z"
+      {...F(c)}
+    />
   );
 }
 
-/** 靜思堂: grey tiled roof with lifted eaves, white walls and columns, latticed windows and a warm door. */
+/**
+ * 靜思堂, after the foundation's own 懶人包 drawing (參考圖「靜思堂的功能」):
+ * three tiers of grey roof, the white 人-shaped gable sweeping down in front,
+ * the three round jewels on top, pale columns and a warm door.
+ * Drawn at that picture's size, measured from the middle of the doorstep.
+ */
 function Hall() {
+  const both = [-1, 1];
   return (
     <g>
       <Shadow rx={58} />
-      {/* Stone platform and front steps. */}
-      <path d="M-52 0v-6h104v6z" {...F("stone")} />
-      <path d="M-52 -2h104v2h-104z" {...F("stone-dark")} />
-      {/* White walls, columns and windows. */}
-      <path d="M-45 -6v-26h90v26z" {...F("wall")} />
-      {[-42, -28, 28, 42].map((x) => (
-        <path key={x} d={`M${x - 1.8} -6v-26h3.6v26z`} {...F("wall-shade")} />
-      ))}
-      {[-35, -21, 21, 35].map((x) => (
-        <Grille key={x} x={x - 4} y={-24} w={8} h={11} />
-      ))}
-      {/* Centre bay with a name board and the door. */}
-      <path d="M-14 -6v-28h28v28z" {...F("white")} />
-      <path d="M10.6 -6v-28h3.4v28z" {...F("wall-shade")} />
-      <path d="M-9 -28.6h18v4.4h-18z" {...F("grille")} />
-      <path d="M-5.4 -27.2h2.6v1.6h-2.6zM-1.3 -27.2h2.6v1.6h-2.6zM2.8 -27.2h2.6v1.6h-2.6z" {...F("grille-dark")} />
-      <path d="M-6.5 -6v-16h13v16z" {...F("door")} />
-      <path d="M0 -6v-16h6.5v16z" {...F("door-dark")} />
-      <path d="M-45 -32h90v3h-90z" {...F("wall-shade")} />
-      {/* Low railing along the platform. */}
-      <path d="M-50 -9.4H-16M16 -9.4H50" {...S("wall-shade", 1)} />
-      <path d={[-48, -44, -40, -36, -32, -28, -24, -20, 20, 24, 28, 32, 36, 40, 44, 48].map((x) => `M${x} -9.4V-6`).join("")} {...S("wall-shade", 0.9)} />
-      {/* Steps. */}
-      <path d="M-15 2v-4h30v4z" {...F("stone-dark")} />
-      <path d="M-12.6 -0.2v-4h25.2v4z" {...F("stone")} />
-      <TempleRoof
-        eave={-31}
-        top={-55}
-        hw={60}
-        thw={28}
-        rows={[
-          [-37.2, 49],
-          [-41.8, 43],
-          [-46.6, 36],
-          [-51.2, 31],
-        ]}
-      />
-      {/* The plaque on the roof and the small crown on the ridge. */}
-      <path d="M-3.6 -50.6h7.2v10.4h-7.2z" {...F("plaque")} />
-      <path d="M-1.8 -48.8h3.6v3.6h-3.6z" {...F("grille")} />
-      <path d="M-4.6 -58.8h9.2l-1.6-2.8h-6z" {...F("roof-dark")} />
-      <circle cx="0" cy="-64.2" r="1.7" {...F("roof-dark")} />
-      <circle cx="-3.2" cy="-62.6" r="1.4" {...F("roof-dark")} />
-      <circle cx="3.2" cy="-62.6" r="1.4" {...F("roof-dark")} />
-      <Pot x={-57} c="stone-dark" />
-      <Pot x={57} c="stone-dark" />
+      <g transform="scale(0.178)">
+        {/* Side wings: a beam on slim columns. */}
+        {both.map((k) => (
+          <g key={k} transform={`scale(${k} 1)`}>
+            <path d="M262 -178h36v36h-36z" {...F("wall-shade")} />
+            <path d="M246 -142h15v142h-15zM276 -142h15v142h-15z" {...F("wall-shade")} />
+            <path d="M246 -142h15v12h-15zM276 -142h15v12h-15z" {...F("roof-dark")} />
+          </g>
+        ))}
+        <path d="M-268 -200h536v80h-24v120h-488v-120h-24z" {...F("wall")} />
+        {/* The two lower tiers of roof, peeping out at the sides. */}
+        {both.map((k) => (
+          <g key={k} transform={`scale(${k} 1)`}>
+            <path d="M200 -300L262 -313L257 -294L246 -291Q248 -224 316 -182L311 -173H150V-300Z" {...F("roof-dark")} />
+            <path d="M200 -330L248 -343L243 -325L232 -322Q234 -240 300 -201L295 -192H150V-330Z" {...F("roof-dark")} />
+            <path d="M190 -316H222Q226 -244 276 -204H190Z" {...F("roof-grey")} />
+            {/* The top tier: tiled slope inside a darker edge. */}
+            <path d="M0 -358H205L219 -365L214 -348L207 -346Q206 -250 268 -211L262 -200H60L0 -300Z" {...F("roof-dark")} />
+            <path d="M30 -347H196Q196 -262 246 -215H124Q50 -258 30 -347Z" {...F("roof-grey")} />
+            <path
+              d={`${wavy(52, 188, -332, 13, 3.2)}${wavy(60, 192, -306, 13, 3.2)}${wavy(74, 200, -280, 13, 3.2)}${wavy(96, 212, -254, 13, 3.2)}${wavy(126, 228, -230, 13, 3.2)}`}
+              {...S("tile", 4.4)}
+            />
+          </g>
+        ))}
+        {/* The 人-shaped gable. */}
+        <path d="M-29 -376H29Q34 -196 213 -194V-183Q150 -181 104 -205H-104Q-150 -181 -213 -183V-194Q-34 -196 -29 -376Z" {...F("roof-dark")} />
+        <path d="M-19 -341H19Q38 -214 158 -190V-143H-158V-190Q-38 -214 -19 -341Z" {...F("wall-soft")} />
+        <path d="M-17 -304h34v56h-34z" {...F("plaque")} />
+        <path d="M-6 -304v56M6 -304v56M-17 -286h34M-17 -267h34" {...S("door-dark", 1.6, 0.6)} />
+        <Manji x={0} y={-229} u={5.4} c="gilt" />
+        {/* Three jewels over a little wave. */}
+        <path d="M-27 -385q9 9 18 2q9 -7 18 0q9 7 18 -2" {...S("roof-dark", 5)} />
+        <circle cx="-12" cy="-392" r="7.4" {...F("roof-dark")} />
+        <circle cx="12" cy="-392" r="7.4" {...F("roof-dark")} />
+        <circle cx="0" cy="-408" r="7.4" {...F("roof-dark")} />
+        {/* Pale posts and columns. */}
+        {both.map((k) => (
+          <g key={k} transform={`scale(${k} 1)`}>
+            <path d="M186 -184h13v184h-13z" {...F("grille")} opacity={0.6} />
+            <path d="M57 -142h15v142h-15zM103 -142h15v142h-15z" {...F("wall-shade")} />
+            <path d="M57 -142h15v12h-15zM103 -142h15v12h-15z" {...F("roof-dark")} />
+            {[120, 204].map((x) => (
+              <g key={x}>
+                <path d={`M${x} -74h38v74h-38z`} {...F("grille")} />
+                <path d={`M${x + 5} -68h12v62h-12zM${x + 21} -68h12v62h-12z`} {...F("wall")} />
+                <path d={`M${x + 5} -41h12v8h-12zM${x + 21} -41h12v8h-12z`} {...F("grille-dark")} />
+              </g>
+            ))}
+          </g>
+        ))}
+        {/* Name board over the door. */}
+        <path d="M-57 -196h114v22h-114z" {...F("roof-dark")} />
+        <path d="M-27 -196h12v22h-12zM15 -196h12v22h-12z" {...F("wall-shade")} />
+        <path d="M-64 -175h128v45h-128z" {...F("wall-shade")} />
+        <text x="2" y="-141" textAnchor="middle" fontSize="33" fontWeight="800" letterSpacing="4" style={v("gilt")}>
+          靜思堂
+        </text>
+        <path d="M-45 -99h90v99h-90z" {...F("wall-shade")} />
+        <path d="M-36 -90h72v90h-72z" {...F("door")} />
+        <path d="M0 -90h36v90h-36z" {...F("door-dark")} opacity={0.35} />
+        {/* A low white railing. */}
+        {both.map((k) => (
+          <path key={k} transform={`scale(${k} 1)`} d={`M60 -10H296${Array.from({ length: 15 }, (_, i) => `M${64 + i * 16.4} -22V0`).join("")}`} {...S("wall-shade", 3.4)} />
+        ))}
+      </g>
+      <path d="M-14 2.4v-3h28v3z" {...F("stone-dark")} />
     </g>
   );
 }
 
-/** 靜思書軒: a calm timber bookshop, shelves of books behind a wide window, a table and two stools outside. */
+/**
+ * 靜思書軒: the shops are rooms inside larger buildings, so this is their
+ * shopfront: the green sign band (松山), timber window frames and shelves with
+ * black metal edges (義順), wooden tables with white chairs, and clay pots.
+ */
 function BookHouse() {
-  const spines = ["coral", "blue", "yellow", "tree", "pink", "navy", "beige"];
+  const goods = ["coral", "beige", "yellow", "tree", "pink", "navy", "beige-light", "blue"];
   return (
     <g>
-      <Shadow rx={46} />
-      <path d="M-40 0v-3h80v3z" {...F("stone-dark")} />
-      {/* Cream walls between dark timber posts. */}
-      <path d="M-36 -3v-33h72v33z" {...F("beige-light")} />
-      <path d="M-36 -36h72v3.4h-72z" {...SHADE} />
-      {/* The wide window, with two shelves of books. */}
-      <path d="M-31 -7v-22h34v22z" {...F("wood-dark")} />
-      <path d="M-29.4 -8.6v-18.8h30.8v18.8z" {...F("card")} />
-      {[-18.6, -9.4].map((y, row) => (
+      <Shadow rx={48} />
+      <path d="M-44 0v-2.6h88v2.6z" {...F("stone-dark")} />
+      <path d="M-42 -2.6v-47h84v47z" {...F("wall")} />
+      {/* High windows in a row of timber frames, under a thin flat roof. */}
+      <path d="M-46 -52.6h92v3.6h-92z" {...F("shelf-black")} />
+      <path d="M-40 -48h80v8.6h-80z" {...F("wood")} />
+      <path d={Array.from({ length: 8 }, (_, i) => `M${f1(-39 + i * 9.82)} -47h8.8v6.6h-8.8z`).join("")} {...F("glow")} />
+      {/* The sign band. */}
+      <path d="M-44 -39.4h88v11.4h-88z" {...F("shop-green")} />
+      <text x="0" y="-33" textAnchor="middle" fontSize="6.6" fontWeight="800" letterSpacing="1.4" fill={WHITE}>
+        靜思書軒
+      </text>
+      <text x="0" y="-29.6" textAnchor="middle" fontSize="2.6" fontWeight="700" letterSpacing="0.5" fill={WHITE}>
+        JING SI BOOKS &amp; CAFE
+      </text>
+      {/* Glass front: the shelves inside. */}
+      <path d="M-40 -28h52v24h-52z" {...F("wood")} />
+      <path d="M-38.6 -26.6h49.2v21.4h-49.2z" {...F("glow")} />
+      {[-19.6, -12.4, -5.2].map((y, row) => (
         <g key={y}>
-          {Array.from({ length: 10 }, (_, i) => {
-            const h = 5.4 + ((i * 3 + row * 2) % 4) * 0.7;
-            return <rect key={i} x={-28.4 + i * 2.95} y={y - h} width="2.3" height={h} rx="0.4" {...F(spines[(i * 2 + row * 3) % spines.length])} />;
+          {Array.from({ length: 13 }, (_, i) => {
+            if ((i * 5 + row * 3) % 11 === 0) return null;
+            const h = 3.2 + ((i * 3 + row * 2) % 4) * 0.55;
+            return <rect key={i} x={f1(-37.6 + i * 3.7)} y={y - h} width="2.9" height={h} rx="0.3" {...F(goods[(i * 3 + row * 5) % goods.length])} />;
           })}
-          <path d={`M-29.4 ${y}h30.8v1h-30.8z`} {...F("wood-dark")} />
+          <path d={`M-38.6 ${y}h49.2v1h-49.2z`} {...F("wood-dark")} />
         </g>
       ))}
-      {/* Sliding lattice door. */}
-      <path d="M8 -3v-25h20v25z" {...F("wood-dark")} />
-      <path d="M9.6 -4v-22.4h7.6v22.4zM18.8 -4v-22.4h7.6v22.4z" {...F("window")} />
-      <path d="M13.4 -26.4v22.4M22.6 -26.4v22.4M9.6 -19h16.8M9.6 -11.6h16.8" {...S("wood", 0.9)} />
-      {[-36, 5, 33].map((x) => (
-        <path key={x} d={`M${x - 0.4} -3v-33h3.2v33z`} {...F("wood-dark")} />
+      <path d="M-38.6 -27v23M-22.2 -27v23M-5.8 -27v23M10.6 -27v23" {...S("shelf-black", 0.9)} />
+      {/* Glass doors with long wooden handles. */}
+      <path d="M15 -28h24v25.4h-24z" {...F("shelf-black")} />
+      <path d="M16.4 -26.6h10v24h-10zM27.8 -26.6h9.8v24h-9.8z" {...F("window")} />
+      <path d="M25 -18.6v8M29.2 -18.6v8" {...S("wood", 1.3)} />
+      <path d="M18 -13l5 -9" stroke={WHITE} strokeWidth={0.9} strokeLinecap="round" opacity={0.6} />
+      {/* A wooden table and two white chairs outside. */}
+      <g transform="translate(-27 2.4)">
+        <ellipse cx="0" cy="0.4" rx="16" ry="1.6" {...GROUND} />
+        {[-1, 1].map((k) => (
+          <g key={k} transform={`scale(${k} 1)`}>
+            <path d="M14.4 -10.8q1.8 0 1.8 2v3.4h-2z" fill={WHITE} />
+            <path d="M8.6 -5.8h7.4v1.4h-7.4z" fill={WHITE} />
+            <path d="M9.4 -4.4L8.8 0M15.2 -4.4L15.8 0" {...S("wood", 1.1)} />
+          </g>
+        ))}
+        <path d="M-6.4 -8.4h12.8v1.6h-12.8z" {...F("wood")} />
+        <path d="M-5.4 -6.8V0M5.4 -6.8V0" {...S("shelf-black", 1)} />
+        <path d="M-1.4 -8.4v-2h2.8v2z" {...F("stone-dark")} />
+        <circle cx="0" cy="-11.6" r="1.9" {...F("tree")} />
+      </g>
+      {/* Clay pots by the door. */}
+      {[42.6, 49].map((x, i) => (
+        <g key={x} transform={`translate(${x} ${1.6 + i})`}>
+          <path d="M-0.4 -4.4Q-4 -7 -3.4 -10.4Q-1 -9 -0.4 -5.4Q-0.6 -10 1 -12Q2.4 -9 0.8 -5.2Q2 -8 4 -8.6Q4 -5.6 1 -4.4Z" {...F(i ? "tree" : "tree-dark")} />
+          <path d="M-2.8 -4.6h5.6l-0.8 4.6h-4z" {...F("shutter")} />
+        </g>
       ))}
-      {/* A low, wide grey roof with a raised middle. */}
-      <path d="M-17 -44h34v-6h-34z" {...F("wall")} />
-      <path d={[-13, -8, -3, 2, 7, 12].map((x) => `M${x} -49.4v5`).join("")} {...S("wood-dark", 1)} />
-      <path d="M-24 -49.4h48l-6 -7.6h-36z" {...F("roof-grey")} />
-      <path d="M-46 -35.4h92l-11 -9.6h-70z" {...F("roof-grey")} />
-      <path d={wavy(-39, 39, -39, 4, 0.9)} {...S("tile", 1)} />
-      <path d="M-46 -35.4h92v2.2h-92zM-24 -49.4h48v1.8h-48z" {...F("roof-dark")} />
-      {/* A hanging sign with an open book. */}
-      <g transform="translate(40 -31)">
-        <path d="M-5 0h9v1.2h-9z" {...F("wood-dark")} />
-        <rect x="-3.6" y="2.4" width="8.4" height="7.6" rx="1.4" {...F("blue")} />
-        <path d="M0.6 4.8c-1-0.7-2-0.8-3-0.5v3.2c1-0.3 2-0.2 3 0.5c1-0.7 2-0.8 3-0.5v-3.2c-1-0.3-2-0.2-3 0.5z" fill={WHITE} />
-      </g>
-      {/* A round table and two stools. */}
-      <g transform="translate(-45 0)">
-        <ellipse cx="0.6" cy="0.4" rx="9" ry="1.3" {...GROUND} />
-        <path d="M-0.8 0v-7h1.6v7z" {...F("wood-dark")} />
-        <ellipse cx="0" cy="-7.4" rx="6.4" ry="1.7" {...F("wood")} />
-        <rect x="-1.8" y="-10" width="3" height="2.4" rx="0.6" {...F("coral")} />
-        <path d="M-9 0v-4h3v4zM6 0v-4h3v4z" {...F("wood-dark")} />
-      </g>
-      <Pot x={46} c="blue" />
     </g>
   );
 }
@@ -847,24 +859,25 @@ function Abode({ open }: { open: boolean }) {
           <path d={`M${x + 4.4} -17.4h4.2M${x + 4.4} -13.8h4.2`} {...S("maroon", 0.6, 0.7)} />
         </g>
       ))}
-      {/* The hipped white roof, tips lifted; its dark red underside shows as a line. */}
+      {/* The hipped grey roof, tips lifted; its dark red underside shows as a line. */}
       <path d="M-62 -28.6Q-50 -23.6 -36 -24H36Q50 -23.6 62 -28.6L60 -30Q0 -25 -60 -30Z" {...F("maroon")} />
-      <path d="M-62.4 -29Q-49 -25.6 -36 -26H36Q49 -25.6 62.4 -29L61.4 -31.4Q40 -33.4 27 -46.6H-27Q-40 -33.4 -61.4 -31.4Z" {...F("tile-white")} />
-      <path d={`${wavy(-47, 47, -30.6, 4, 1)}${wavy(-39, 39, -34.8, 4, 1)}${wavy(-33.6, 33.6, -39, 4, 1)}${wavy(-29.6, 29.6, -43, 4, 1)}`} {...S("tile-line", 0.9)} />
-      <path d="M-30 -48.4q1.6 1.4 4 1.4h52q2.4 0 4-1.4l-1.4 4h-57.2z" {...F("white")} />
-      <path d="M-28.6 -44.8h57.2v0.9h-57.2z" {...F("tile-line")} />
-      {/* The porch gable: white tiles over a dark red edge and a granite face. */}
-      <path d="M0 -51.4Q12 -36.6 33 -27.6L30.4 -24.4H-30.4L-33 -27.6Q-12 -36.6 0 -51.4Z" {...F("white")} />
+      <path d="M-62.4 -29Q-49 -25.6 -36 -26H36Q49 -25.6 62.4 -29L61.4 -31.4Q40 -33.4 27 -46.6H-27Q-40 -33.4 -61.4 -31.4Z" {...F("abode-tile")} />
+      <path d={`${wavy(-47, 47, -30.6, 4, 1)}${wavy(-39, 39, -34.8, 4, 1)}${wavy(-33.6, 33.6, -39, 4, 1)}${wavy(-29.6, 29.6, -43, 4, 1)}`} {...S("abode-line", 0.9)} />
+      <path d="M-30 -48.4q1.6 1.4 4 1.4h52q2.4 0 4-1.4l-1.4 4h-57.2z" {...F("abode-ridge")} />
+      <path d="M-28.6 -44.8h57.2v0.9h-57.2z" {...F("abode-ridge")} />
+      {/* The porch gable: a grey tiled edge over a dark red edge and a granite face. */}
+      <path d="M0 -51.4Q12 -36.6 33 -27.6L30.4 -24.4H-30.4L-33 -27.6Q-12 -36.6 0 -51.4Z" {...F("abode-ridge")} />
       <path d="M0 -48.4Q12 -35 31 -26.6L28 -24H-28L-31 -26.6Q-12 -35 0 -48.4Z" {...F("maroon")} />
       <path d="M0 -44.8Q10.6 -33.4 25.4 -26V-23.6H-25.4V-26Q-10.6 -33.4 0 -44.8Z" {...F("granite-light")} />
-      <text x="0" y="-28.4" textAnchor="middle" fontSize="5.2" fontWeight="800" letterSpacing="0.9" style={v("ink")}>
+      <Manji x={0} y={-36.4} u={0.92} c="ink" />
+      <text x="0" y="-27.6" textAnchor="middle" fontSize="5.2" fontWeight="800" letterSpacing="0.9" style={v("ink")}>
         靜思精舍
       </text>
-      {/* The white scrolls on the ridge end. */}
-      <path d="M-5 -50.6Q-4.4 -54.4 0 -56.6Q4.4 -54.4 5 -50.6L0 -47.4Z" {...F("white")} />
-      <circle cx="-2.6" cy="-54.4" r="1.3" {...F("tile-line")} />
-      <circle cx="2.6" cy="-54.4" r="1.3" {...F("tile-line")} />
-      <circle cx="0" cy="-56.6" r="1.4" {...F("tile-line")} />
+      {/* The three round jewels on the ridge end. */}
+      <path d="M-5 -50.6Q-4.4 -54.4 0 -56.6Q4.4 -54.4 5 -50.6L0 -47.4Z" {...F("abode-ridge")} />
+      <circle cx="-2.6" cy="-54.4" r="1.3" {...F("abode-ridge")} />
+      <circle cx="2.6" cy="-54.4" r="1.3" {...F("abode-ridge")} />
+      <circle cx="0" cy="-56.6" r="1.4" {...F("abode-ridge")} />
       {/* Inside the porch: the wall in shade, the door and a bell-shaped relief on each side. */}
       <path d="M-25 -4v-19.8h50v19.8z" {...F("granite-dark")} />
       <path d="M-6.4 -4v-17h12.8v17z" {...F("maroon")} />
@@ -951,7 +964,7 @@ export interface Place {
 
 /** Stage buildings in STAGES order, then the summit. */
 export const PLACES: Place[] = [
-  { at: { x: 370, y: 350 }, height: 72 }, // 靜思書軒
+  { at: { x: 370, y: 350 }, height: 66 }, // 靜思書軒
   { at: { x: 160, y: 850 }, height: 44 }, // 大愛屋
   { at: { x: 130, y: 715 }, height: 54 }, // 環保站
   { at: { x: 370, y: 500 }, height: 84 }, // 竹林小屋
@@ -963,7 +976,7 @@ export const PLACES: Place[] = [
 /** Places with something to do but no mini-game stamp. */
 export type ExtraId = "hall" | "care";
 export const EXTRAS: { id: ExtraId; name: string; does: string; at: Point; height: number }[] = [
-  { id: "hall", name: "靜思堂", does: "每日好話", at: { x: 130, y: 350 }, height: 70 },
+  { id: "hall", name: "靜思堂", does: "每日好話", at: { x: 130, y: 350 }, height: 80 },
   { id: "care", name: "長照據點", does: "陪長輩動一動", at: { x: 130, y: 500 }, height: 54 },
 ];
 const EXTRA_ART: Record<ExtraId, [() => ReactNode, number]> = { hall: [Hall, 1.08], care: [CareCentre, 1.16] };
@@ -994,23 +1007,10 @@ const scaleIsland = (sx: number, sy: number) =>
   `translate(${ISLAND_MID.x} ${ISLAND_MID.y}) scale(${sx} ${sy}) translate(${-ISLAND_MID.x} ${-ISLAND_MID.y})`;
 
 /** Street lanterns along the main path (not the six stamp lanterns). */
-export const LANTERN_POSTS: Point[] = [
-  { x: 268, y: 836 },
-  { x: 232, y: 776 },
-  { x: 268, y: 672 },
-  { x: 232, y: 548 },
-  { x: 268, y: 430 },
-];
+export const LANTERN_POSTS: Point[] = ([[836, 18], [776, -18], [672, 18], [548, -19], [430, 18]] as const).map(([y, d]) => ({ x: Math.round(pathX(TRUNK, y) + d), y }));
 
 /** Where the six path lanterns stand, in stamp order, either side of the path up to 靜思精舍. */
-export const LANTERNS: Point[] = [
-  { x: 232, y: 312 },
-  { x: 268, y: 294 },
-  { x: 232, y: 276 },
-  { x: 268, y: 258 },
-  { x: 232, y: 240 },
-  { x: 268, y: 222 },
-];
+export const LANTERNS: Point[] = [312, 294, 276, 258, 240, 222].map((y, i) => ({ x: Math.round(pathX(SUMMIT_PATH, y) + (i % 2 ? 18 : -18)), y }));
 
 // ---- the computer view: where things stand once the island lies on its side
 
@@ -1112,14 +1112,14 @@ export function roadLines(land: boolean): Point[][] {
 /** Where stamp lantern i is drawn. */
 export const lanternView = (i: number, land: boolean): Point => toView(LANTERNS[i], land);
 /** Computer view: trees moved off a building or road, by index in TREES. */
-const LAND_TREES: Record<number, Point> = {};
+const LAND_TREES: Record<number, Point> = { 14: { x: 116, y: 388 }, 15: { x: 104, y: 372 } };
 /** Computer view: the bamboo grove, around the hut. */
 const LAND_BAMBOO: Point[] = [
   { x: 616, y: 398 },
   { x: 628, y: 414 },
   { x: 618, y: 430 },
-  { x: 500, y: 440 },
-  { x: 512, y: 452 },
+  { x: 472, y: 430 },
+  { x: 464, y: 446 },
 ];
 /** Where street lantern post i is drawn. */
 export const lanternPostView = (i: number, land: boolean): Point => toView(LANTERN_POSTS[i], land);
@@ -1181,7 +1181,6 @@ const TREES: [number, number, "round" | "pine" | "palm", number][] = [
   [402, 846, "palm", 0.85],
   [390, 860, "palm", 0.64],
   [96, 846, "palm", 0.8],
-  [340, 918, "palm", 0.85],
 ];
 /** Index in TREES of the tree the kite gets caught in (KITE_TREE in quests.ts). */
 export const KITE_TREE_INDEX = 8;
@@ -1197,10 +1196,10 @@ const BAMBOO: number[][] = [
 
 /** Tappable flowers, in small beds. */
 const FLOWERS: [number, number, string][] = [
-  [210, 384, "var(--isle-coral)"],
-  [219, 389, "#ffffff"],
-  [288, 384, "var(--isle-yellow)"],
-  [280, 389, "var(--isle-pink)"],
+  [210, 392, "var(--isle-coral)"],
+  [219, 397, "#ffffff"],
+  [284, 394, "var(--isle-yellow)"],
+  [276, 399, "var(--isle-pink)"],
   [176, 544, "var(--isle-pink)"],
   [186, 549, "#ffffff"],
   [212, 930, "var(--isle-coral)"],
@@ -1239,11 +1238,11 @@ const GRASS_LIGHT: number[][] = [
 const PEBBLES = (() => {
   const r = rng(77);
   let d = "";
-  for (let i = 0; i < TRUNK.length - 1; i++) {
+  for (let i = 0; i < TRUNK.length - 1; i += 7) {
     const a = TRUNK[i];
     const b = TRUNK[i + 1];
     const t = 0.3 + r() * 0.4;
-    const side = i % 2 ? 1 : -1;
+    const side = (i / 7) % 2 ? 1 : -1;
     d += `M${f1(a.x + (b.x - a.x) * t + side * (3 + r() * 2.4))} ${f1(a.y + (b.y - a.y) * t)}h0.01`;
   }
   return d;
@@ -1489,7 +1488,7 @@ export const IslandBackground = memo(function IslandBackground({ lit, land = fal
           <path d={pathD(SUMMIT_PATH)} {...S("path", 12.4)} />
           <path d={PEBBLES} {...S("path-dark", 1.8)} />
           {[172, 196, 220, 244, 268, 292, 316].map((y) => (
-            <path key={y} d={`M244.4 ${y}q5.6 0.8 11.2 0`} {...S("path-dark", 1.2)} />
+            <path key={y} d={`M${f1(pathX(SUMMIT_PATH, y) - 5.6)} ${y}q5.6 0.8 11.2 0`} {...S("path-dark", 1.2)} />
           ))}
           {/* Paved squares at the crossings. */}
           {PLAZAS.map(([x, y, r]) => (
@@ -2045,8 +2044,8 @@ export const VILLAGERS: Villager[] = [
     topic: "recycle",
     route: [
       { x: 152, y: 729 },
-      { x: 200, y: 729 },
-      { x: 228, y: 729 },
+      { x: 180, y: 737 },
+      { x: 206, y: 734 },
     ],
   },
   {
@@ -2058,9 +2057,9 @@ export const VILLAGERS: Villager[] = [
     speed: 12,
     topic: "kitchen",
     route: [
-      { x: 342, y: 729 },
-      { x: 304, y: 729 },
-      { x: 276, y: 729 },
+      { x: 342, y: 733 },
+      { x: 312, y: 727 },
+      { x: 284, y: 717 },
     ],
   },
   {
@@ -2113,9 +2112,9 @@ export const VILLAGERS: Villager[] = [
     speed: 11,
     topic: "care",
     route: [
-      { x: 226, y: 500 },
-      { x: 236, y: 480 },
-      { x: 236, y: 460 },
+      { x: 230, y: 500 },
+      { x: 232, y: 482 },
+      { x: 222, y: 464 },
     ],
   },
   {
@@ -2140,9 +2139,9 @@ export const VILLAGERS: Villager[] = [
     speed: 10,
     topic: "book",
     route: [
-      { x: 284, y: 366 },
-      { x: 300, y: 364 },
-      { x: 308, y: 364 },
+      { x: 286, y: 372 },
+      { x: 300, y: 375 },
+      { x: 312, y: 376 },
     ],
   },
 ];

@@ -121,7 +121,7 @@ function Posed({ look, pose, className = "" }: { look: Look; pose: PoseId | null
   return (
     <svg viewBox="-34 -80 68 84" className={className} aria-hidden="true">
       <g className={`pose ${pose ? `pose-${pose}` : ""}`}>
-        <Avatar look={look} />
+        <Avatar look={look} hug={pose === "hug"} />
       </g>
     </svg>
   );
