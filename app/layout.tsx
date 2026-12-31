@@ -25,12 +25,15 @@ const roundFont = localFont({
 });
 
 const title = "慈濟島";
-const description = "喜氣對對碰、福氣方塊、環保小達人，來慈濟島玩小遊戲。";
+const description = "在島上走一走，玩六個小遊戲：喜氣對對碰、福氣方塊、環保小達人、竹筒歲月、蔬食便當、物資打包。集章、換衣服，也和島上的人聊聊天。";
+
+/** The live address, as Vercel knows it, so a renamed site needs no change here. */
+const site = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://matchgamevv.vercel.app";
 
 // The preview image comes from app/opengraph-image.png. Each game page sets
 // its own title and description.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://matchgamevv.vercel.app"),
+  metadataBase: new URL(site),
   title,
   description,
   openGraph: { title, description, siteName: title, locale: "zh_TW", type: "website" },

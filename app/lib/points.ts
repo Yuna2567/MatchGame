@@ -1,5 +1,6 @@
 // 福氣點: points earned by playing on 慈濟島, spent on clothes in the closet.
 // Kept in this browser's localStorage only, like the rest of the island.
+import { markDaily } from "./daily";
 import type { StampId } from "./island";
 import { readPref, writePref } from "./prefs";
 
@@ -17,6 +18,18 @@ const CHANGE = "island:points-change";
 export const STAMP_POINTS = 50;
 export const QUEST_POINTS = 30;
 export const BAG_POINTS = 10;
+/** Helping again with an errand done before, once a day each. */
+export const QUEST_AGAIN_POINTS = 15;
+/** 挑戰目標: extra for a round that goes well past the stamp goal, every time. */
+export const CHALLENGE_POINTS = 15;
+export const CHALLENGE_AT: Record<StampId, number> = {
+  match: 8,
+  blocks: 15,
+  recycle: 18,
+  bamboo: 240,
+  kitchen: 12,
+  relief: 13,
+};
 
 /** A finished round gives 5–30; quitting part way gives a little. */
 const ROUND_MIN = 5;
@@ -99,7 +112,8 @@ export function roundPoints(game: StampId, score: number, quit = false): number 
   if (!(score > 0)) return 0;
   const share = Math.min(1, score / FULL_AT[game]);
   const full = Math.round(ROUND_MIN + (ROUND_MAX - ROUND_MIN) * share);
-  return quit ? Math.max(1, Math.min(QUIT_MAX, Math.round(full / 3))) : full;
+  if (quit) return Math.max(1, Math.min(QUIT_MAX, Math.round(full / 3)));
+  return full + (score >= CHALLENGE_AT[game] ? CHALLENGE_POINTS : 0);
 }
 
 /**
@@ -108,7 +122,9 @@ export function roundPoints(game: StampId, score: number, quit = false): number 
  * player left part way. e.g. earnRoundPoints("blocks", lines).
  */
 export function earnRoundPoints(game: StampId, score: number, opts: { quit?: boolean } = {}): number {
-  return earnPoints(roundPoints(game, score, opts.quit));
+  const n = earnPoints(roundPoints(game, score, opts.quit));
+  // A finished round may also tick off one of today's three small goals.
+  return n + (opts.quit || !(score > 0) ? 0 : markDaily("game"));
 }
 
 // ---------------------------------------------------------------- owned items

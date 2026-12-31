@@ -1,37 +1,124 @@
 // The nickname a player picks. Checked in the browser for a quick answer and
 // again on the server, since other people see it.
+//
+// Two passes. Patterns catch Chinese and Taiwanese words along with characters
+// that sound the same (北七／八七／靠杯／幹你娘…). The word lists catch other
+// languages, written in Latin letters (names can only use Chinese, Bopomofo
+// and Latin letters, so kana, hangul and Cyrillic never get this far).
 
 export const NAME_MAX = 8;
 
 /** Everyday words that contain a blocked one; taken out before checking. */
-const FINE = ["幹部", "幹練", "幹勁", "幹事", "幹線", "幹員", "能幹", "主幹", "骨幹", "樹幹", "才幹", "苦幹", "體操", "操場", "早操", "做操"];
+const FINE = [
+  "幹部", "幹練", "幹勁", "幹事", "幹線", "幹員", "能幹", "主幹", "骨幹", "樹幹", "才幹", "苦幹", "實幹", "幹活",
+  "教練", "睡懶覺", "白木耳", "柏木", "媽媽的", "妈妈的", "小馬的", "體操", "操場", "早操", "做操", "操作", "操心", "情操",
+  "dickson", "dickens", "dickins", "fuku", "yoshit", "morishit", "kinoshit", "torpedo", "peacock", "hancock", "cocktail", "cockatoo", "scrap", "sussex", "essex", "shiitake", "scunthorpe", "grape", "drape", "therapy", "analyst", "analog",
+];
 
-const BLOCKED = [
-  "幹", "操你", "操妳", "操他", "操她", "操爆", "干你", "干妳", "肏", "屌", "靠北", "靠杯", "靠悲", "靠腰", "靠夭", "哭夭", "機掰", "機八", "機歪", "雞掰", "雞巴", "雞八", "雞歪",
-  "你媽的", "他媽", "她媽", "媽的", "你娘", "恁娘", "林娘", "拎娘", "尼瑪", "草泥馬", "法克", "去死", "找死", "死全家", "自殺", "殺人", "王八", "混蛋", "滾蛋", "廢物", "人渣", "敗類",
-  "白痴", "白癡", "智障", "腦殘", "低能", "北七", "神經病", "賤", "婊", "妓", "三小", "殺小", "洨", "懶叫", "懶覺", "屁眼", "吃屎", "狗屎",
-  "色情", "做愛", "性交", "性愛", "強姦", "強暴", "輪姦", "陰莖", "陰道", "龜頭", "奶子", "巨乳", "約炮", "約砲", "打炮", "打砲", "傻逼", "傻b", "煞筆", "牛逼", "裝逼",
-  "他妈", "你妈", "妈的", "干死", "鸡巴", "贱", "强奸", "白痴", "废物", "脑残",
-  "ㄍㄋ", "ㄐㄅ", "ㄐㄐ", "ㄎㄅ", "ㄇㄉ",
-  "fuck", "fuk", "fck", "shit", "bitch", "cunt", "nigger", "nigga", "asshole", "pussy", "penis", "vagina", "porn", "whore", "slut", "bastard", "faggot", "rape", "cnm", "nmsl", "wtf", "tmd",
+// Characters that sound alike, for the patterns below.
+const GAN = "(?:[幹干贛赣淦尷感趕赶敢肝榦]|gan|kan|ㄍㄢ|ㄍㄋ)";
+const YOU = "[你妳您泥尼倪逆擬拎林令恁ㄋ]";
+const PATTERNS: RegExp[] = [
+  // 幹你娘, 林娘, 恁娘, 操你媽, 你媽的, 他媽的 and what they sound like
+  new RegExp(`${GAN}[死爆林令恁老]?${YOU}`, "u"),
+  /[幹淦肏屌𨳒𨳊閪撚]/u,
+  new RegExp(`(?:[操肏草艸糙曹槽]|cao|ㄘㄠ)(?:[你妳您泥尼倪他她它爆]|ni|ㄋㄧ)`, "u"),
+  /[你妳尼泥倪拎恁](?:[媽妈瑪玛]|[娘孃])|[林令][娘孃]/u,
+  /^操$|操[爆死機雞]/u,
+  /[尼泥]馬/u,
+  /[他她它塔踏][媽妈馬马瑪]/u,
+  /[媽妈馬马瑪嗎][的滴ㄉ]/u,
+  /[恁拎林令][老]?母|[恁拎]祖|[林令]祖[媽妈嬤]/u,
+  // 北七, 八七, 87
+  /[北背杯被悲貝贝倍輩辈百白][七柒漆7]/u,
+  /[八捌巴叭扒爸8][七柒漆7]/u,
+  // 白痴, 白癡, 白目, 智障, 腦殘, 低能
+  /[白百柏拜][痴癡痴吃目木]/u,
+  /[智知志至治制][障仗杖漲]/u,
+  /[腦脑惱恼瑙][殘残包弱洞癱]/u,
+  /[低弱][能智]/u,
+  // 靠杯, 靠北, 靠腰, 靠爸, 靠母, 哭爸, 哭夭
+  /[靠銬拷烤考犒尻哭摳扣叩][杯北悲背盃被貝倍爸爸巴八腰夭妖邀么吆母木]/u,
+  // 機掰, 雞掰, 雞巴, 雞歪
+  /[機机雞鸡激擊击積积基姬几幾g][掰擺摆拜敗败歪八巴叭芭吧8]/u,
+  // 三小, 殺小, 蝦小, 啥小, 洨
+  /[三殺杀啥沙煞蝦虾鯊][小洨]/u,
+  /洨/u,
+  // 懶叫, 懶覺, 懶趴, 卵葩
+  /[懶懒覽览攬欖爛烂卵ㄌ][叫覺觉較教趴葩啪]/u,
+  // 王八, 龜兒子, 龜孫, 混蛋, 滾蛋, 雜種, 畜生
+  /[王忘][八巴][蛋旦]?/u,
+  /[龜龟][兒儿孫孙公]/u,
+  /[混渾滾滚壞坏笨蠢][蛋旦]/u,
+  /[雜杂][種种碎]|狗[雜杂娘日屎腿]|[畜][生牲]|禽[獸兽]/u,
+  // 賤, 婊, 妓, 破麻, 蕩婦
+  /[賤贱婊妓娼嫖]|破[麻媽妈]|[蕩荡]婦|[騷骚][貨货包屄]|公車女|綠茶婊/u,
+  // 去死, 死全家, 自殺, 殺人
+  /[去找該该快][死屎]|死[全你妳光好爸媽]|[自殺杀][殺杀人]|[吃食呷][屎賽塞]|狗屁|放屁|屁[眼股]/u,
+  /[廢废][物人柴材]|人渣|[敗败][類类]|垃[圾及]|神[經经]病|瘋子|疯子|[蠢笨][豬猪貨货驢]|死[豬猪肥]|[豬猪][頭头八]/u,
+  // sexual
+  /色情|[做作坐][愛爱]|性[交愛爱侵奴器慾欲感]|[強强][姦奸暴]|[輪轮誘诱迷][姦奸]|[姦]|[陰阴][莖茎道唇毛部]|[龜龟][頭头]|[奶乃][子頭头]|[巨爆大]乳|乳[頭头交房]|[約约打][炮砲泡]|口交|肛|自慰|手淫|淫|[屄屌鸡]|[下]體|裸|情色|援交|賣淫|[雞鸡][雞鸡]/u,
+  /[傻煞沙殺杀啥][逼比屄筆笔b]|[牛裝装][逼屄]|[二2]逼/u,
+  // Cantonese
+  /[仆扑撲][街]|冚[家]|[戇戆][鳩鸠居]|[𨶙]|[lL]撚|[鳩柒][屎頭头]/u,
+  // borrowed: バカ, クソ, 씨발, fuck
+  /[八巴叭][嘎格軋噶]|馬鹿|[西希洗系][八巴叭]|[法發发][克客科]|[謝谢雪血][特]/u,
+  // Bopomofo
+  /ㄍㄋ|ㄍㄢ|ㄐㄅ|ㄐㄧㄅ|ㄐㄐ|ㄎㄅ|ㄎㄠㄅ|ㄎㄠㄧ|ㄇㄉ|ㄊㄇ|ㄈㄎ|ㄅㄑ|ㄅㄟㄑ|ㄅㄔ|ㄓㄓ|ㄋㄇ|ㄙㄅ|ㄘㄠ|ㄋㄧㄤ/u,
+];
+
+/** Blocked wherever they appear in the Latin letters of a name. */
+const LATIN = [
+  // English
+  "fuck", "fuk", "fck", "fvck", "phuck", "fuq", "shit", "sh1t", "bitch", "biatch", "beotch", "cunt", "nigger", "nigga", "niga", "asshole", "arsehole", "jackass", "dumbass", "badass",
+  "pussy", "penis", "vagina", "porn", "whore", "slut", "bastard", "faggot", "fagot", "retard", "rapist", "cock", "dick", "dildo", "wank", "twat", "bollock", "blowjob", "handjob", "boobs", "titties", "horny", "motherf", "crap", "pedo", "nazi", "hitler", "killyou",
+  // Mandarin and Taiwanese in Latin letters
+  "caonima", "caoni", "tamade", "nimade", "nmsl", "cnm", "shabi", "shabee", "wangba", "biaozi", "jianren", "zhizhang", "naocan", "gouri", "goupi",
+  "ganlin", "ganni", "kanlin", "kaobei", "kaobeh", "kaobe", "khaobei", "kaopei", "kaoyao", "kaoyau", "kaoiau", "kaobu", "jibai", "jiba", "jeebai", "gibai", "chibai", "cheebye", "beiqi", "beichi", "baichi", "paktsi", "pakchi", "sansiao", "sanxiao", "siasiao", "lanjiao", "lanpa", "diulei", "dllm", "pukgai", "pokgai", "hamgacan", "hamkachan",
+  // Japanese, Korean
+  "bakayaro", "bakayarou", "kuso", "chinko", "chinpo", "manko", "kichigai", "shineyo", "ssibal", "sibal", "shibal", "sshibal", "gaesaekki", "gaesekki", "byungsin", "byeongsin", "jiral", "michinnom",
+  // Spanish, Portuguese, French, Italian
+  "puta", "puto", "mierda", "pendejo", "cabron", "joder", "culero", "chinga", "maricon", "caralho", "porra", "buceta", "merde", "putain", "salope", "connard", "connasse", "encule", "niquetamere", "cazzo", "stronzo", "vaffanculo", "puttana", "minchia",
+  // German, Dutch, Polish, Russian, Turkish
+  "scheiss", "arschloch", "fotze", "wichser", "schlampe", "ficken", "kanker", "klootzak", "kurwa", "pierdol", "chuj", "blyat", "blyad", "pizda", "pizdec", "mudak", "siktir", "orospu",
+  // Indonesian, Malay, Filipino, Vietnamese, Thai
+  "anjing", "bangsat", "kontol", "memek", "goblok", "jancok", "jancuk", "pantek", "pukimak", "putangina", "tangina", "gago", "tarantado", "punyeta", "ditme", "dumamay", "vailon", "choche", "yedmae", "yetmae", "aisat", "kuay",
+  // Hindi, Urdu, Arabic, Persian
+  "madarchod", "bhenchod", "behenchod", "chutiya", "bhosdi", "gaandu", "sharmuta", "sharmoota", "kosomak", "kosomk", "koskesh",
+];
+/** Names stop at NAME_MAX letters, so a long word counts from its first seven. */
+const LATIN_STEMS = LATIN.map((w) => w.slice(0, 7));
+/** Short ones, blocked only when they are the whole of the Latin letters. */
+const WHOLE = [
+  "ass", "arse", "sex", "cum", "tit", "tits", "boob", "fag", "homo", "anal", "anus", "rape", "damn", "piss", "slag", "wtf", "stfu", "gtfo", "kys", "milf",
+  "gan", "gnn", "gy", "jb", "sb", "md", "tmd", "nm", "gg8", "g8", "lp", "diu", "on9", "dnlm", "baka", "aho", "suka", "huy", "hure", "fick", "foda", "pute", "culo", "babi", "puki", "gandu", "dmm", "dcm", "vcl", "vkl", "clgt", "fu", "fk", "fuc", "kuss", "amk",
 ];
 /** Names that would pass for the organizers or a real, respected person. */
-const RESERVED = ["證嚴", "上人", "官方", "管理員", "客服", "基金會", "admin"];
+const RESERVED = ["證嚴", "证严", "上人", "官方", "管理員", "客服", "基金會", "慈濟功德會", "admin", "official"];
 
-/** Writes a name plainly, so spaces, symbols, full-width letters and digits-for-letters don't hide a word. */
+/** Writes a name plainly, so spaces, symbols, full-width letters and accents don't hide a word. */
 function plain(text: string): string {
   return text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .normalize("NFKC")
     .toLowerCase()
+    .replace(/[ˊˇˋ˙]/g, "")
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
-const unleet = (text: string) => text.replace(/[013457]/g, (d) => ({ "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t" })[d] ?? d);
+const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "6": "g", "7": "t", "8": "b", "9": "g" };
+const unleet = (text: string) => text.replace(/[0-9]/g, (d) => LEET[d] ?? d);
+/** fuuuck → fuck */
+const squeeze = (text: string) => text.replace(/([a-z])\1+/g, "$1");
 
 export function hasBadWord(text: string): boolean {
   let t = plain(text);
   for (const word of FINE) t = t.replaceAll(word, "|");
-  const spelled = unleet(t);
-  return BLOCKED.some((w) => t.includes(w) || spelled.includes(w));
+  if (PATTERNS.some((p) => p.test(t))) return true;
+  const latin = t.replace(/[^a-z0-9]/g, "");
+  const forms = new Set([latin, unleet(latin), latin.replace(/1/g, "l"), latin.replace(/[0-9]/g, "")].flatMap((f) => [f, squeeze(f)]));
+  for (const f of forms) if (f && (WHOLE.includes(f) || LATIN_STEMS.some((w) => f.includes(w)))) return true;
+  return false;
 }
 
 export const tidyName = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g, " ");

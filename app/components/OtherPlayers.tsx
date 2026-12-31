@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, type Look } from "./Avatar";
-import { MAP_CHAR_H, MAP_CHAR_SCALE, toView, viewSize } from "./islandArt";
-import { BEAT_MS, GREETING_GROUPS, ISLAND_CAP, NEAR, type Greeting, type Player } from "../lib/presence";
+import { CloseIcon } from "./GameChrome";
+import { MAP_CHAR_H, MAP_CHAR_SCALE, PLAYER_TAG_H, PlayerTag, toView, viewSize } from "./islandArt";
+import { BEAT_MS, GREETING_GROUPS, ISLAND_CAP, NEAR, SLOW_BEAT_MS, type Greeting, type Player } from "../lib/presence";
 
 type Other = Omit<Player, "at">;
 interface Shown extends Other {
@@ -74,9 +75,19 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
     const id = stored(sessionStorage, ID_KEY, () => crypto.randomUUID());
     let stopped = false;
     let busy = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    /** Nobody else here as of the last report: slow down to save the free Redis plan. */
+    let alone = false;
+    const schedule = (ms: number) => {
+      clearTimeout(timer);
+      if (!stopped) timer = setTimeout(beat, ms);
+    };
 
     const beat = async () => {
-      if (stopped || busy || document.hidden || !nickRef.current) return;
+      if (stopped || busy) return;
+      // Hidden: no reports; coming back into view starts them again at once.
+      if (document.hidden) return clearTimeout(timer);
+      if (!nickRef.current) return schedule(500);
       busy = true;
       const { x, y } = getPosRef.current();
       const wave = waveRef.current && waveRef.current.until > Date.now() ? waveRef.current.text : undefined;
@@ -105,6 +116,7 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
         });
         lastRef.current = new Map(next.map((o) => [o.id, o]));
         setOthers(next);
+        alone = data.total === 0;
         setTotal(data.total);
         setRoom(data.room);
         setOnline(true);
@@ -112,19 +124,23 @@ export function usePresence(look: Look, getPos: () => { x: number; y: number }, 
         if (!stopped) setOnline(false);
       } finally {
         busy = false;
+        schedule(alone ? SLOW_BEAT_MS : BEAT_MS);
       }
+    };
+    const onShow = () => {
+      if (!document.hidden) void beat();
     };
 
     const bye = () => {
       fetch(`/api/presence?id=${encodeURIComponent(id)}`, { method: "DELETE", keepalive: true }).catch(() => {});
     };
-    const timer = setInterval(beat, BEAT_MS);
-    const first = setTimeout(beat, 0);
+    schedule(0);
+    document.addEventListener("visibilitychange", onShow);
     window.addEventListener("pagehide", bye);
     return () => {
       stopped = true;
-      clearInterval(timer);
-      clearTimeout(first);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onShow);
       window.removeEventListener("pagehide", bye);
       bye();
     };
@@ -159,7 +175,7 @@ function placeOthers(others: Shown[], me: { x: number; y: number } | undefined, 
 }
 
 /** The name tag's top, above the head, in view units. */
-const tagTop = (y: number, lift: number, k: number) => y - MAP_CHAR_H - 4 - (15 + lift * 19) * k;
+const tagTop = (y: number, lift: number, k: number) => y - MAP_CHAR_H - 4 - (PLAYER_TAG_H + lift * PLAYER_TAG_H) * k;
 
 /**
  * Greetings from other players: a speech bubble over the head (above the
@@ -237,11 +253,8 @@ export function OtherPlayersLayer({
             <Avatar look={o.look} walking={o.walking} facing={land ? o.facingLand : o.facing} />
           </g>
           {!spots[i].far && (
-            <g transform={`translate(0 ${-(MAP_CHAR_H + 4)}) scale(${k.toFixed(4)}) translate(0 ${-spots[i].lift * 19})`}>
-              <rect x={-o.nick.length * 5.6 - 7} y="-15" width={o.nick.length * 11.2 + 14} height="16" rx="8" style={{ fill: accentOf(o.id) }} />
-              <text y="-3.4" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#ffffff">
-                {o.nick}
-              </text>
+            <g transform={`translate(0 ${-(MAP_CHAR_H + 3)})`}>
+              <PlayerTag nick={o.nick} k={k} color={accentOf(o.id)} lift={spots[i].lift * PLAYER_TAG_H} />
             </g>
           )}
         </g>
@@ -290,8 +303,16 @@ export function FriendsBar({
         </span>
       </button>
       {open && (
-        <div className="hd-card bubble-pop origin-top-left p-2.5">
-          <p className="px-1 pb-2 text-xs text-(--hd-text)/75">
+        <div className="hd-card bubble-pop relative origin-top-left p-2.5">
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="關閉打招呼"
+            className="absolute top-1 right-1 flex h-10 w-10 items-center justify-center rounded-full text-(--tc-blue) hover:bg-white/70 active:scale-95"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+          <p className="px-1 pr-9 pb-2 text-xs text-(--hd-text)/75">
             你在島上叫「{nick}」{room > 0 && `，在 ${room} 號島（每座島最多 ${ISLAND_CAP} 人，滿了會開新的島）`}
           </p>
           <div className="max-h-[min(52dvh,340px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5">

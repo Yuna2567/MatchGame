@@ -127,7 +127,7 @@ export const HAIRS: { id: HairId; name: string }[] = [
   { id: "mushroom", name: "西瓜皮" },
   { id: "long", name: "長髮" },
   { id: "ponytail", name: "馬尾" },
-  { id: "bun", name: "包包頭" },
+  { id: "bun", name: "丸子頭" },
   { id: "twintails", name: "雙馬尾" },
   { id: "braids", name: "雙辮子" },
   { id: "curly", name: "捲髮" },
@@ -399,40 +399,39 @@ const TORSO = "M-4.4 -36.6Q-8.9 -36.5 -9.9 -33.6L-9.4 -21.2Q0 -20 9.4 -21.2L9.9 
 /** The darker side of the shirt, under the far arm. */
 const TORSO_SHADE = "M6.6 -36.3Q9 -36 9.9 -33.6L9.4 -21.2Q8.2 -21 7 -20.9Q7.8 -28 6.6 -36.3Z";
 const FACE_D = "M-9.7 0.4C-9.7 -5.8 -5.4 -9.6 0 -9.6C5.4 -9.6 9.7 -5.8 9.7 0.4C9.7 6 5.6 9.6 0 9.6C-5.6 9.6 -9.7 6 -9.7 0.4Z";
-// The fringe parted in the middle, the hairline arching down to each temple, as on the 懶人包 kids.
-const FRINGE =
-  "M-10.9 2.8C-11.6 -7 -6.4 -11.4 0 -11.4C6.4 -11.4 11.6 -7 10.9 2.8Q10.1 -0.2 8.9 -1C6.6 -1.4 2.4 -2.6 0.45 -5.9Q0 -5.4 -0.45 -5.9C-2.4 -2.6 -6.6 -1.4 -8.9 -1Q-10.1 -0.2 -10.9 2.8Z";
+/** Soft airy bangs in four rounded locks, on a full round crown. */
+const CROWN = "M-11 3C-12.6 -8.4 -7 -12.9 0 -12.9C7 -12.9 12.6 -8.4 11 3";
+const BANGS = `${CROWN}Q10.5 0.4 9.2 -0.9Q8.5 -2.7 7.5 -3.7Q6.6 -1.5 4.1 -1.2Q4 -2.9 3.1 -3.9Q1.7 -1.4 -1.3 -1.3Q-1.1 -3 -1.8 -4.1Q-3.8 -1.6 -6.5 -1.5Q-6 -2.8 -6.4 -3.8Q-8.6 -2.1 -9.2 -0.5Q-10.5 0.6 -11 3Z`;
+/** Bangs swept to one side, for the tied-up styles. */
+const SWEPT = `${CROWN}Q10.6 0.4 9.4 -1.2C6.4 -1 1.4 -2.4 -3.4 -7.2C-4.4 -4 -6.6 -1.8 -9.2 -0.8Q-10.5 0.6 -11 3Z`;
 
-// Boys' haircuts: short at the sides with the ears showing. Each is one flat
-// shape drawn over the face; under a hat the tall top (spikes, quiff) is left off.
+// Boys' haircuts: short at the sides with the ears showing. Each is one soft
+// shape drawn over the face; under a hat the tall top (tufts, quiff) is left off.
 /** The plain rounded crown the short cuts share, ending in a short sideburn at each ear. */
-const CAP_TOP = "M-10.5 1.2C-11.6 -8.2 -6.6 -12.2 0 -12.2C6.6 -12.2 11.6 -8.2 10.5 1.2";
+const CAP_TOP = "M-10.8 1.6C-12 -8 -6.8 -12.4 0 -12.4C6.8 -12.4 12 -8 10.8 1.6";
 const BOY_TOP: Partial<Record<HairId, string>> = {
-  short: CAP_TOP,
-  buzz: "M-9.9 0.6Q-10.4 -3.4 -10.2 -5.8Q-9.9 -9.6 -7 -10.6Q-4.4 -11.1 0 -11.1Q4.4 -11.1 7 -10.6Q9.9 -9.6 10.2 -5.8Q10.4 -3.4 9.9 0.6",
-  sidepart: "M-10.5 1.2C-11.4 -6 -9 -11 -3.4 -12.2C2 -13.8 9.6 -12.8 10.7 -6.6Q11.1 -3 10.5 1.2",
-  spiky: (() => {
-    const pts: string[] = [];
-    for (let i = 0; i <= 12; i++) {
-      const a = ((196 + (i * 148) / 12) * Math.PI) / 180;
-      const r = i % 2 ? 13.1 : 10.9;
-      pts.push(`${n2(Math.cos(a) * r)} ${n2(-1.4 + Math.sin(a) * r)}`);
-    }
-    return `M-10.5 1.2L${pts.join("L")}L10.5 1.2`;
-  })(),
-  mushroom: "M-10.9 1.8C-11.9 -9 -6.4 -12.6 0 -12.6C6.4 -12.6 11.9 -9 10.9 1.8Q10.2 2.5 9.4 1.8",
+  // A fluffy crown with one little tuft standing up.
+  short: "M-10.8 1.6C-12.6 -7.6 -7.8 -12.7 -1.2 -12.8Q0 -15.6 3.4 -15.4Q1.8 -14.2 2.6 -12.8C8.6 -12.1 12.6 -7.6 10.8 1.6",
+  buzz: "M-10.2 0.8C-11 -7.4 -6.8 -11.5 0 -11.5C6.8 -11.5 11 -7.4 10.2 0.8",
+  sidepart: "M-10.8 1.6C-12.2 -6.4 -9 -12.2 -3.4 -12.8C3.4 -15 11.8 -12.2 11.5 -4.8Q11.4 -1 10.8 1.6",
+  // Soft rounded tufts, like a chick.
+  spiky:
+    "M-10.8 1.6Q-11.2 -3 -13 -5.4Q-11 -5.8 -10.3 -7.4Q-10.9 -9.8 -10.4 -11.8Q-8 -10.7 -6.4 -11.2Q-5.4 -14 -3.4 -15.6Q-2 -13.2 0.2 -12.7Q2.2 -14.9 5 -15.6Q4.8 -13 6.2 -11.5Q8.4 -12 10.6 -11.4Q9.8 -9.2 10.4 -7.4Q11.4 -5.8 13.1 -5.2Q11.4 -2.8 10.8 1.6",
+  mushroom: "M-11.2 1.4C-12.9 -9.4 -7.2 -13.1 0 -13.1C7.2 -13.1 12.9 -9.4 11.2 1.4Q10.6 3.2 9.4 2.4",
 };
+const BOY_BANGS = "L9.5 1.6Q9.6 -1 8.3 -2.9Q7.2 -1.1 4.7 -1.2Q5 -2.9 4.3 -4Q2.1 -1.3 -1.6 -1.6Q-0.8 -3.1 -1.1 -4.3Q-4.3 -1.4 -7.4 -2.2Q-9.3 -1 -9.5 1.6Z";
 /** The hairline of each boys' cut, from the right sideburn back round to the left one. */
 const BOY_LINE: Partial<Record<HairId, string>> = {
-  // A light fringe swept to one side, the tips curling toward the right temple.
-  short: "L9.3 1.2Q9.2 -1.4 8.3 -2.3L7 -1.6Q5.9 -3.8 4.4 -4.5L3.4 -2.7Q1.2 -4.7 -1.4 -5.5L-2.2 -3.9Q-5 -5.6 -7.4 -4.7Q-9 -3.4 -9.3 1.2Z",
-  buzz: "Q9.5 0.9 9.1 0.6Q8.9 -2.4 7.9 -4Q7 -5.6 4.6 -5.9Q2.2 -6.1 0 -5.7Q-2.2 -6.1 -4.6 -5.9Q-7 -5.6 -7.9 -4Q-8.9 -2.4 -9.1 0.6Q-9.5 0.9 -9.9 0.6Z",
-  // Parted on the left, the rest combed across the forehead.
-  sidepart: "L9.4 1.2Q9.3 -1.8 8.6 -3.4Q7.6 -3 6.6 -3.3Q7.5 -4.2 7.3 -4.9Q1.2 -4.4 -3.8 -8Q-6.4 -6.2 -8.2 -4.6Q-9.2 -3 -9.4 1.2Z",
-  spiky: "L9.3 1.2Q9.2 -1.2 8.2 -2.2L6.6 -4.8L5 -2.6L3 -5.3L1.2 -2.8L-1 -5.5L-2.8 -2.9L-4.8 -5.3L-6.6 -2.8L-7.8 -4.4L-9.2 -2L-9.3 1.2Z",
-  // A straight-cut bowl.
-  mushroom: "L9.4 -2Q0 -1.3 -9.4 -2L-9.4 1.8Q-10.2 2.5 -10.9 1.8Z",
+  short: BOY_BANGS,
+  buzz: "Q9.7 1.2 9.2 0.8Q9 -2.4 8 -3.9Q4.4 -5.6 0 -5.6Q-4.4 -5.6 -8 -3.9Q-9 -2.4 -9.2 0.8Q-9.7 1.2 -10.2 0.8Z",
+  // Parted on the left, the rest swept softly across the forehead.
+  sidepart: "L9.5 1.4Q9.5 -0.8 8.7 -2Q6.6 -1.1 3.4 -2Q-1.8 -3.6 -4.5 -7.6Q-5.8 -4 -9 -2.2Q-9.5 -0.6 -9.5 1.6Z",
+  spiky: BOY_BANGS,
+  // A round bowl, dipping a little in the middle.
+  mushroom: "Q9.7 -0.4 9 -1.8Q4.8 -0.8 0 -1Q-4.8 -0.8 -9 -1.8Q-9.7 -0.4 -9.4 2.4Q-10.6 3.2 -11.2 1.4Z",
 };
+/** A hood worn up: a ring round the face, drawn over the hair so only the bangs show. */
+const HOOD_HOLE = oval(0, 2.1, 9.5, 8.3);
 /** Behind the head: just a little hair showing round the ears. */
 const BOY_BACK = "M-10.4 2.8C-11.3 -7 -6.4 -11.6 0 -11.6S11.3 -7 10.4 2.8Q0 4.2 -10.4 2.8Z";
 
@@ -493,6 +492,7 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
   const hairBack = shade(hair, 0.8); // the darker nape tone
   const hairShade = shade(hair, 0.9);
   const partLine = mix(hair, "#ffffff", 0.16);
+  const shine = mix(hair, "#ffffff", 0.26);
   const skinShade = shade(skin, 0.9);
   const id = outfit.id;
   const dress = id === "eightfold" || id === "qipao";
@@ -504,10 +504,12 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
   const held = worn.filter((a) => HAND_ITEMS.includes(a)).slice(0, 2);
   const hat = HATS.some(has);
   // The lion and sheep hats are hoods: whatever is tied up on the head goes inside them.
-  const hood = has("lionhat") || has("sheephat");
+  // The bear suit and the raincoat have their own hood, worn up unless there is a hat.
+  const ownHood = (id === "bear" || id === "raincoat") && !hat;
+  const hood = has("lionhat") || has("sheephat") || ownHood;
   const boy = BOY_HAIRS.includes(look.hair);
   // Under a hat a boy's cut is just its rounded crown, so nothing pokes through.
-  const boyTop = boy ? (hat && look.hair !== "buzz" ? CAP_TOP : BOY_TOP[look.hair]) : undefined;
+  const boyTop = boy ? ((hat || hood) && look.hair !== "buzz" ? CAP_TOP : BOY_TOP[look.hair]) : undefined;
   const hemBand = (c: string) => <F d="M-9.45 -22.6Q0 -21.4 9.45 -22.6L9.4 -21.2Q0 -20 -9.4 -21.2Z" c={c} />;
   const knit = (c: string) => <F d="M-4.3 -36.6Q0 -34.8 4.3 -36.6L5.1 -34.6Q0 -32.6 -5.1 -34.6Z" c={c} />;
   const crew = (c: string) => <F d="M-3.6 -35.7Q0 -33.2 3.6 -35.7L4.3 -35.4Q0 -32 -4.3 -35.4Z" c={c} />;
@@ -523,53 +525,63 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
             <F d={box(-14.2, -27.4, 7.6, 5.4, 1.6)} c="#efb193" />
           </>
         )}
-        {id === "hoodie" && <F d="M-10.2 -33.4Q-12.8 -39.2 -6.6 -40.6Q0 -41.6 6.6 -40.6Q12.8 -39.2 10.2 -33.4Z" c={topShade} />}
+        {(id === "hoodie" || ((id === "bear" || id === "raincoat") && hat)) && <F d="M-10.2 -33.4Q-12.8 -39.2 -6.6 -40.6Q0 -41.6 6.6 -40.6Q12.8 -39.2 10.2 -33.4Z" c={topShade} />}
 
         <g transform={HEAD}>
-          {id === "raincoat" && <F d="M-11.9 6C-13.2 -7.6 -7 -12.4 0 -12.4S13.2 -7.6 11.9 6L10.4 10.4Q0 12 -10.4 10.4Z" c={topShade} />}
-          {id === "bear" && (
+          {ownHood && (
             <>
-              {[-1, 1].map((s) => (
-                <g key={s}>
-                  <F d={oval(s * 8.8, -9.6, 3.6, 3.5)} c={top} />
-                  <F d={oval(s * 8.8, -9.6, 1.9, 1.8)} c="#e6c2a2" />
-                </g>
-              ))}
-              <F d={oval(0, 0.6, 12.6, 12.2)} c={top} />
+              {id === "bear" &&
+                [-1, 1].map((s) => (
+                  <g key={s}>
+                    <F d={oval(s * 9.2, -9.8, 4.1, 4)} c={s === 1 ? topShade : top} />
+                    <F d={oval(s * 9.2, -9.4, 2.3, 2.2)} c="#f0cdb0" />
+                  </g>
+                ))}
+              <F d={oval(0, -0.4, 13, 12.6)} c={topShade} />
             </>
           )}
 
           {/* Hair behind the head: the darker nape tone. */}
           {boy && look.hair !== "buzz" && <F d={BOY_BACK} c={hairBack} />}
-          {(look.hair === "ponytail" || look.hair === "bun" || look.hair === "twintails" || look.hair === "braids") && (
+          {(look.hair === "ponytail" || look.hair === "bun" || look.hair === "twintails" || look.hair === "braids") && !ownHood && (
             <F d="M-10.8 1.4C-11.5 -6.6 -6.4 -11 0 -11S11.5 -6.6 10.8 1.4L10 5.6Q0 7 -10 5.6Z" c={hairBack} />
           )}
-          {look.hair === "long" && (
-            <F d="M-10.9 -2C-12 8 -12.2 16 -11.3 21.4Q0 23.2 11.3 21.4C12.2 16 12 8 10.9 -2Z" c={hairBack} />
+          {look.hair === "long" && !ownHood && (
+            // Falls past the shoulders and flicks out softly at the ends.
+            <F d="M-11 -2C-12.4 6 -12 12 -13.4 18.6Q-10.8 20.6 -8 19.2Q-4 21.4 0 20.4Q4 21.4 8 19.2Q10.8 20.6 13.4 18.6C12 12 12.4 6 11 -2Z" c={hairBack} />
           )}
-          {look.hair === "bob" && (
+          {look.hair === "bob" && !ownHood && (
+            // A round bob, the ends curling in under the cheeks.
             <>
-              <F d="M-11.4 -1C-11.8 -11.6 11.8 -11.6 11.4 -1L11.6 7.6Q11.5 8.9 10.2 8.9H-10.2Q-11.5 8.9 -11.6 7.6Z" c={hair} />
-              <F d="M-8 2H8V8.9H-8Z" c={hairBack} />
+              <F d="M-11.2 -2C-12.4 -12.6 12.4 -12.6 11.2 -2C12.8 2 13.4 6.4 11.8 9.2Q9.6 11.4 6.6 10H-6.6Q-9.6 11.4 -11.8 9.2C-13.4 6.4 -12.8 2 -11.2 -2Z" c={hair} />
+              <F d="M-7.4 2H7.4V10H-7.4Z" c={hairBack} />
             </>
           )}
           {look.hair === "ponytail" && !hood && (
-            // Under a hat the tail is tied lower, so it comes out below the brim.
-            <g transform={hat ? "translate(1 4.4)" : undefined}>
-              <F d="M7.6 -6.8C14.4 -6.8 15.8 1.6 13.6 9.4Q12.7 12.4 10.4 14Q11.6 6.4 8.8 -0.6Z" c={hair} />
-              <F d="M12.4 -2.6C13.6 2 13.2 7 10.4 14Q12.7 12.4 13.6 9.4C14.8 5 14.4 0.6 12.4 -2.6Z" c={hairBack} />
+            // A plump, bouncy tail tied high; under a hat it is tied lower, below the brim.
+            <g transform={hat ? "translate(1 5.4)" : undefined}>
+              <F d="M7.4 -9.2C13.4 -13 18.6 -7.6 17.4 -0.6C16.8 3.4 17.6 5.6 19 7.4C14.6 8.6 11 6.4 10.8 1.6C10.7 -2.4 9.8 -5 7.4 -9.2Z" c={hair} />
+              <F d="M15.4 -8.6C18.2 -6 17.9 -3.4 17.4 -0.6C16.8 3.4 17.6 5.6 19 7.4Q16.6 8 14.6 7.2C15.6 3.4 14.8 0.4 15.6 -2.8Q16.2 -6 15.4 -8.6Z" c={hairBack} />
             </g>
           )}
-          {look.hair === "bun" && !hood && (
-            <>
-              <F d={oval(11.8, 3, 3.6, 3.4)} c={hair} />
-              <F d="M15.2 2C15.5 5.2 13.4 7 11.2 6.4C13.4 5.9 14.8 4.4 15.2 2Z" c={hairBack} />
-            </>
-          )}
+          {look.hair === "bun" && !hood &&
+            (hat ? (
+              <F d={oval(11.8, 4.4, 3.6, 3.4)} c={hair} />
+            ) : (
+              // A big round bun on top.
+              <>
+                <F d={oval(0, -15.4, 5.8, 5.2)} c={hair} />
+                <F d="M3.2 -19.6C7 -17.4 6.8 -12.8 3 -10.8C4.8 -13.6 5 -16.6 3.2 -19.6Z" c={hairBack} />
+                <S d="M-3.4 -16.4Q-2.6 -18.6 -0.4 -18.8" c={shine} w={0.8} />
+              </>
+            ))}
           {look.hair === "twintails" &&
+            !ownHood &&
             [-1, 1].map((s) => (
-              <g key={s} transform={`scale(${s} 1)`}>
-                <F d="M8.8 -1.6C14.4 -1.4 14.8 6 13.2 11.6Q12.4 13.8 10.6 15Q11.4 8.4 9.4 2.6Z" c={s === 1 ? hairShade : hair} />
+              <g key={s} transform={`translate(0 ${hat ? 4 : 0}) scale(${s} 1)`}>
+                {/* Puffy tails that curl out at the tips. */}
+                <F d="M9.2 -4.6C14 -7.4 18.4 -2.6 17 3.4C16.2 7 17 9 18.6 10.6C14 12.4 10.2 10 10.4 4.6C10.5 1 10.4 -1.8 9.2 -4.6Z" c={s === 1 ? hairShade : hair} />
+                <S d="M13.4 -3.2Q15.4 -0.8 14.6 2.6" c={shine} w={0.7} />
               </g>
             ))}
           {look.hair === "curly" &&
@@ -586,7 +598,7 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
               </g>
             ))}
           {/* The back of the lion hood, framing the face. */}
-          {hood && <F d="M-12.3 4.6C-15 -17.4 15 -17.4 12.3 4.6Q11 8.6 7.4 8.6H-7.4Q-11 8.6 -12.3 4.6Z" c={shade(has("sheephat") ? FUR : LION, has("sheephat") ? 0.88 : 0.78)} />}
+          {hood && !ownHood && <F d="M-12.3 4.6C-15 -17.4 15 -17.4 12.3 4.6Q11 8.6 7.4 8.6H-7.4Q-11 8.6 -12.3 4.6Z" c={shade(has("sheephat") ? FUR : LION, has("sheephat") ? 0.88 : 0.78)} />}
         </g>
 
         {/* Legs and shoes. */}
@@ -885,8 +897,8 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
           {[-1, 1].map((s) => (
             <g key={s}>
               <ellipse cx={s * 6.5} cy="4.4" rx="1.7" ry="1.1" fill={BLUSH} opacity={0.6} />
-              <ellipse cx={s * 4.15} cy="1.8" rx="1.02" ry="1.3" fill={INK} />
-              <circle cx={s * 4.15 + 0.36} cy="1.3" r="0.36" fill="#ffffff" />
+              <ellipse cx={s * 4.15} cy="1.9" rx="1.2" ry="1.5" fill={INK} />
+              <circle cx={s * 4.15 + 0.4} cy="1.35" r="0.46" fill="#ffffff" />
               {/* Thin brows; a boy's cut gets them a touch straighter and bolder. */}
               <path
                 d={boy ? `M${s * 3.3} -0.45Q${s * 4.15} -0.8 ${s * 5} -0.75` : `M${s * 3.4} -0.45Q${s * 4.15} -0.9 ${s * 4.9} -0.5`}
@@ -911,16 +923,16 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
           {/* Hair in front. */}
           {look.hair === "bob" ? (
             <>
-              <F d="M-10.7 2C-11.4 -8.8 -6 -11.4 0 -11.4S11.4 -8.8 10.7 2L9.8 -2.8Q5 -3.4 0 -3.6Q-5 -3.4 -9.8 -2.8Z" c={hair} />
-              <F d="M-10.7 2L-9.8 -2.8Q-8.6 -3 -7.6 -3.1Q-9.4 -1 -10.7 2Z" c={hairShade} />
+              <F d={BANGS} c={hair} />
+              {!ownHood && [-1, 1].map((s) => <F key={s} d={`M${s * 8.6} -3C${s * 12} -1 ${s * 13.2} 5.6 ${s * 11.6} 9.4Q${s * 10.2} 10.6 ${s * 8.4} 9.6Q${s * 10.2} 6 ${s * 9.4} 1.6Z`} c={s === 1 ? hairShade : hair} />)}
             </>
           ) : look.hair === "curly" ? (
             <>
               <F d="M-9.8 2C-10.8 -8 -6 -11.4 0 -11.4S10.8 -8 9.8 2C9.2 -2 7.6 -3.6 5 -3.6C2 -3.6 1 -5.4 -1 -5.4C-4 -5.4 -7.6 -3.6 -9.8 2Z" c={hair} />
-              {(hat ? [] : [200, 228, 256, 284, 312, 340]).map((a) => (
+              {(hat || hood ? [] : [200, 228, 256, 284, 312, 340]).map((a) => (
                 <F key={a} d={oval(n2(Math.cos((a * Math.PI) / 180) * 9.2), n2(-2.4 + Math.sin((a * Math.PI) / 180) * 8.8), 3.1, 3)} c={hair} />
               ))}
-              {(hat ? [] : [
+              {(hat || hood ? [] : [
                 [-4.8, -4.4],
                 [0, -5.6],
                 [4.6, -4.6],
@@ -939,29 +951,50 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
                   <S d="M-1.6 -9.4Q3.4 -9.4 7.6 -6.6" c={hairShade} w={0.7} />
                 </>
               )}
-              {look.hair === "mushroom" && <F d="M-9.4 -2Q0 -1.3 9.4 -2L9.4 -3Q0 -2.3 -9.4 -3Z" c={hairShade} />}
+              
             </>
           ) : (
             <>
-              <F d={FRINGE} c={hair} />
-              {/* The centre part. */}
-              {!hat && <S d="M0 -6.3Q0.5 -9 1.4 -11" c={partLine} w={0.45} />}
+              <F d={look.hair === "ponytail" || look.hair === "bun" ? SWEPT : BANGS} c={hair} />
+            </>
+          )}
+          {/* A soft shine across the crown. */}
+          {!hat && !hood && look.hair !== "buzz" && look.hair !== "curly" && (
+            <>
+              <S d="M-7.4 -7.4Q-5.6 -9.8 -2.6 -10.4" c={shine} w={1.1} />
+              <Dot x={-0.2} y={-10.6} r={0.55} c={shine} />
             </>
           )}
           {look.hair === "long" &&
+            !ownHood &&
             [-1, 1].map((s) => (
               <F
                 key={s}
-                d={`M${s * 8} -3.2C${s * 11.2} -1.6 ${s * 11.6} 6 ${s * 11.4} 12C${s * 11.3} 15.6 ${s * 10.8} 18 ${s * 9.6} 19.6C${s * 8.8} 16 ${s * 8.5} 12 ${s * 9} 6.4C${s * 9.3} 3 ${s * 9.2} 0 ${s * 8} -3.2Z`}
+                d={`M${s * 8.4} -3.2C${s * 11.6} -1.4 ${s * 12} 5 ${s * 11.6} 10C${s * 11.4} 13.4 ${s * 12} 15.6 ${s * 12.8} 17.2C${s * 10.6} 17.8 ${s * 8.8} 16.4 ${s * 8.8} 12.6C${s * 8.7} 9 ${s * 9.6} 3 ${s * 8.4} -3.2Z`}
                 c={s === 1 ? hairShade : hair}
               />
             ))}
-          {look.hair === "bun" && !hood && <Scrunchie x={10.2} y={-0.2} />}
-          {look.hair === "ponytail" && !hat && <Scrunchie x={9.6} y={-5.2} />}
-          {look.hair === "twintails" && [-1, 1].map((s) => <Dot key={s} x={s * 10} y={0.2} r={1.5} c={CORAL} />)}
+          {look.hair === "bun" && !hood && !hat && (
+            // A blue bow at the foot of the bun.
+            <>
+              <F d="M0.4 -11.6L-4 -13.6Q-5.4 -11.4 -4 -9.4ZM-0.4 -11.6L4 -13.6Q5.4 -11.4 4 -9.4Z" c={SCRUNCHIE} />
+              <Dot x={0} y={-11.6} r={1.2} c={shade(SCRUNCHIE, 0.82)} />
+            </>
+          )}
+          {look.hair === "bun" && hat && !hood && <Scrunchie x={10} y={1.6} />}
+          {look.hair === "ponytail" && !hat && !hood && <Scrunchie x={8.8} y={-7.2} />}
+          {look.hair === "twintails" &&
+            !ownHood &&
+            [-1, 1].map((s) => (
+              <g key={s}>
+                <Dot x={s * 10.2} y={hat ? 1 : -3.4} r={1.9} c={CORAL} />
+                <Dot x={s * 10.2 - 0.5} y={hat ? 0.4 : -4} r={0.55} c="#f7c3bf" />
+              </g>
+            ))}
 
           {/* Two plaits over the shoulders: links getting smaller, a blue tie and a tuft. */}
           {look.hair === "braids" &&
+            !ownHood &&
             [-1, 1].map((s) => (
               <g key={s} transform={`scale(${s} 1)`}>
                 <F d="M9.4 14.2Q8.2 17.4 9.6 19.4Q11.6 17.6 11 14.2Z" c={hair} />
@@ -977,6 +1010,26 @@ export function Avatar({ look, walking = false, facing = 1 }: { look: Look; walk
                 <F d={box(8.6, 14.1, 3.2, 1.5, 0.7)} c={SCRUNCHIE} />
               </g>
             ))}
+
+          {/* The outfit's own hood, over the hair: only the bangs show in the opening. */}
+          {ownHood && (
+            <>
+              <path fillRule="evenodd" d={`${oval(0, -0.8, 12.9, 12.4)}${HOOD_HOLE}`} fill={top} />
+              <path fillRule="evenodd" d={`${oval(0, 2.1, 10.5, 9.3)}${HOOD_HOLE}`} fill={id === "bear" ? "#f0cdb0" : topShade} />
+              {id === "bear" ? (
+                <>
+                  {/* A little bear face on the forehead. */}
+                  <Dot x={-3.6} y={-10} r={0.75} c={INK} />
+                  <Dot x={3.6} y={-10} r={0.75} c={INK} />
+                  <F d={oval(0, -9.1, 1.9, 1.35)} c="#f0cdb0" />
+                  <F d={oval(0, -9.6, 0.85, 0.6)} c={INK} />
+                </>
+              ) : (
+                // The raincoat's small peak.
+                <F d="M-9.6 -5.2Q0 -12.6 9.6 -5.2Q0 -8.6 -9.6 -5.2Z" c={shade(top, 0.94)} />
+              )}
+            </>
+          )}
 
           {/* Hats: each sits down on the head, its lower edge just above the brows. */}
           {has("strawhat") && (

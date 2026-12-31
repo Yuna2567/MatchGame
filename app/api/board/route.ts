@@ -132,7 +132,8 @@ export async function POST(request: Request) {
     else await store.drop(id);
     const [top, place] = await Promise.all([store.top(), store.place(id)]);
     return Response.json({
-      rows: top.map((r, i) => ({ place: i + 1, nick: r.nick, look: r.look, points: r.points, mine: r.id === id })),
+      // Names saved before the filter grew may not pass it now; the row stays, under a plain name.
+      rows: top.map((r, i) => ({ place: i + 1, nick: isGoodName(r.nick) ? r.nick : "島上的朋友", look: r.look, points: r.points, mine: r.id === id })),
       mine: place ? { place, points } : null,
     });
   } catch {

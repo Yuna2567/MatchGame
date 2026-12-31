@@ -19,8 +19,32 @@ import {
   type OutfitId,
 } from "./Avatar";
 import ColorModeModal from "./ColorModeModal";
-import { FriendsBar, OtherPlayersLayer, usePresence } from "./OtherPlayers";
+import { CloseIcon } from "./GameChrome";
+import { FriendsBar, OtherPlayersLayer, WaveBubbles, usePresence } from "./OtherPlayers";
 import type { ColorMode } from "./icons";
+import { CareSheet, DailyList, GuideSheet, HallSheet, StageArt, VisitSheet, type Hint } from "./IslandPlaces";
+import {
+  BubbleTail,
+  CORAL,
+  ConfirmSheet,
+  FuCoin,
+  GUIDE_LOOK,
+  INK,
+  LockIcon,
+  NAVY,
+  PointsPill,
+  RoleChip,
+  SectionLabel,
+  Sheet,
+  Sparkle,
+  Stamp,
+  TitleRule,
+  cardBox,
+  isTyping,
+  noteBox,
+  primaryBtn,
+  secondaryBtn,
+} from "./islandUi";
 import {
   AbodeLights,
   BRIDGE,
@@ -30,10 +54,12 @@ import {
   Boat,
   Clouds,
   Critters,
+  DESK,
   DayLight,
+  EXTRAS,
+  EXTRA_BASE,
   Fx,
   GUIDE_TAG,
-  HOSPITAL,
   ISLAND_MID,
   ISLAND_PATH,
   IslandBackground,
@@ -45,6 +71,8 @@ import {
   MAP_W,
   PLACES,
   Petals,
+  PLAYER_TAG_H,
+  PlayerTag,
   QuestArt,
   QuestItem,
   RIVER,
@@ -100,21 +128,29 @@ import {
   LITTER_AT,
   LITTER_GOAL,
   QUESTS,
-  VISITS,
+  WATER_AT,
+  errandOf,
   finishQuest,
   litterCount,
+  nextStep,
   parseActive,
   questById,
   questStep,
   readActiveText,
   readDone,
+  readDoneToday,
   readyToHand,
   saveActive,
+  visitsLeft,
+  waterCount,
+  whoAsks,
   type ActiveQuest,
   type QuestId,
 } from "../lib/quests";
 import {
   BAG_POINTS,
+  CHALLENGE_POINTS,
+  QUEST_AGAIN_POINTS,
   QUEST_POINTS,
   STAMP_POINTS,
   buyItem,
@@ -126,14 +162,16 @@ import {
   subscribePoints,
   type ItemKey,
 } from "../lib/points";
+import { DAILY_ALL_POINTS, NO_DAILY, dailySnapshot, markDaily, markTalk, parseDaily } from "../lib/daily";
 import { sound } from "../lib/sound";
 
 const START = TRUNK[0];
+/** Every building on the map: the six stages, 靜思精舍, then EXTRAS. */
+const SITES: { at: Point; height: number }[] = [...PLACES, ...EXTRAS];
 /** Where to stand to go in: just in front of each building's door. */
-const DOORS: Point[] = PLACES.map((p) => ({ x: p.at.x, y: p.at.y + 12 }));
+const DOORS: Point[] = SITES.map((p) => ({ x: p.at.x, y: p.at.y + 12 }));
 const SUMMIT = STAGES.length;
-const HOSPITAL_DOOR: Point = { x: HOSPITAL.x, y: HOSPITAL.y + 12 };
-/** North of this line is closed until every stamp is in. */
+const siteName = (i: number) => (i === SUMMIT ? "靜思精舍" : i >= EXTRA_BASE ? EXTRAS[i - EXTRA_BASE].name : STAGES[i].place);
 
 /** Where to stand to use the 功德箱. */
 const GIVING_SPOT: Point = { x: GIVING.x + 2, y: GIVING.y + 10 };
@@ -157,38 +195,34 @@ const inRiver = (p: Point) => Math.abs(p.y - riverY(p.x)) < 10 && Math.hypot(p.x
 const byRiver = (p: Point) => Math.abs(p.y - riverY(p.x)) < 15 && Math.hypot(p.x - BRIDGE.x, p.y - BRIDGE.y) > 22;
 
 const BAGS: Point[] = [
-  { x: 74, y: 530 },
-  { x: 444, y: 612 },
-  { x: 110, y: 262 },
-  { x: 330, y: 196 },
-  { x: 160, y: 938 },
+  { x: 58, y: 452 },
+  { x: 444, y: 648 },
+  { x: 294, y: 262 },
+  { x: 326, y: 194 },
+  { x: 206, y: 692 },
 ];
 
-const NPC: Point = { x: 196, y: 912 };
-/** The tag under the player's own feet, with the name they picked. */
-const youTag = (nick: string): RoleTagStyle => ({ text: nick || "你", bg: "var(--tc-coral)", fg: "#ffffff" });
+/** 阿福 stands beside the desk by the dock, off the main path. */
+const guideAt = (land: boolean): Point => nudge(DESK, 25, 2, land);
 const GIVING_TAG: RoleTagStyle = { text: "功德箱", bg: "var(--tc-coral)", fg: "#ffffff" };
 const SPEED = 130;
 
 const LOOK_KEY = "island:look";
-/** Where the player stood, this visit. ("2": the compact island; older spots are on another map.) */
-const POS_KEY = "island:pos2";
+/** Where the player stood, this visit. ("3": the oval island; older spots are on another map.) */
+const POS_KEY = "island:pos3";
 const INTRO_KEY = "island:intro";
 const NICK_KEY = "island:nick";
 /** Set once the player has been through 設定角色 (or skipped it). */
 const SETUP_KEY = "island:setup";
 
-// Colours for the 懶人包-style UI; they follow the colour mode (see app/theme.css).
-const NAVY = "var(--tc-blue)";
-const CORAL = "var(--tc-coral)";
-const INK = "var(--tc-line)";
 /** Board and writing colours of a place sign (.hd-sign). */
 const signColor = (bg: string, fg: string) => ({ "--sign-bg": bg, "--sign-fg": fg }) as CSSProperties;
 const SIGN_PINK = signColor("var(--tc-pink-card)", "var(--tc-blue)");
 const SIGN_CREAM = signColor("var(--tc-cream-card)", "var(--tc-blue)");
+const SIGN_YELLOW = signColor("var(--tc-yellow)", "var(--tc-ink)");
 const SIGN_BLUE = signColor("var(--tc-blue)", "#ffffff");
-/** The 懶人包's pink / cream / blue boards, one per place sign in STAGES order, then 靜思精舍. */
-const SIGN_STYLES = [SIGN_PINK, SIGN_CREAM, SIGN_BLUE, SIGN_CREAM, SIGN_PINK, SIGN_BLUE, signColor("var(--tc-coral)", "#ffffff")];
+/** The 懶人包's pink / cream / blue boards, one per place sign in SITES order. */
+const SIGN_STYLES = [SIGN_PINK, SIGN_CREAM, SIGN_BLUE, SIGN_CREAM, SIGN_PINK, SIGN_BLUE, signColor("var(--tc-coral)", "#ffffff"), SIGN_YELLOW, SIGN_YELLOW];
 
 /** True on the computer layout (Tailwind lg), where the map is a full-screen stage with a camera. */
 const DESK_QUERY = "(min-width: 1024px)";
@@ -232,13 +266,43 @@ const MOVE_KEYS: Record<string, Point> = {
   KeyD: { x: 1, y: 0 },
 };
 /** How close counts as "at the door" or "next to someone" for Enter and E. */
-const DOOR_REACH = 26;
-const TALK_REACH = 56;
+const DOOR_REACH = 30;
+const TALK_REACH = 46;
+/** Closer than this, someone tapped answers right away; from farther off, the player walks over first. */
+const TALK_NEAR = 38;
 
 type Need = StampId | "bags" | "card" | `quest:${QuestId}`;
-/** Where a walk ends: a stage door, the hospital, the 功德箱, an errand item to pick up, or a villager to hand something to. */
-type Stop = number | "hospital" | "giving" | { pick: string } | { give: number } | null;
+/** Where a walk ends: a building (SITES index), the 功德箱, 阿福, the kite tree, an errand item to pick up, or an islander to talk to. */
+type Stop = number | "giving" | "guide" | "kite-tree" | { pick: string } | { meet: number } | null;
+/** What Enter and E would do right here. */
+type Near = { stop: Exclude<Stop, null>; label: string };
 const LITTER_KINDS: QuestThing[] = ["can", "paper", "bottle"];
+/** What an errand still has lying on the map. */
+function itemsOf(q: ActiveQuest | null): { item: string; kind: QuestThing; at: Point }[] {
+  if (!q) return [];
+  const all: { item: string; kind: QuestThing; at: Point }[] =
+    q.id === "glasses"
+      ? [{ item: "glasses", kind: "glasses", at: GLASSES_AT }]
+      : q.id === "cane"
+        ? [{ item: "cane", kind: "cane", at: CANE_AT }]
+        : q.id === "kite" && q.got.includes("kite-down")
+          ? [{ item: "kite", kind: "kite", at: KITE_DOWN }]
+          : q.id === "litter"
+            ? LITTER_AT.map((at, n) => ({ item: `litter${n}`, kind: LITTER_KINDS[n % LITTER_KINDS.length], at }))
+            : q.id === "water"
+              ? WATER_AT.map((at, n) => ({ item: `water${n}`, kind: "water" as const, at }))
+              : [];
+  return all.filter((x) => !q.got.includes(x.item));
+}
+/** What the player has in hand for the errand, drawn beside them. */
+function inHand(q: ActiveQuest | null): QuestThing | null {
+  if (!q) return null;
+  if (q.id === "lunch" || q.id === "meal") return "lunch";
+  if (q.id === "book" || q.id === "water" || q.id === "note") return q.id;
+  if (q.id === "visit") return "heart";
+  if (q.id === "litter") return litterCount(q) > 0 ? "can" : null;
+  return q.got.includes(q.id) ? q.id : null;
+}
 /** The 環保站 stop, where collected litter goes. */
 const RECYCLE_STOP = STAGES.findIndex((s) => s.id === "recycle");
 const accessoryName = (id: AccessoryId) => ACCESSORIES.find((a) => a.id === id)?.name ?? "";
@@ -252,7 +316,7 @@ const LOCKED_ACCESSORIES: Partial<Record<AccessoryId, Need>> = {
   backpack: "relief",
   balloon: "bags",
   medal: "card",
-  ...(Object.fromEntries(QUESTS.map((q) => [q.reward, `quest:${q.id}`])) as Partial<Record<AccessoryId, Need>>),
+  ...(Object.fromEntries(QUESTS.flatMap((q) => (q.reward ? [[q.reward, `quest:${q.id}`]] : []))) as Partial<Record<AccessoryId, Need>>),
 };
 const UNLOCK_TEXT: Record<Need, string> = {
   ...(Object.fromEntries(STAGES.map((s) => [s.id, `${s.place}過關`])) as Record<StampId, string>),
@@ -288,163 +352,6 @@ function writeSession(key: string, value: string) {
 /** Reads a snapshot on the client; the server (and first paint) sees `fallback`. */
 function useStored(read: () => string, fallback = ""): string {
   return useSyncExternalStore(noSubscribe, read, () => fallback);
-}
-
-// ---------------------------------------------------------------- small UI
-
-function LockIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" className={className} aria-hidden="true">
-      <path d="M5.2 7.2V5.3c.1-1.7 1.2-2.8 2.8-2.8s2.7 1.2 2.8 2.9v1.8" fill="none" stroke={INK} strokeWidth={1.4} strokeLinecap="round" />
-      <path d="M3.2 7.4c3.2-.4 6.4-.3 9.6 0 .3 2.3.3 4.6 0 6.9-3.2.4-6.4.3-9.6 0-.3-2.3-.3-4.6 0-6.9z" fill={INK} stroke={INK} strokeWidth={1.2} strokeLinejoin="round" />
-      <circle cx="8" cy="10.8" r="1.1" fill="#ffffff" />
-    </svg>
-  );
-}
-
-function Stamp({ place, size = 64, faded = false }: { place: string; size?: number; faded?: boolean }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center text-center leading-tight font-bold ${faded ? "hd-stamp-empty" : "hd-stamp rotate-[-8deg]"}`}
-      style={{ width: size, height: size, fontSize: Math.max(10, size / 5.6) }}
-    >
-      {place}
-      <br />
-      {faded ? "未蓋章" : "過關"}
-    </span>
-  );
-}
-
-// Buttons: a solid royal-blue pill, or a cream pill with blue writing.
-const primaryBtn = "hd-btn block min-h-12 py-3 text-center text-[18px]";
-const secondaryBtn = "hd-btn-2 block min-h-12 py-3 text-center text-[18px]";
-/** A cream 懶人包 card inside a sheet. */
-const cardBox = "hd-card";
-/** A pink 懶人包 card inside a sheet. */
-const noteBox = "hd-note";
-
-/** A small coral title pill with a wavy line after it, for sections in a sheet. */
-function SectionLabel({ children }: { children: ReactNode }) {
-  return (
-    <p className="mb-3 flex items-center gap-2.5">
-      <span className="hd-pill text-[15px]">{children}</span>
-      <span className="hd-rule flex-1 translate-y-0.5" aria-hidden="true" />
-    </p>
-  );
-}
-
-/** A drawn asterisk sparkle, as on the 懶人包 sheets. */
-function Sparkle({ className, color = CORAL }: { className?: string; color?: string }) {
-  return (
-    <svg viewBox="-10 -10 20 20" className={className} aria-hidden="true">
-      <path
-        d="M0.4 -8.8L-0.3 8.6M-8.6 0.6L8.8 -0.4M-6.2 -5.9L6.4 6.1M-5.8 6.3L6.1 -6"
-        stroke={color}
-        strokeWidth={2.1}
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  );
-}
-
-/** A loose coral hand line with a little loop, as under the 懶人包 titles. */
-function TitleRule({ className = "mx-auto mt-1 w-40" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 160 12" className={`block h-3 ${className}`} aria-hidden="true">
-      <path
-        d="M4 8.5C30 6.5 58 5.2 80 4.6c-10 2.4-14 4.6-7 5.2 9 .5 30-2.6 50-3.8 12-.7 22-1.2 33-1.4"
-        fill="none"
-        stroke={INK}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/**
- * The 懶人包's loose coral hand line that wanders down a card's right edge and
- * along its bottom. Put it in a `relative` card; it stretches to fit.
- */
-function EdgeLine() {
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-      <path
-        d="M95.5 6c-2.5 9 2.6 15-.4 24s2.8 17 .2 27-2.9 16 .4 24c1.5 4-.4 9.5-4.8 10.2-5 .8-9-2.6-14-1.6s-8.5 3.4-14 2.8-9-3.5-15-3.1-10 3.6-16 3.4-9.5-2.6-14-2"
-        fill="none"
-        stroke={INK}
-        strokeWidth={1.7}
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
-}
-
-/** The little point under a speech bubble, aimed at whoever is talking; it covers the bubble's edge there. */
-function BubbleTail({ left, top }: { left: string; top: string }) {
-  return (
-    <svg
-      viewBox="0 0 16 12"
-      className="ui-tail pointer-events-none absolute z-10 h-3 w-4 -translate-x-1/2 -translate-y-[7px]"
-      style={{ left, top }}
-      aria-hidden="true"
-    >
-      <path d="M0.5 0.5H15.5L8.6 11.2Z" fill="#ffffff" />
-    </svg>
-  );
-}
-
-/** Sheets open right now, newest last; Esc closes only the top one. */
-const openSheets: object[] = [];
-const isTyping = (t: EventTarget | null) => t instanceof Element && !!t.closest('input,textarea,select,[contenteditable="true"]');
-
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-  // Take focus when opening (so keys go to the sheet), give it back on close.
-  useEffect(() => {
-    const me = {};
-    openSheets.push(me);
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    box.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || openSheets[openSheets.length - 1] !== me) return;
-      e.preventDefault();
-      closeRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      openSheets.splice(openSheets.indexOf(me), 1);
-      if (before && before !== document.body && document.contains(before)) before.focus({ preventScroll: true });
-    };
-  }, []);
-  return (
-    <div className="hd-font ui-fade fixed inset-0 z-50 flex items-end justify-center bg-[#303c44]/30 sm:items-center sm:p-6" onClick={onClose}>
-      <div
-        ref={box}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-        className="hd-sheet hd-sheet-bottom sheet-in relative max-h-[92dvh] w-full max-w-sm overflow-y-auto overscroll-contain px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-(--hd-text) outline-none sm:pb-5 lg:max-h-[88dvh] lg:max-w-[480px]"
-      >
-        {/* The 懶人包 title: a tilted coral pill with a tail, an asterisk on the right. */}
-        <div className="flex items-start justify-between gap-2 pl-0.5">
-          <h2 className="hd-pill text-[22px]">{title}</h2>
-          <Sparkle className="mt-0.5 mr-1 h-4 w-4 shrink-0" />
-        </div>
-        {children}
-      </div>
-    </div>
-  );
 }
 
 function OptionButton({
@@ -488,30 +395,6 @@ interface ShopItem {
   key: ItemKey;
   name: string;
   price: number;
-}
-
-/** A small 福 coin: a coral disc with white writing. */
-function FuCoin({ className = "h-5 w-5 text-[10px]" }: { className?: string }) {
-  return (
-    <span
-      className={`hd-coin flex shrink-0 items-center justify-center leading-none font-bold ${className}`}
-      aria-hidden="true"
-    >
-      福
-    </span>
-  );
-}
-
-function PointsPill({ points, className = "" }: { points: number; className?: string }) {
-  return (
-    <span
-      className={`hd-chip flex h-8 items-center gap-1.5 pr-3 pl-1.5 text-[14px] tabular-nums ${className}`}
-      style={{ color: NAVY }}
-    >
-      <FuCoin />
-      {points} 點
-    </span>
-  );
 }
 
 const CLOSET_TABS = ["衣服", "髮型", "帽子", "配件", "膚色"] as const;
@@ -586,6 +469,13 @@ function Closet({
             onChange={(e) => {
               setName(e.target.value);
               setNameError(null);
+            }}
+            onKeyDown={(e) => {
+              // Enter finishes, but not the Enter that picks a word in a Chinese input method.
+              if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              if (toBuy.length) e.currentTarget.blur();
+              else done();
             }}
             onBlur={() => setNameError(nameProblem(name))}
             autoComplete="off"
@@ -735,6 +625,7 @@ function Closet({
             {first ? "先逛逛" : "取消"}
           </button>
           <button
+            data-primary
             onClick={done}
             disabled={toBuy.length > 0}
             className={primaryBtn}
@@ -801,7 +692,7 @@ function BoardSheet({ nick, look, earned, onRename, onClose }: { nick: string; l
         </ol>
       )}
       <p className="mt-3 text-center text-xs leading-relaxed text-(--hd-text)/75">依照累積拿到的福氣點排名，換衣服或放進功德箱都不會扣名次。</p>
-      <button onClick={onClose} className={`mt-4 w-full ${primaryBtn}`}>關閉</button>
+      <button data-primary onClick={onClose} className={`mt-4 w-full ${primaryBtn}`}>關閉</button>
     </Sheet>
   );
 }
@@ -838,12 +729,10 @@ function GivingSheet({ points, given, onGive, onClose }: { points: number; given
       </div>
       {points < GIVE_AMOUNTS[0] && <p className="mt-2 text-center text-sm text-(--hd-coral-text)">福氣點還不夠，去玩一局或幫個忙再來。</p>}
       <p className="mt-3 text-center text-xs leading-relaxed text-(--hd-text)/75">這是遊戲裡的福氣點，不是真的捐款，也不會收錢。</p>
-      <button onClick={onClose} className={`mt-4 w-full ${secondaryBtn}`}>關閉</button>
+      <button data-primary onClick={onClose} className={`mt-4 w-full ${secondaryBtn}`}>關閉</button>
     </Sheet>
   );
 }
-
-const GUIDE_LOOK: Look = { outfit: "volunteer", hair: "short", hairColor: "#303c44", skin: "#eec29d", accessories: ["lantern"] };
 
 /** Everyday clothes a new player may start in: free, not locked, and not a uniform the island's volunteers wear. */
 const STARTER_OUTFITS: OutfitId[] = ["festive", "tee", "sport", "sweater", "overalls", "raincoat", "puffer"];
@@ -860,32 +749,14 @@ function starterLook(): Look {
   };
 }
 
-/** A role tag as a small chip in a sheet or bubble, with where they help out. */
-function RoleChip({ tag, place }: { tag: RoleTagStyle; place?: string }) {
-  return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      <span className="isle-role-chip" style={{ background: tag.bg, color: tag.fg }}>
-        {tag.text}
-      </span>
-      {place && <span className="text-xs text-(--hd-text)/70">{place}</span>}
-    </span>
-  );
-}
-
 /** Picks one at random; only call from events, timers and effects. */
 function pick<T>(list: T[], not?: T): T {
   const pool = list.length > 1 && not !== undefined ? list.filter((x) => x !== not) : list;
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function shuffle<T>(list: T[]): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+/** One of a list, the same all day, so it does not change while a sheet is open. */
+const pickToday = <T,>(list: T[]) => list[new Date().getDate() % list.length];
 
 /** Re-reads the clock every minute, so the island follows the time of day. */
 function subscribeMinute(cb: () => void) {
@@ -903,22 +774,13 @@ const GREETINGS: Record<DayPhase, string[]> = {
 
 const GUIDE_TIPS = [
   "點點看樹、花、海和小船，常常會有小驚喜。",
-  "路上散步的志工，點一下可以跟他們聊兩句。",
   "過關拿到的新衣服和配件，在「換衣服」裡可以穿上。",
-  "玩遊戲、蓋章、幫忙、撿福袋都會拿到福氣點，可以在「換衣服」換新衣服。",
-  "功德箱在物資倉庫旁的路口，可以把福氣點分享出去。",
+  "功德箱在碼頭進來的廣場旁邊，可以把福氣點分享出去。",
   "想看誰的福氣點最多，可以打開「排行榜」。",
   "看不清楚顏色的話，可以到「色彩模式」換一換。",
-  "不知道要去哪裡，點地上的招牌就會走到門口。",
-  "頭上有小對話框的人，可能需要幫忙，點點看。",
-];
-
-const GUIDE_CHAT = [
-  "我最喜歡站在這裡看船進港。",
-  "剛剛有隻蝴蝶停在我肩膀上，好可愛。",
-  "島上的人都很熱心，有事可以問問大家。",
-  "新年快樂！今年也一起加油。",
-  "走累了就停一下，不用趕。",
+  "幫過的忙，隔天還可以再幫一次。",
+  "每個遊戲都有挑戰目標，達到了福氣點會多一些。",
+  "藍色名牌的是一起玩的朋友，白色名牌的是島上的人。",
 ];
 
 // ---------------------------------------------------------------- finding the way
@@ -1128,61 +990,10 @@ function findRoute(g: WalkGrid, from: Point, to: Point, canStand: (p: Point) => 
 }
 
 function bagArea(p: Point): string {
-  if (p.y < 300) return "上山的路邊";
-  if (p.y < 440) return "山腳下";
-  if (p.y < 600) return "河的北邊";
-  if (p.y < 880) return "河的南邊";
+  if (p.y < 330) return "上山的路邊";
+  if (p.y < 580) return "靜思堂和長照據點那一帶";
+  if (p.y < 800) return "河的南邊";
   return "碼頭附近";
-}
-
-/**
- * The guide's lines, depending on how far the player has got. The first visit
- * is always the same intro; later chats mix a greeting, progress and a tip in
- * a different order each time.
- */
-function guideLines(
-  stamps: StampId[],
-  card: boolean,
-  first: boolean,
-  extra?: { phase: DayPhase; missingBags: Point[] }
-): string[] {
-  const intro = [
-    "歡迎來慈濟島！我是導覽的阿福。",
-    `島上有 ${STAGES.length} 個地方可以玩，想先去哪裡都行。玩過關，就能在集章冊蓋一個章。`,
-    "山上是靜思精舍，隨時都可以上去走走。每蓋一個章，上山路旁就會亮一盞燈；六盞燈都亮了，到精舍可以領通關賀卡。",
-    `另外島上藏了 ${BAG_COUNT} 個福袋，看到就點一下。過關、找福袋，都能換到新衣服。`,
-    "點地上就會走過去，點招牌會直接走到門口。",
-  ];
-  const left = STAGES.filter((s) => !stamps.includes(s.id));
-  if (first) {
-    if (left.length === 0) return [...intro, "章都蓋滿了！", "上山的六盞燈都亮了，去靜思精舍領賀卡吧。"];
-    return [...intro, "旁邊就是物資倉庫和靜思堂，先去看看吧！"];
-  }
-  const phase = extra?.phase ?? "day";
-  const missing = extra?.missingBags ?? [];
-  let progress: string[];
-  if (left.length === 0) {
-    progress = card
-      ? [pick(["六個地方都玩過了，真厲害！", "賀卡領到了吧？恭喜恭喜。", "全部過關了，再去哪裡玩都可以。"]), "想再看賀卡，隨時上山到精舍就好。"]
-      : ["章都蓋滿了！", "上山的六盞燈都亮了，去靜思精舍領賀卡吧。"];
-  } else {
-    const next = pick(left);
-    const count =
-      stamps.length === 0
-        ? "還沒蓋到章嗎？不急，先挑一個喜歡的玩。"
-        : pick([`還差 ${left.length} 個章。`, `已經亮了 ${stamps.length} 盞燈，還有 ${left.length} 盞。`, `蓋了 ${stamps.length} 個章囉，繼續加油。`]);
-    progress = [count, pick([`要不要去「${next.place}」看看？${next.game}${next.goal}就過關。`, `「${next.place}」的${next.game}，${next.goal}就能蓋章。`])];
-  }
-  const side = [pick(GUIDE_TIPS), pick(GUIDE_CHAT)];
-  if (missing.length) {
-    side.push(
-      missing.length === 1
-        ? `最後一個福袋，好像在${bagArea(missing[0])}。`
-        : `福袋還有 ${missing.length} 個沒找到，聽說${bagArea(pick(missing))}有一個。`
-    );
-  }
-  const extras = shuffle(side).slice(0, Math.random() < 0.5 ? 1 : 2);
-  return [pick(GREETINGS[phase]), ...progress, ...extras];
 }
 
 /** What the strolling villagers say, by what they are busy with. */
@@ -1207,6 +1018,13 @@ const VILLAGER_LINES: Record<VillagerTopic, string[]> = {
     "新年快樂！我有拿到紅包喔。",
     "我的竹筒快存滿了。",
     "福袋好像藏在很遠的地方耶。",
+    "我家在大愛屋，屋頂是紅色的那間。",
+  ],
+  book: [
+    "書軒很安靜，坐下來翻一翻書吧。",
+    "今天有人來找一本很舊的書，還真的有。",
+    "看完的書，記得放回原位喔。",
+    "外面的小桌子曬得到太陽，很舒服。",
   ],
   youth: [
     "功德箱就在旁邊，放一點福氣點也很好。",
@@ -1222,12 +1040,12 @@ const VILLAGER_LINES: Record<VillagerTopic, string[]> = {
   ],
   grandpa: [
     "每天走一走，精神比較好。",
-    "竹林這邊很涼快。",
+    "據點這邊人多，很熱鬧。",
     "有空來陪我泡茶。",
     "我以前走路也很快喔。",
   ],
   bridge: [
-    "過橋慢慢走，小心腳下。",
+    "等一下大家要一起動一動。",
     "新年快樂，平安健康。",
     "河邊風大，記得多穿一件。",
     "年輕人走路好快喔。",
@@ -1290,78 +1108,6 @@ function LanternRow({ lit, fresh = [] }: { lit: number; fresh?: number[] }) {
   );
 }
 
-function Dialogue({ lines, onDone }: { lines: string[]; onDone: () => void }) {
-  const [line, setLine] = useState(0);
-  const [shown, setShown] = useState(0);
-  const text = lines[line];
-  useEffect(() => {
-    if (shown >= text.length) return;
-    const id = setTimeout(() => setShown((n) => n + 1), 28);
-    return () => clearTimeout(id);
-  }, [shown, text]);
-  const advance = () => {
-    if (shown < text.length) return setShown(text.length);
-    if (line + 1 < lines.length) {
-      setLine(line + 1);
-      setShown(0);
-    } else onDone();
-  };
-  const last = line + 1 === lines.length;
-  // On a computer: Enter or Space for the next line, Esc to close.
-  const advanceRef = useRef(advance);
-  const doneRef = useRef(onDone);
-  useEffect(() => {
-    advanceRef.current = advance;
-    doneRef.current = onDone;
-  });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        return doneRef.current();
-      }
-      if (e.code !== "Enter" && e.code !== "NumpadEnter" && e.code !== "Space") return;
-      // A focused button handles its own Enter/Space.
-      if (e.target instanceof Element && e.target.closest("button,a")) return;
-      e.preventDefault();
-      if (!e.repeat) advanceRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  return (
-    <div className="hd-font pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center p-3 pr-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] lg:right-(--isle-panel) lg:pb-6">
-      <button
-        type="button"
-        onClick={advance}
-        className="hd-note sheet-in pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[26px]! p-4 pt-5 text-left text-(--hd-text) lg:max-w-[460px]"
-      >
-        <svg viewBox="-22 -68 44 42" className="hd-portrait h-14 w-14 shrink-0 bg-white!" aria-hidden="true">
-          <Avatar look={GUIDE_LOOK} />
-        </svg>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="hd-pill text-[14px]">阿福</span>
-            <span className="isle-role-chip" style={{ background: GUIDE_TAG.bg, color: GUIDE_TAG.fg }}>導覽志工</span>
-          </span>
-          <span className="mt-2 block min-h-[3em] text-[17px] leading-relaxed text-(--hd-navy)" aria-live="polite">
-            {text.slice(0, shown)}
-          </span>
-          <span className="mt-1 flex min-h-5 items-center justify-end gap-1 text-sm text-(--hd-coral-text)">
-            {shown < text.length ? "" : last ? "知道了" : "下一句"}
-            {shown >= text.length && (
-              <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" aria-hidden="true">
-                <path d="M2 3.2h6L5 7.4z" fill="currentColor" />
-              </svg>
-            )}
-          </span>
-        </span>
-      </button>
-    </div>
-  );
-}
-
 // Line icons for the bottom bar; drawn white inside blue circles.
 const navIcon = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 function BookIcon() {
@@ -1401,45 +1147,6 @@ const SEA_WAVES = [
 /** The island scaled about its middle, as the sea bands around it are drawn. */
 const aroundIsland = (sx: number, sy: number) =>
   `translate(${ISLAND_MID.x} ${ISLAND_MID.y}) scale(${sx} ${sy}) translate(${-ISLAND_MID.x} ${-ISLAND_MID.y})`;
-/** The river's line, drawn the way the map draws it, run on a little past both map edges. */
-const RIVER_D = (() => {
-  const [a, b] = [RIVER[0], RIVER[1]];
-  const [y, z] = [RIVER[RIVER.length - 2], RIVER[RIVER.length - 1]];
-  const past = (p: Point, q: Point) => `${q.x + (q.x - p.x)} ${q.y + (q.y - p.y)}`;
-  return (
-    RIVER.slice(1).reduce((d, q, i) => {
-      const p = RIVER[i];
-      return d + `Q${p.x} ${p.y} ${(p.x + q.x) / 2} ${(p.y + q.y) / 2}`;
-    }, `M${past(b, a)}L${a.x} ${a.y}`) + `L${z.x} ${z.y}L${past(y, z)}`
-  );
-})();
-
-/**
- * On a computer the sea goes on past the map's sides, where the river used to
- * run off the screen. This hides the river where it reaches out into open
- * water, so it ends at the shore instead of at a straight cut. Phone: unused.
- */
-function RiverMouths({ land }: { land: boolean }) {
-  return (
-    <svg viewBox={viewBoxOf(land)} className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block" aria-hidden="true">
-      <g transform={land ? LAND_TURN : undefined}>
-      <defs>
-        <mask id="isle-open-sea" maskUnits="userSpaceOnUse" x={-60} y={0} width={MAP_W + 120} height={MAP_H}>
-          <rect x={-60} width={MAP_W + 120} height={MAP_H} fill="#fff" />
-          <path d={ISLAND_PATH} transform={aroundIsland(1.17, 1.1)} fill="#000" />
-        </mask>
-        <mask id="isle-sea-band" maskUnits="userSpaceOnUse" x={-60} y={0} width={MAP_W + 120} height={MAP_H}>
-          <path d={ISLAND_PATH} transform={aroundIsland(1.17, 1.1)} fill="#fff" />
-          <path d={ISLAND_PATH} transform={aroundIsland(1.09, 1.058)} fill="#000" />
-        </mask>
-      </defs>
-      <path d={RIVER_D} fill="none" stroke="var(--isle-sea-deep)" strokeWidth={40} mask="url(#isle-open-sea)" />
-      <path d={RIVER_D} fill="none" stroke="var(--isle-sea)" strokeWidth={40} mask="url(#isle-sea-band)" />
-      </g>
-    </svg>
-  );
-}
-
 /**
  * The open sea around the map on a computer: the same deep blue, the lighter
  * band hugging the island (so it runs on past the map's edges) and a few calm
@@ -1507,7 +1214,8 @@ export default function Island() {
   const [celebrated, setCelebrated] = useState<string[]>([]);
   const toCelebrate = (savedUnseen ? (savedUnseen.split(",") as StampId[]) : []).filter((id) => !celebrated.includes(id));
   const introSeen = useStored(() => readPref(INTRO_KEY) ?? "", "1") === "1";
-  const [guide, setGuide] = useState<string[] | null>(null);
+  /** The one-line how-to on a first visit, until it is closed. */
+  const [hintGone, setHintGone] = useState(false);
 
   const summitOpen = openStages(stamps) > STAGES.length;
   const northLimit = 0;
@@ -1572,7 +1280,11 @@ export default function Island() {
   /** Path lanterns that just lit up, to flare once on the map and in the sheet. */
   const [freshLamps, setFreshLamps] = useState<number[]>([]);
   const lastLine = useRef<string | undefined>(undefined);
-  const [sheet, setSheet] = useState<"closet" | "book" | "color" | "card" | "abode" | "board" | "giving" | null>(null);
+  const [sheet, setSheet] = useState<"closet" | "book" | "color" | "card" | "abode" | "board" | "giving" | "guide" | "hall" | "care" | null>(null);
+  /** A yes / no question on top of everything else. */
+  const [confirm, setConfirm] = useState<{ title: string; body: string; yes: string; run: () => void } | null>(null);
+  /** The older person being visited for 陪長輩聊天. */
+  const [visiting, setVisiting] = useState<number | null>(null);
   const mapRef = useRef<HTMLDivElement>(null);
 
   // Errands: the one under way, and those done. Changes on this page live in state.
@@ -1582,16 +1294,21 @@ export default function Island() {
   const savedDone = useStored(() => readDone().join(","));
   const [doneNow, setDoneNow] = useState<QuestId[] | null>(null);
   const questsDone = useMemo(() => doneNow ?? (savedDone ? (savedDone.split(",") as QuestId[]) : []), [doneNow, savedDone]);
+  const savedToday = useStored(() => readDoneToday().join(","));
+  const [todayNow, setTodayNow] = useState<QuestId[] | null>(null);
+  const doneToday = useMemo(() => todayNow ?? (savedToday ? (savedToday.split(",") as QuestId[]) : []), [todayNow, savedToday]);
+  const dailyText = useSyncExternalStore(subscribePoints, dailySnapshot, () => "");
+  const daily = useMemo(() => (dailyText ? parseDaily(dailyText) : NO_DAILY), [dailyText]);
   /** An errand being offered, and one just finished (for the thank-you sheet). */
   const [offer, setOffer] = useState<QuestId | null>(null);
-  const [thanks, setThanks] = useState<QuestId | null>(null);
+  const [thanks, setThanks] = useState<{ id: QuestId; points: number; first: boolean } | null>(null);
   const kiteShakes = useRef(0);
   /** True while a villager stands still waiting for the player to walk over. */
   const questHold = useRef(false);
   /** Villagers with an errand to offer: only while nothing else is under way. */
   const asking = useMemo(
-    () => (quest ? [] : QUESTS.filter((q) => !questsDone.includes(q.id)).map((q) => q.giver)),
-    [quest, questsDone]
+    () => (quest ? [] : whoAsks(questsDone, doneToday)),
+    [quest, questsDone, doneToday]
   );
   const setQuest = useCallback((q: ActiveQuest | null) => {
     saveActive(q);
@@ -1682,16 +1399,14 @@ export default function Island() {
     return () => clearTimeout(id);
   }, [spawn]);
 
-  const askGuide = () =>
-    setGuide(
-      guideLines(stamps, card, false, {
-        phase,
-        missingBags: BAGS.filter((_, i) => !foundBags.includes(i)),
-      })
-    );
+  /** One of today's small goals got done: say so. */
+  const dailyDone = useCallback(
+    (n: number) => {
+      if (n > 0) later(() => showToast(n > DAILY_ALL_POINTS ? `今天的小任務全部完成，+${n} 福氣點` : `今天的小任務完成一項，+${n} 福氣點`), 600);
+    },
+    [later, showToast]
+  );
 
-  // First visit: the guide introduces the island.
-  const showIntro = !introSeen && guide === null && toCelebrate.length === 0;
   // Before that: pick a name and clothes, once.
   const setup = !setupSeen && !setupDone && toCelebrate.length === 0;
   const closeSetup = () => {
@@ -1711,7 +1426,7 @@ export default function Island() {
     const id = setTimeout(() => void syncBoard(nick, look, earned).catch(() => {}), 1500);
     return () => clearTimeout(id);
   }, [canRank, nick, look, earned]);
-  const guideNow = guide ?? (showIntro ? guideLines(stamps, card, true) : null);
+  const showHint = !introSeen && !hintGone && !setup;
 
   const isUnlocked = useCallback(
     (need: Need | undefined) => {
@@ -1831,31 +1546,32 @@ export default function Island() {
 
   const completeQuest = useCallback(
     (id: QuestId) => {
-      setDoneNow(finishQuest(id));
+      const first = !questsDone.includes(id);
+      const out = finishQuest(id);
+      setDoneNow(out.done);
+      setTodayNow(out.doneToday);
       setQuestNow(null);
-      setThanks(id);
+      setThanks({ id, points: out.points, first });
+      dailyDone(markDaily("help"));
       play(sound.win);
     },
-    [play]
+    [dailyDone, play, questsDone]
   );
 
   /** Picks up an errand item, if it still belongs to the errand under way. */
   const pickUp = useCallback(
     (item: string) => {
-      if (!quest || quest.got.includes(item)) return;
-      const valid =
-        (quest.id === "glasses" && item === "glasses") ||
-        (quest.id === "kite" && item === "kite" && quest.got.includes("kite-down")) ||
-        (quest.id === "cane" && item === "cane") ||
-        (quest.id === "litter" && /^litter\d$/.test(item));
-      if (!valid) return;
+      if (!quest || !itemsOf(quest).some((x) => x.item === item)) return;
       const next = { ...quest, got: [...quest.got, item] };
       setQuest(next);
       play(sound.match);
       if (item === "glasses") say("找到了！拿去給阿嬤吧。");
       else if (item === "kite") say("拿到風箏了，還給小朋友吧。");
       else if (item === "cane") say("找到拐杖了，拿去給阿公吧。");
-      else {
+      else if (quest.id === "water") {
+        const n = waterCount(next);
+        say(n >= WATER_AT.length ? "都澆好了，回去跟香積志工說一聲。" : `澆好一排了（${n}/${WATER_AT.length}）`);
+      } else {
         const n = litterCount(next);
         say(n >= LITTER_GOAL ? "撿齊了，拿去環保站吧。" : `撿起來了（${n}/${LITTER_GOAL}）`);
       }
@@ -1886,18 +1602,8 @@ export default function Island() {
       const once = (key: string) => !touched.current.has(key) && touched.current.add(key) !== undefined;
       const bag = BAGS.findIndex((b, i) => !foundBags.includes(i) && near(b));
       if (bag >= 0 && once(`bag${bag}`)) grabBag(bag);
-      if (!quest) return;
-      const item =
-        quest.id === "glasses" && !quest.got.includes("glasses") && near(GLASSES_AT)
-          ? "glasses"
-          : quest.id === "kite" && quest.got.includes("kite-down") && !quest.got.includes("kite") && near(KITE_DOWN)
-            ? "kite"
-            : quest.id === "litter"
-              ? LITTER_AT.map((_, i) => `litter${i}`).find((k, i) => !quest.got.includes(k) && near(LITTER_AT[i]))
-              : quest.id === "cane" && !quest.got.includes("cane") && near(CANE_AT)
-                ? "cane"
-                : undefined;
-      if (item && once(`${quest.id}:${item}`)) pickUp(item);
+      const item = itemsOf(quest).find((x) => near(x.at))?.item;
+      if (quest && item && once(`${quest.id}:${item}`)) pickUp(item);
     },
     [foundBags, grabBag, pickUp, quest]
   );
@@ -1911,19 +1617,18 @@ export default function Island() {
     (end: Point, stop: Stop) => {
       writeSession(POS_KEY, JSON.stringify(end));
       if (stop === null) return;
-      if (stop === "hospital") return say("這裡是慈濟醫院。");
-      if (stop === "giving") return setSheet("giving");
+      if (stop === "giving" || stop === "guide") return setSheet(stop);
+      if (stop === "kite-tree") return shakeRef.current();
       if (typeof stop === "object") {
         if ("pick" in stop) return pickUp(stop.pick);
         if (questHold.current) {
           questHold.current = false;
           villagerHold.current = null;
         }
-        if (quest && readyToHand(quest) && questById(quest.id).thanker === stop.give) completeQuest(quest.id);
-        else if (quest?.id === "visit") talkRef.current(stop.give);
-        return;
+        return talkRef.current(stop.meet);
       }
       if (stop === RECYCLE_STOP && quest?.id === "litter" && readyToHand(quest)) return completeQuest("litter");
+      if (stop >= EXTRA_BASE) return setSheet(EXTRAS[stop - EXTRA_BASE].id);
       if (stop === SUMMIT) {
         if (summitOpen && !card) {
           receiveCard();
@@ -1936,11 +1641,12 @@ export default function Island() {
         setSheet("abode");
       } else setPrompt(stop);
     },
-    [card, completeQuest, pickUp, play, quest, say, summitOpen]
+    [card, completeQuest, pickUp, play, quest, summitOpen]
   );
 
-  /** The latest talkTo(), for a visit that starts once the player has walked over. */
+  /** The latest talkNow() and shakeTree(), for what happens once the player has walked over. */
   const talkRef = useRef<(i: number) => void>(() => {});
+  const shakeRef = useRef<() => void>(() => {});
 
   // The walk loop reads the latest arrive() through a ref, so progress changes
   // mid-walk (an errand step, say) don't restart the walk from its first point.
@@ -2066,10 +1772,10 @@ export default function Island() {
     [say, getGrid, canStand]
   );
 
-  const goTo = (stop: number | "hospital" | "giving") => {
-    const door = stop === "hospital" ? HOSPITAL_DOOR : stop === "giving" ? GIVING_SPOT : DOORS[stop];
-    if (Math.hypot(door.x - where.x, door.y - where.y) < 2 && !walk) return arrive(door, stop);
-    walkTo(door, stop);
+  const goTo = (stop: number | "giving" | "guide" | "kite-tree") => {
+    const spot = stop === "giving" ? GIVING_SPOT : stop === "guide" ? beside(guideAt(land), 15, 5) : stop === "kite-tree" ? beside(KITE_TREE, -14, 12) : DOORS[stop];
+    if (Math.hypot(spot.x - where.x, spot.y - where.y) < 6 && !walk) return arrive(posRef.current, stop);
+    walkTo(spot, stop);
   };
 
   // Keyboard walking on a computer: hold an arrow key or WASD to walk, let go to stop.
@@ -2155,7 +1861,9 @@ export default function Island() {
   };
 
   /** One shake of the tree the kite is stuck in; after a few, it drops. */
-  const shakeKite = (el: Element) => {
+  const shakeTree = () => {
+    const el = mapRef.current?.querySelector('[data-item="kite-tree"]');
+    if (!el) return;
     if (quest?.id !== "kite" || quest.got.includes("kite-down")) return;
     poke(el, "isle-shake");
     spawn("leaf", beside(KITE_TREE, -4, -24), 1500);
@@ -2171,40 +1879,33 @@ export default function Island() {
     }
   };
 
-  /** Talks to villager i: an errand offer, a hand-in, or a passing line. */
+  const isClose = (p: Point, reach: number) => Math.hypot(p.x - posRef.current.x, p.y - posRef.current.y) < reach;
+
+  /** Walks over to islander i, who waits, and talks on arrival. Right next to them already: talks at once. */
   const talkTo = (i: number) => {
+    const spot = villagerAt.current[i];
+    if (!spot || !VILLAGERS[i]) return;
+    if (isClose(spot, TALK_NEAR) && !walk) return talkNow(i);
+    walkTo(beside(spot, seen(posRef.current).x < seen(spot).x ? -15 : 15, 3), { meet: i });
+    villagerHold.current = i;
+    questHold.current = true;
+  };
+
+  /** Talks to islander i, standing next to them: a hand-in, a visit, an errand to offer, or a passing line. */
+  const talkNow = (i: number) => {
     const vl = VILLAGERS[i];
-    if (!vl) return;
+    dailyDone(markTalk(i));
     let text: string | null = null;
     if (quest) {
       const cur = questById(quest.id);
-      if (readyToHand(quest) && cur.thanker === i && quest.id !== "litter") {
-        // Walk over and hand it in; the villager waits.
-        const at = villagerAt.current[i];
-        const here = posRef.current;
-        if (Math.hypot(at.x - here.x, at.y - here.y) < 34 && !walk) return completeQuest(quest.id);
-        walkTo(beside(at, seen(here).x < seen(at).x ? -14 : 14, 2), { give: i });
-        villagerHold.current = i;
-        questHold.current = true;
-        return;
+      if (quest.id === "visit" && visitsLeft(quest).includes(i)) {
+        play(sound.click);
+        return setVisiting(i);
       }
-      const visit = quest.id === "visit" ? VISITS[i] : undefined;
-      if (visit && !quest.got.includes(visit.got)) {
-        const at = villagerAt.current[i];
-        const here = posRef.current;
-        // Go over to them first; a visit isn't shouted across the island.
-        if (Math.hypot(at.x - here.x, at.y - here.y) >= 34) {
-          walkTo(beside(at, seen(here).x < seen(at).x ? -14 : 14, 2), { give: i });
-          villagerHold.current = i;
-          questHold.current = true;
-          return;
-        }
-        setQuest({ ...quest, got: [...quest.got, visit.got] });
-        play(sound.match);
-        text = visit.text;
-      } else if (cur.giver === i) text = cur.waiting;
+      if (readyToHand(quest) && cur.thanker === i && quest.id !== "litter") return completeQuest(quest.id);
+      if (cur.giver === i) text = cur.waiting;
     } else {
-      const ask = QUESTS.find((q) => q.giver === i && !questsDone.includes(q.id));
+      const ask = asking.includes(i) ? errandOf(i, questsDone, doneToday) : undefined;
       if (ask) {
         play(sound.click);
         return setOffer(ask.id);
@@ -2226,8 +1927,24 @@ export default function Island() {
   };
 
   useEffect(() => {
-    talkRef.current = talkTo;
+    talkRef.current = talkNow;
+    shakeRef.current = shakeTree;
   });
+
+  /** 「帶我去」: walks to the next step of the errand under way. */
+  const leadOn = (q: ActiveQuest | null = quest) => {
+    if (!q) return;
+    const step = nextStep(q);
+    if (step === "station") return goTo(RECYCLE_STOP);
+    if (step === "kite-tree") return goTo("kite-tree");
+    if ("meet" in step) return talkTo(step.meet);
+    walkTo(step.at, { pick: step.pick });
+  };
+
+  const tapKiteTree = () => {
+    if (nearKiteTree(posRef.current) && !walk) return shakeTree();
+    goTo("kite-tree");
+  };
 
   const onMapTap = (e: React.PointerEvent) => {
     const p = mapPoint(e);
@@ -2242,16 +1959,11 @@ export default function Island() {
     }
     if (kind === "quest") {
       const item = hit!.getAttribute("data-item") ?? "";
-      const here = posRef.current;
-      if (item === "kite-tree") {
-        if (nearKiteTree(here) && !walk) return shakeKite(hit!);
-        say("先走到樹下，再搖搖看。");
-        return walkTo(beside(KITE_TREE, -14, 12));
-      }
-      const at = item === "glasses" ? GLASSES_AT : item === "cane" ? CANE_AT : item === "kite" ? KITE_DOWN : LITTER_AT[Number(item.slice(6))];
-      if (!at) return;
-      if (Math.hypot(at.x - here.x, at.y - here.y) < TOUCH && !walk) return touch(here);
-      return walkTo(at);
+      if (item === "kite-tree") return tapKiteTree();
+      const spot = itemsOf(quest).find((x) => x.item === item)?.at;
+      if (!spot) return;
+      if (isClose(spot, TOUCH) && !walk) return touch(posRef.current);
+      return walkTo(spot);
     }
     if (kind === "villager") return talkTo(Number(hit!.getAttribute("data-villager")));
     if (kind === "tree") {
@@ -2259,10 +1971,7 @@ export default function Island() {
       const tapped = seen(p);
       const tree = seen(KITE_TREE);
       if (kiteStuck && Math.abs(tapped.x - tree.x) < 18 && tapped.y > tree.y - 36 && tapped.y < tree.y + 6) {
-        const here = posRef.current;
-        if (nearKiteTree(here) && !walk) return shakeKite(hit!);
-        say("先走到樹下，再搖搖看。");
-        return walkTo(beside(KITE_TREE, -14, 12));
+        return tapKiteTree();
       }
       play(sound.click);
       const treeKind = (hit!.getAttribute("data-tree") ?? "round") as "round" | "pine" | "palm" | "bamboo";
@@ -2292,9 +2001,9 @@ export default function Island() {
       if (Math.random() < 0.6) sayFrom(TAP_LINES.boat);
       return;
     }
-    if (kind === "npc") return askGuide();
+    if (kind === "npc") return goTo("guide");
     if (kind === "building") return goTo(Number(hit!.getAttribute("data-stop")));
-    if (kind === "hospital") return goTo("hospital");
+    if (kind === "extra") return goTo(EXTRA_BASE + EXTRAS.findIndex((x) => x.id === hit!.getAttribute("data-extra")));
     if (kind === "giving") return goTo("giving");
     if (kind === "sea" || !onLand(p)) {
       const id = Date.now();
@@ -2311,10 +2020,21 @@ export default function Island() {
     walkTo(p);
   };
 
-  const closeGuide = () => {
-    if (!introSeen) writePref(INTRO_KEY, "1");
-    setGuide([]);
+  const closeHint = () => {
+    writePref(INTRO_KEY, "1");
+    setHintGone(true);
   };
+
+  const missingBags = BAGS.filter((_, i) => !foundBags.includes(i));
+  /** 阿福's answer to 「接下來去哪裡」. */
+  const stageLeft = STAGES.findIndex((s) => !stamps.includes(s.id));
+  const nextHint: Hint = quest
+    ? { text: `你正在${questById(quest.id).title}：${questStep(quest)}。`, go: () => leadOn() }
+    : stageLeft >= 0
+      ? { text: `可以去${STAGES[stageLeft].place}玩「${STAGES[stageLeft].game}」，${STAGES[stageLeft].goal}就能蓋章。`, go: () => goTo(stageLeft) }
+      : card
+        ? { text: "六個地方都過關了，試試看每個遊戲的挑戰目標，或去找島上的人聊聊。" }
+        : { text: "六盞燈都亮了，上山到靜思精舍領通關賀卡吧。", go: () => goTo(SUMMIT) };
 
   const pct = (n: number, of: number) => `${(n / of) * 100}%`;
   const view = viewSize(land);
@@ -2322,31 +2042,21 @@ export default function Island() {
   const overMap = (x: number, y: number) => ({ left: pct(x, view.w), top: pct(y, view.h) });
   /** Speech bubbles stay this far (view units) from the map's left and right ends. */
   const bubbleEdge = (half: number) => (x: number) => Math.min(Math.max(x, half), view.w - half);
-  /** What the player has in hand for the errand, drawn beside them. */
-  const carrying: QuestThing | null = !quest
-    ? null
-    : quest.id === "lunch"
-      ? "lunch"
-      : quest.id === "glasses"
-        ? quest.got.includes("glasses") ? "glasses" : null
-        : quest.id === "kite"
-          ? quest.got.includes("kite") ? "kite" : null
-          : quest.id === "cane"
-            ? quest.got.includes("cane") ? "cane" : null
-            : quest.id === "meal"
-              ? "lunch"
-              : quest.id === "visit"
-                ? "heart"
-                : litterCount(quest) > 0
-                  ? "can"
-                  : null;
+  const carrying = inHand(quest);
   const giveUp = () => {
-    if (!quest || !window.confirm(`不做「${questById(quest.id).title}」了嗎？之後還可以再接。`)) return;
-    kiteShakes.current = 0;
-    setQuest(null);
+    if (!quest) return;
+    setConfirm({
+      title: "先不做了嗎？",
+      body: `不做「${questById(quest.id).title}」了嗎？之後還可以再接。`,
+      yes: "先不做",
+      run: () => {
+        kiteShakes.current = 0;
+        setQuest(null);
+      },
+    });
   };
   const offerQuest = offer ? questById(offer) : null;
-  const thanksQuest = thanks ? questById(thanks) : null;
+  const thanksQuest = thanks ? questById(thanks.id) : null;
   const walking = walk !== null || keyWalking;
   const stagePlace = prompt === null ? null : STAGES[prompt];
   const goal = walk && walk.points.length > 0 ? walk.points[walk.points.length - 1] : null;
@@ -2365,21 +2075,48 @@ export default function Island() {
     }
   };
 
-  const dialogueOpen = !setup && !!guideNow && guideNow.length > 0 && !sheet && prompt === null && !offer && !thanks && celebrateStage < 0;
-  const anySheet = setup || !!sheet || prompt !== null || !!offer || !!thanks || celebrateStage >= 0;
-  /** The door (stage index, or the hospital) the player is standing at, if any. */
-  const doorHere = (p: Point): number | "hospital" | "giving" | null => {
-    let best: number | "hospital" | "giving" | null = null;
-    let bestD = DOOR_REACH;
-    for (let i = 0; i < DOORS.length; i++) {
-      const dist = Math.hypot(DOORS[i].x - p.x, DOORS[i].y - p.y);
-      if (dist < bestD) [best, bestD] = [i, dist];
-    }
-    if (Math.hypot(HOSPITAL_DOOR.x - p.x, HOSPITAL_DOOR.y - p.y) < bestD) best = "hospital";
-    else if (Math.hypot(GIVING_SPOT.x - p.x, GIVING_SPOT.y - p.y) < bestD) best = "giving";
+  const anySheet = setup || !!sheet || prompt !== null || !!offer || !!thanks || !!confirm || visiting !== null || celebrateStage >= 0;
+  /** The nearest thing here that Enter or E would act on, if any. */
+  const nearest = (p: Point): Near | null => {
+    let best: Near | null = null;
+    let bestD = 1;
+    const consider = (at: Point, reach: number, stop: Near["stop"], label: string) => {
+      const d = Math.hypot(at.x - p.x, at.y - p.y) / reach;
+      if (d < bestD) [best, bestD] = [{ stop, label }, d];
+    };
+    DOORS.forEach((d, i) => consider(d, DOOR_REACH, i, `進${siteName(i)}`));
+    consider(GIVING_SPOT, DOOR_REACH, "giving", "打開功德箱");
+    consider(guideAt(land), TALK_REACH, "guide", "問阿福");
+    villagerAt.current.forEach((at, i) => consider(at, TALK_REACH, { meet: i }, `跟${VILLAGERS[i].name}說話`));
+    if (quest?.id === "kite" && !quest.got.includes("kite-down")) consider(beside(KITE_TREE, 0, 10), 40, "kite-tree", "搖搖樹");
     return best;
   };
-  const atDoor = walking ? null : doorHere(where);
+  /** Does what the hint says. */
+  const act = (near: Near) => {
+    const { stop } = near;
+    if (typeof stop === "object") return "meet" in stop ? talkTo(stop.meet) : undefined;
+    if (stop === "kite-tree") return tapKiteTree();
+    // Already beside it: no need to shuffle onto the exact spot.
+    setWalk(null);
+    arrive(posRef.current, stop);
+  };
+  /** The hint shown beside the player on a computer. Islanders stroll, so it is looked up again now and then. */
+  const [hint, setHint] = useState<string | null>(null);
+  const nearestRef = useRef(nearest);
+  useEffect(() => {
+    nearestRef.current = nearest;
+  });
+  useEffect(() => {
+    if (walking || anySheet || !land) return;
+    const look = () => setHint(nearestRef.current(posRef.current)?.label ?? null);
+    const first = setTimeout(look, 0);
+    const id = setInterval(look, 400);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+      setHint(null);
+    };
+  }, [walking, anySheet, land]);
 
   // Keys on a computer. The handler is refreshed every render so it sees current state.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -2409,28 +2146,15 @@ export default function Island() {
         }
         return;
       }
-      if (e.repeat || dialogueOpen) return;
-      if (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") {
-        if (e.target instanceof Element && e.target.closest("button,a")) return;
-        e.preventDefault();
-        const door = doorHere(posRef.current);
-        if (door !== null) goTo(door);
-        else say("走到招牌下的門口，再按 Enter");
-        return;
-      }
-      if (e.code === "KeyE") {
-        const here = posRef.current;
-        let near: number | "guide" | null = null;
-        let nearD = TALK_REACH;
-        for (let i = 0; i < villagerAt.current.length; i++) {
-          const at = villagerAt.current[i];
-          const d = Math.hypot(at.x - here.x, at.y - here.y);
-          if (d < nearD) [near, nearD] = [i, d];
-        }
-        if (Math.hypot(NPC.x - here.x, NPC.y - here.y) < nearD) near = "guide";
-        if (near === "guide") askGuide();
-        else if (near !== null) talkTo(near);
-      }
+      if (e.repeat) return;
+      const enter = e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space";
+      if (!enter && e.code !== "KeyE") return;
+      // A button reached with Tab takes its own Enter.
+      if (enter && e.target instanceof Element && e.target.closest("button,a")) return;
+      e.preventDefault();
+      const near = nearest(posRef.current);
+      if (near) act(near);
+      else say("附近沒有東西，走到門口或島民旁邊再按一次。");
     };
   });
   useEffect(() => {
@@ -2447,9 +2171,8 @@ export default function Island() {
     };
   }, []);
 
-  /** Mouse clicks on the side panel shouldn't leave focus there, or Enter would press that button again. */
+  /** Mouse clicks on a sign or the side panel shouldn't leave focus there, or Enter would press that button again. */
   const dropPanelFocus = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse") return;
     const panel = e.currentTarget;
     requestAnimationFrame(() => {
       const el = document.activeElement;
@@ -2514,6 +2237,13 @@ export default function Island() {
               <span className="min-w-0 truncate">目前任務：{questStep(quest)}</span>
               <button
                 type="button"
+                onClick={() => leadOn()}
+                className="hd-coral relative h-6 shrink-0 px-2.5 text-xs transition duration-150 after:absolute after:-inset-y-1.5 after:inset-x-0 active:opacity-80"
+              >
+                帶我去
+              </button>
+              <button
+                type="button"
                 onClick={giveUp}
                 className="relative h-6 shrink-0 rounded-full bg-white px-2.5 text-xs text-(--hd-navy) transition duration-150 after:absolute after:-inset-y-1.5 after:inset-x-0 active:bg-white/80"
                 aria-label="放棄這個任務"
@@ -2558,12 +2288,12 @@ export default function Island() {
             ...(land ? null : { width: `${(MAP_W / PHONE_VIEW_W) * 100}%`, maxWidth: "none" }),
           }}
           onPointerDown={onMapTap}
+          onPointerUp={dropPanelFocus}
         >
           {/* Still background, drawn once with the sketchy filter. */}
           <svg viewBox={viewBoxOf(land)} className="absolute inset-0 h-full w-full" aria-hidden="true">
             <IslandBackground lit={stamps.length} land={land} />
           </svg>
-          <RiverMouths land={land} />
           {/* Time of day: a soft wash, and stars and glowing lanterns at night. */}
           <svg viewBox={viewBoxOf(land)} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
             <DayLight phase={phase} mono={colorMode === "mono"} lit={stamps.length} land={land} />
@@ -2583,25 +2313,13 @@ export default function Island() {
               {tagK > 0 && !anySheet && <RoleTag tag={GIVING_TAG} k={tagK} y={3} />}
             </g>
             <Villagers where={villagerAt} hold={villagerHold} asking={asking} land={land} tagK={tagK} quiet={anySheet} />
-            {quest?.id === "glasses" && !quest.got.includes("glasses") && <QuestItem kind="glasses" item="glasses" {...seen(GLASSES_AT)} />}
-            {quest?.id === "cane" && !quest.got.includes("cane") && <QuestItem kind="cane" item="cane" {...seen(CANE_AT)} />}
-            {quest?.id === "kite" &&
-              !quest.got.includes("kite") &&
-              (quest.got.includes("kite-down") ? (
-                <QuestItem kind="kite" item="kite" {...seen(KITE_DOWN)} />
-              ) : (
-                // Caught in the tree's top, which stands upright either way.
-                <QuestItem
-                  kind="kite"
-                  item="kite-tree"
-                  {...seen(beside(KITE_TREE, KITE_IN_TREE.x - KITE_TREE.x, KITE_IN_TREE.y - KITE_TREE.y))}
-                  ground={false}
-                />
-              ))}
-            {quest?.id === "litter" &&
-              LITTER_AT.map((spot, n) =>
-                quest.got.includes(`litter${n}`) ? null : <QuestItem key={n} kind={LITTER_KINDS[n % LITTER_KINDS.length]} item={`litter${n}`} {...seen(spot)} />
-              )}
+            {itemsOf(quest).map((x) => (
+              <QuestItem key={x.item} kind={x.kind} item={x.item} {...seen(x.at)} />
+            ))}
+            {quest?.id === "kite" && !quest.got.includes("kite-down") && (
+              // Caught in the tree's top, which stands upright either way.
+              <QuestItem kind="kite" item="kite-tree" {...seen(beside(KITE_TREE, KITE_IN_TREE.x - KITE_TREE.x, KITE_IN_TREE.y - KITE_TREE.y))} ground={false} />
+            )}
             {BAGS.map((b, i) =>
               foundBags.includes(i) ? null : (
                 <g key={i} transform={place(b)}>
@@ -2612,43 +2330,39 @@ export default function Island() {
               )
             )}
             {goal && <Target key={`${goal.x},${goal.y}`} {...seen(goal)} />}
-            <g transform={place(NPC)}>
+            <g transform={place(guideAt(land))}>
               <g data-kind="npc" style={{ pointerEvents: "auto" }}>
                 <g transform={`scale(${MAP_CHAR_SCALE})`}>
                   <Avatar look={GUIDE_LOOK} facing={1} />
                 </g>
-                <circle cx="0" cy="-17" r="24" fill="transparent" />
+                <ellipse cx="0" cy="-15" rx="12" ry="19" fill="transparent" />
                 {tagK > 0 && (
                   <g opacity={anySheet ? 0 : 1} style={{ transition: "opacity 0.2s" }}>
                     <RoleTag tag={GUIDE_TAG} k={tagK} />
                   </g>
                 )}
-                <g transform={`translate(8 ${-(MAP_CHAR_H + 12)}) scale(0.8)`}>
-                  <g className="isle-bounce">
-                    <path d="M-12 -9h24a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-9l-3 4-3-4h-9a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z" fill="#ffffff" />
-                    <circle cx="-5" cy="-2" r="1.4" fill={CORAL} />
-                    <circle cx="0" cy="-2" r="1.4" fill={CORAL} />
-                    <circle cx="5" cy="-2" r="1.4" fill={CORAL} />
-                  </g>
-                </g>
               </g>
             </g>
             <g transform={place(where)}>
-              {/* A soft coral ring under the feet and a small 「你」 tag: this one is you. */}
+              {/* A soft coral ring under the feet and a coral 「你」 pill overhead: this one is you. */}
               <ellipse cx="0" cy="0.4" rx="11" ry="3.6" fill="none" style={{ stroke: "var(--tc-coral)" }} strokeWidth={1.6} opacity={0.9} />
               <g transform={`scale(${MAP_CHAR_SCALE})`}>
                 <Avatar look={look} walking={walking} facing={facing} />
               </g>
-              {tagK > 0 && !anySheet && <RoleTag tag={youTag(nick)} k={tagK} y={3} />}
+              {tagK > 0 && !anySheet && (
+                <g transform={`translate(0 ${-(MAP_CHAR_H + 3)})`}>
+                  <PlayerTag nick={nick} k={tagK} color="var(--tc-coral)" me />
+                </g>
+              )}
               {carrying && (
-                <g transform={`translate(12 ${-(MAP_CHAR_H + 2)}) scale(0.8)`}>
+                <g transform={`translate(17 -15) scale(0.8)`}>
                   <circle r="9.5" fill="#ffffff" />
                   <g transform="scale(0.85)">
                     <QuestArt kind={carrying} />
                   </g>
-                  {quest?.id === "litter" && (
+                  {(quest?.id === "litter" || quest?.id === "water") && (
                     <text x="9" y="10" fontSize="8" fontWeight="900" fill={CORAL} textAnchor="middle">
-                      {litterCount(quest)}
+                      {quest.id === "water" ? waterCount(quest) : litterCount(quest)}
                     </text>
                   )}
                 </g>
@@ -2664,10 +2378,10 @@ export default function Island() {
           </svg>
 
           {/* Name tags over each place: the main way to pick where to go. */}
-          {PLACES.map((spot, i) => {
+          {SITES.map((spot, i) => {
             const summit = i === SUMMIT;
-            const locked = false;
-            const done = summit ? card : stamps.includes(STAGES[i].id);
+            const extra = i >= EXTRA_BASE ? EXTRAS[i - EXTRA_BASE] : null;
+            const done = extra ? false : summit ? card : stamps.includes(STAGES[i].id);
             const stands = buildingView(i, land);
             // Computer view: a building standing below the road keeps its sign low on its roof, off the road.
             const below = land && stands.y > seen(DOORS[i]).y;
@@ -2683,17 +2397,16 @@ export default function Island() {
                   onClick={() => goTo(i)}
                   className="hd-sign hd-press pointer-events-auto relative flex min-h-10 items-center gap-1.5 px-4 py-1 text-center"
                   style={SIGN_STYLES[i] ?? SIGN_BLUE}
-                  aria-label={summit ? `靜思精舍${summitOpen && !card ? "，領通關賀卡" : ""}` : `${STAGES[i].place}，${STAGES[i].game}${done ? "，已蓋章" : ""}`}
+                  aria-label={extra ? `${extra.name}，${extra.does}` : summit ? `靜思精舍${summitOpen && !card ? "，領通關賀卡" : ""}` : `${STAGES[i].place}，${STAGES[i].game}${done ? "，已蓋章" : ""}`}
                 >
                   {/* The thin post the sign stands on. */}
                   <span className="hd-post absolute top-[calc(100%-1px)] left-1/2 h-2.5 w-[3px] -translate-x-1/2" aria-hidden="true" />
-                  {locked && <LockIcon className="h-4 w-4 shrink-0" />}
                   <span className="flex flex-col items-center leading-tight">
-                    <span className={`text-[15.5px] whitespace-nowrap ${locked ? "opacity-60" : ""}`}>
-                      {summit ? (summitOpen && !card ? "領通關賀卡" : "靜思精舍") : STAGES[i].game}
+                    <span className="text-[15.5px] whitespace-nowrap">
+                      {extra ? extra.name : summit ? (summitOpen && !card ? "領通關賀卡" : "靜思精舍") : STAGES[i].game}
                     </span>
                     {(!summit || (summitOpen && !card)) && (
-                      <span className="text-[10.5px] tracking-[0.14em] whitespace-nowrap opacity-80">{summit ? "靜思精舍" : STAGES[i].place}</span>
+                      <span className="text-[10.5px] tracking-[0.14em] whitespace-nowrap opacity-80">{extra ? extra.does : summit ? "靜思精舍" : STAGES[i].place}</span>
                     )}
                   </span>
                   {done && (
@@ -2728,10 +2441,12 @@ export default function Island() {
             <BubbleTail key={`t${chat.id}`} {...overMap(seen(chat.at).x, seen(chat.at).y - MAP_CHAR_H * VILLAGERS[chat.i].scale - 6)} />
           )}
 
+          <WaveBubbles others={friends.others} me={where} land={land} tagK={tagK} />
+
           {bubble && (
             <div
               className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full"
-              style={overMap(bubbleEdge(110)(seen(where).x), seen(where).y - MAP_CHAR_H - 6)}
+              style={overMap(bubbleEdge(110)(seen(where).x), seen(where).y - MAP_CHAR_H - 6 - (PLAYER_TAG_H + 4) * tagK)}
               role="status"
             >
               <span className="hd-bubble bubble-pop block px-3.5 py-2 text-sm whitespace-nowrap text-(--hd-navy)">
@@ -2739,10 +2454,10 @@ export default function Island() {
               </span>
             </div>
           )}
-          {bubble && <BubbleTail {...overMap(seen(where).x, seen(where).y - MAP_CHAR_H - 6)} />}
+          {bubble && <BubbleTail {...overMap(seen(where).x, seen(where).y - MAP_CHAR_H - 6 - (PLAYER_TAG_H + 4) * tagK)} />}
 
-          {/* On a computer: a small key hint while standing at a door. */}
-          {atDoor !== null && atDoor !== "hospital" && !bubble && !anySheet && (
+          {/* On a computer: a small hint of what Enter does here. */}
+          {hint && !walking && !bubble && !anySheet && (
             <div
               className="pointer-events-none absolute z-10 hidden -translate-x-1/2 lg:block"
               style={{ ...overMap(seen(where).x, seen(where).y + 8), marginTop: 18 }}
@@ -2750,7 +2465,7 @@ export default function Island() {
             >
               <span className="hd-navy ui-rise flex items-center gap-1.5 py-1 pr-3 pl-1.5 text-xs whitespace-nowrap">
                 <kbd className="rounded-full bg-white px-1.5 py-px font-sans text-[11px] font-bold text-(--hd-navy)">Enter</kbd>
-                進去
+                {hint}
               </span>
             </div>
           )}
@@ -2804,8 +2519,7 @@ export default function Island() {
       {/* Key hints, bottom left. */}
       <div className="hd-paper pointer-events-none fixed bottom-5 left-5 z-20 hidden items-center gap-x-3 rounded-full! py-2 pr-4 pl-2.5 text-[13px] text-(--hd-navy) lg:flex" aria-hidden="true">
         <span><kbd className="isle-kbd px-1.5">方向鍵</kbd> / <kbd className="isle-kbd px-1.5">WASD</kbd> 走路</span>
-        <span><kbd className="isle-kbd px-1.5">Enter</kbd> 進去</span>
-        <span><kbd className="isle-kbd px-1.5">E</kbd> 說話</span>
+        <span><kbd className="isle-kbd px-1.5">Enter</kbd> 進門、說話</span>
         <span className="text-(--hd-text)/60">滾輪看看四周</span>
       </div>
 
@@ -2853,13 +2567,12 @@ export default function Island() {
             {PLACES.map((_, i) => {
               const summit = i === SUMMIT;
               const done = summit ? card : stamps.includes(STAGES[i].id);
-              const here = atDoor === i;
               return (
                 <li key={i} className={summit ? "col-span-2" : ""}>
                   <button
                     type="button"
                     onClick={() => goTo(i)}
-                    className={`group relative flex min-h-11 w-full items-center gap-2 rounded-[16px] px-1.5 py-1.5 text-left transition duration-150 hover:bg-white/70 active:translate-y-px ${here ? "bg-white" : ""}`}
+                    className={`group relative flex min-h-11 w-full items-center gap-2 rounded-[16px] px-1.5 py-1.5 text-left transition duration-150 hover:bg-white/70 active:translate-y-px`}
                     aria-label={summit ? `靜思精舍${summitOpen && !card ? "，領通關賀卡" : ""}` : `${STAGES[i].place}，${STAGES[i].game}${done ? "，已蓋章" : ""}`}
                   >
                     <span
@@ -2886,6 +2599,14 @@ export default function Island() {
               );
             })}
           </ul>
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            {EXTRAS.map((x, i) => (
+              <button key={x.id} type="button" onClick={() => goTo(EXTRA_BASE + i)} className="min-h-11 rounded-[16px] px-3 py-1.5 text-left leading-tight transition duration-150 hover:bg-white/70 active:translate-y-px">
+                <span className="block text-[15px] text-(--hd-navy)">{x.name}</span>
+                <span className="block text-xs text-(--hd-text)/60">{x.does}</span>
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => setSheet("book")}
@@ -2901,6 +2622,9 @@ export default function Island() {
           {quest ? (
             <div className="hd-navy flex items-center gap-2 rounded-[18px]! py-2 pr-1.5 pl-3.5 text-[15px]" role="status">
               <span className="min-w-0 flex-1 leading-snug">{questStep(quest)}</span>
+              <button type="button" onClick={() => leadOn()} className="hd-coral h-8 shrink-0 px-3 text-xs transition duration-150 hover:opacity-90">
+                帶我去
+              </button>
               <button
                 type="button"
                 onClick={giveUp}
@@ -2911,11 +2635,16 @@ export default function Island() {
               </button>
             </div>
           ) : (
-            <p className="text-sm leading-relaxed text-(--hd-navy)">島上的人頭上有<span className="hd-mark">小對話框</span>，就是需要幫忙。</p>
+            <p className="text-sm leading-relaxed text-(--hd-navy)">島上的人頭上有<span className="hd-mark">小對話框</span>，就是需要幫忙，走近一點跟他說話。</p>
           )}
           <p className="mt-2 text-xs tabular-nums text-(--hd-text)/60">
             幫忙小任務 {questsDone.length}/{QUESTS.length}
           </p>
+        </section>
+
+        <section className={`p-4 ${cardBox}`}>
+          <SectionLabel>今天的小任務</SectionLabel>
+          <DailyList daily={daily} />
         </section>
 
         <section className={`p-4 ${noteBox}`}>
@@ -2936,7 +2665,7 @@ export default function Island() {
           {[
             { label: "換衣服", icon: <ShirtIcon />, onClick: () => setSheet("closet"), on: sheet === "closet" },
             { label: "排行榜", icon: <TrophyIcon className="h-6 w-6" />, onClick: () => setSheet("board"), on: sheet === "board" },
-            { label: "問阿福", icon: <TalkIcon />, onClick: askGuide, on: !!guide && guide.length > 0 },
+            { label: "問阿福", icon: <TalkIcon />, onClick: () => setSheet("guide"), on: sheet === "guide" },
             { label: "色彩模式", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
           ].map((b) => (
             <button
@@ -2974,7 +2703,7 @@ export default function Island() {
             { label: "集章冊", icon: <BookIcon />, onClick: () => setSheet("book"), on: sheet === "book" },
             { label: "換衣服", icon: <ShirtIcon />, onClick: () => setSheet("closet"), on: sheet === "closet" },
             { label: "排行榜", icon: <TrophyIcon className="h-6 w-6" />, onClick: () => setSheet("board"), on: sheet === "board" },
-            { label: "問阿福", icon: <TalkIcon />, onClick: askGuide, on: !!guide && guide.length > 0 },
+            { label: "問阿福", icon: <TalkIcon />, onClick: () => setSheet("guide"), on: sheet === "guide" },
             { label: "色彩模式", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
           ].map((b) => (
             <button key={b.label} onClick={b.onClick} className="group flex min-h-12 flex-col items-center justify-center gap-1 py-1">
@@ -2992,25 +2721,43 @@ export default function Island() {
 
       {stagePlace && prompt !== null && (
         <Sheet title={stagePlace.place} onClose={() => setPrompt(null)}>
-          <div className={`ui-rise relative mt-4 flex items-center gap-4 overflow-hidden py-5 pr-7 pl-4 ${noteBox}`}>
-            <EdgeLine />
-            <Stamp place={stagePlace.place} faded={!stamps.includes(stagePlace.id)} size={70} />
-            <div className="min-w-0 text-[15px] leading-relaxed text-(--hd-navy)">
-              <p className="hd-hand mb-1.5 text-[25px] leading-snug">{stagePlace.game}</p>
-              <p>
-                過關：<span className="hd-mark">{stagePlace.goal}</span>
-              </p>
-              <p>
-                獎勵：<span className="hd-mark">{stagePlace.reward}</span>
-              </p>
-            </div>
+          <div className="ui-rise relative mt-3">
+            <StageArt i={prompt} className="h-44" />
+            {stamps.includes(stagePlace.id) && (
+              <span className="absolute top-2 right-2">
+                <Stamp place={stagePlace.place} size={62} />
+              </span>
+            )}
           </div>
-          {stamps.includes(stagePlace.id) && <p className="mt-2.5 text-center text-sm text-(--hd-coral-text)">這裡蓋過章了，還是可以再玩</p>}
+          <p className="hd-hand mt-3 text-center text-[30px] leading-tight text-(--hd-navy)">{stagePlace.game}</p>
+          <TitleRule />
+          <dl className="mt-3 grid grid-cols-2 gap-2.5">
+            <div className="hd-note px-3 py-2.5 text-center">
+              <dt className="text-xs text-(--hd-coral-text)">過關目標</dt>
+              <dd className="mt-0.5 text-[16px] leading-snug text-(--hd-navy)">{stagePlace.goal}</dd>
+            </div>
+            <div className="hd-note px-3 py-2.5 text-center">
+              <dt className="text-xs text-(--hd-coral-text)">過關獎勵</dt>
+              <dd className="mt-0.5 text-[16px] leading-snug text-(--hd-navy)">
+                {stagePlace.reward}
+                {stamps.includes(stagePlace.id) && <span className="ml-1 text-xs text-(--hd-text)/70">已拿到</span>}
+              </dd>
+            </div>
+            <div className="hd-card col-span-2 flex items-center justify-between gap-2 px-4 py-2.5">
+              <dt className="leading-snug">
+                <span className="block text-xs text-(--hd-text)/70">挑戰目標，每次都算</span>
+                <span className="text-[15.5px] text-(--hd-navy)">{stagePlace.challenge}</span>
+              </dt>
+              <dd className="flex shrink-0 items-center gap-1 text-[15px] text-(--hd-coral-text) tabular-nums">
+                <FuCoin />+{CHALLENGE_POINTS}
+              </dd>
+            </div>
+          </dl>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <button onClick={() => setPrompt(null)} className={secondaryBtn}>
               再逛逛
             </button>
-            <Link href={stagePlace.href} onClick={() => setPrompt(null)} className={primaryBtn}>
+            <Link data-primary href={stagePlace.href} onClick={() => setPrompt(null)} className={primaryBtn}>
               進去玩
             </Link>
           </div>
@@ -3022,31 +2769,41 @@ export default function Island() {
           <p className="hd-hand mt-4 text-center text-[22px] text-(--hd-navy)">
             蓋了 <span className="hd-mark tabular-nums">{stamps.length} / {STAGES.length}</span> 個章
           </p>
-          {/* Six stamp spots on a pink 懶人包 card. */}
-          <ul className="hd-note relative mt-3 grid grid-cols-2 gap-x-2 gap-y-1 px-2 pt-3 pb-5">
-            <li className="contents" aria-hidden="true">
-              <EdgeLine />
-            </li>
+          {/* Six place cards; tapping one walks there. */}
+          <ul className="mt-3 grid grid-cols-2 gap-2.5">
             {STAGES.map((s, i) => {
               const done = stamps.includes(s.id);
               return (
-                <li
-                  key={s.id}
-                  className="ui-rise flex flex-col items-center gap-1.5 px-1.5 py-2.5 text-center"
-                  style={{ animationDelay: `${i * 40}ms` }}
-                >
-                  <Stamp place={s.place} faded={!done} size={62} />
-                  <p className="hd-hand-thin text-[16px]" style={{ color: NAVY }}>
-                    {s.game}
-                  </p>
-                  <p className="text-xs leading-snug text-(--hd-text)/70">{s.goal}</p>
+                <li key={s.id} className="ui-rise" style={{ animationDelay: `${i * 40}ms` }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSheet(null);
+                      goTo(i);
+                    }}
+                    className={`hd-press relative block w-full p-1.5 pb-2.5 text-center ${done ? "hd-note" : "hd-card"}`}
+                    aria-label={`${s.game}，在${s.place}，${done ? "已蓋章" : `${s.goal}就能蓋章`}，走過去`}
+                  >
+                    <StageArt i={i} className={`h-24 ${done ? "" : "opacity-80"}`} />
+                    <span className="hd-hand-thin mt-1.5 block text-[17px] leading-tight text-(--hd-navy)">{s.game}</span>
+                    <span className="mt-0.5 block text-xs text-(--hd-text)/70">{done ? s.place : s.goal}</span>
+                    {done && (
+                      <span className="absolute top-0.5 right-0.5">
+                        <Stamp place={s.place} size={46} />
+                      </span>
+                    )}
+                  </button>
                 </li>
               );
             })}
           </ul>
+          <div className={`mt-4 p-4 ${noteBox}`}>
+            <p className="hd-hand mb-2.5 text-[18px] text-(--hd-navy)">今天的小任務</p>
+            <DailyList daily={daily} />
+          </div>
           <div className={`mt-4 p-4 ${cardBox}`}>
             <p className="hd-hand flex items-baseline justify-between text-[18px]" style={{ color: NAVY }}>
-              幫忙小任務 <span className="text-sm tabular-nums">{questsDone.length}/{QUESTS.length}</span>
+              島民的忙 <span className="text-sm tabular-nums">{questsDone.length}/{QUESTS.length}</span>
             </p>
             <ul className="mt-2.5 space-y-2">
               {QUESTS.map((q) => {
@@ -3055,14 +2812,14 @@ export default function Island() {
                   <li key={q.id} className="flex items-center justify-between gap-2 text-[15px] leading-snug">
                     <span className={done ? "text-(--hd-navy)" : "text-(--hd-text)/60"}>{q.title}</span>
                     <span className={`shrink-0 rounded-full px-3 py-0.5 text-xs ${done ? "bg-(--tc-coral) text-white" : quest?.id === q.id ? "bg-(--tc-blue) text-white" : "bg-white text-(--hd-text)/55"}`}>
-                      {done ? "完成" : quest?.id === q.id ? "進行中" : "還沒"}
+                      {quest?.id === q.id ? "進行中" : doneToday.includes(q.id) ? "今天完成" : done ? "可以再幫" : "還沒"}
                     </span>
                   </li>
                 );
               })}
             </ul>
             <span className="hd-rule mt-3" aria-hidden="true" />
-            <p className="pt-1.5 text-xs text-(--hd-text)/70">島上的人頭上有小對話框，就是需要幫忙。</p>
+            <p className="pt-1.5 text-xs text-(--hd-text)/70">島上的人頭上有小對話框，就是需要幫忙。幫過的忙，隔天可以再幫一次。</p>
           </div>
           <div className={`mt-3 flex items-center gap-3 p-4 ${noteBox}`}>
             <svg viewBox="-12 -14 24 26" className="hd-portrait h-12 w-12 shrink-0 bg-white! p-1.5" aria-hidden="true">
@@ -3087,15 +2844,21 @@ export default function Island() {
               </>
             )}
           </div>
-          <button onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
+          <button data-primary onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
             關閉
           </button>
           <button
-            onClick={() => {
-              if (!window.confirm("要從頭再玩一次嗎？印章、福袋、小任務、賀卡和福氣點都會清掉，用福氣點換的衣服也會收回，其他造型會保留。")) return;
-              resetIsland();
-              window.location.reload();
-            }}
+            onClick={() =>
+              setConfirm({
+                title: "重新開始",
+                body: "要從頭再玩一次嗎？印章、福袋、小任務、賀卡和福氣點都會清掉，用福氣點換的衣服也會收回，其他造型會保留。",
+                yes: "清掉重來",
+                run: () => {
+                  resetIsland();
+                  window.location.reload();
+                },
+              })
+            }
             className="mt-2 min-h-10 w-full py-2 text-sm text-(--hd-text)/55 underline decoration-dotted underline-offset-4 active:text-(--hd-text)"
           >
             重新開始
@@ -3105,7 +2868,8 @@ export default function Island() {
 
       {sheet === "abode" && (
         <Sheet title="靜思精舍" onClose={() => setSheet(null)}>
-          <p className="hd-hand ui-rise mt-5 text-center text-[20px] leading-relaxed text-(--hd-navy)">{abodeLine}</p>
+          <StageArt i={SUMMIT} className="ui-rise mt-3 h-44" />
+          <p className="hd-hand mt-3 text-center text-[20px] leading-relaxed text-(--hd-navy)">{abodeLine}</p>
           <div className="mt-3">
             <LanternRow lit={stamps.length} />
           </div>
@@ -3129,12 +2893,12 @@ export default function Island() {
               <button onClick={() => setSheet(null)} className={secondaryBtn}>
                 再逛逛
               </button>
-              <button onClick={() => setSheet("card")} className={primaryBtn}>
+              <button data-primary onClick={() => setSheet("card")} className={primaryBtn}>
                 看賀卡
               </button>
             </div>
           ) : (
-            <button onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
+            <button data-primary onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
               好
             </button>
           )}
@@ -3146,7 +2910,6 @@ export default function Island() {
           {/* Like a 懶人包 sheet: a pink card, a coral title, drawn asterisks and a wavy line. */}
           <div className="ui-rise mt-4">
           <div className="hd-note relative overflow-hidden px-4 pt-5 pb-6 text-center">
-            <EdgeLine />
             <Sparkle className="absolute top-3 left-3 h-3.5 w-3.5" />
             <Sparkle className="absolute top-3 right-3 h-3.5 w-3.5" />
             <Sparkle className="absolute bottom-3 left-3 h-2.5 w-2.5" />
@@ -3156,11 +2919,14 @@ export default function Island() {
             </p>
             <p className="hd-hand mt-1 text-[34px] tracking-widest" style={{ color: CORAL }}>闖關成功</p>
             <TitleRule className="mx-auto w-36" />
-            <div className="mx-auto mt-2 flex h-36 w-36 items-end justify-center overflow-hidden rounded-full bg-white">
-              <svg viewBox="-36 -80 72 84" className="h-32" aria-hidden="true">
+            {/* The player in front of 靜思精舍, medal on. */}
+            <div className="relative mt-2">
+              <StageArt i={SUMMIT} className="h-52" />
+              <svg viewBox="-36 -80 72 84" className="absolute bottom-0 left-[17%] h-28 -translate-x-1/2" aria-hidden="true">
                 <Avatar look={{ ...look, accessories: toggleAccessory(look.accessories.filter((a) => a !== "medal"), "medal") }} />
               </svg>
             </div>
+            <p className="hd-hand mt-2 text-[20px] text-(--hd-navy)">{nick}</p>
             <div className="mt-2 grid grid-cols-3 justify-items-center gap-2">
               {STAGES.map((s) => (
                 <Stamp key={s.id} place={s.place} size={52} />
@@ -3171,7 +2937,7 @@ export default function Island() {
           </div>
           </div>
           <p className="mt-3 text-center text-sm">可以截圖留念。另外，「通關金牌」可以戴了。</p>
-          <button onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
+          <button data-primary onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
             好
           </button>
         </Sheet>
@@ -3186,7 +2952,9 @@ export default function Island() {
           points={points}
           given={given}
           onGive={(n) => {
-            if (givePoints(n)) play(sound.win);
+            if (!givePoints(n)) return;
+            play(sound.win);
+            dailyDone(markDaily("give"));
           }}
           onClose={() => setSheet(null)}
         />
@@ -3202,11 +2970,16 @@ export default function Island() {
           points={points}
           owned={owned}
           onBuy={(item) => {
-            if (!window.confirm(`用 ${item.price} 福氣點換「${item.name}」嗎？換了以後就一直是你的。`)) return;
-            if (buyItem(item.key, item.price)) {
-              play(sound.win);
-              showToast(`換到${item.name}了`);
-            }
+            setConfirm({
+              title: "換這一件？",
+              body: `用 ${item.price} 福氣點換「${item.name}」嗎？換了以後就一直是你的。`,
+              yes: "換取",
+              run: () => {
+                if (!buyItem(item.key, item.price)) return;
+                play(sound.win);
+                showToast(`換到${item.name}了`);
+              },
+            });
           }}
           onClose={() => (setup ? closeSetup() : setSheet(null))}
           onDone={(next, name) => {
@@ -3240,18 +3013,30 @@ export default function Island() {
             </span>
           </div>
           <p className="mx-auto mt-3 w-fit px-3.5 py-1 text-center text-[15px] text-(--hd-navy)">
-            幫完可以換上<span className="hd-mark">{accessoryName(offerQuest.reward)}</span>
+            {offerQuest.reward && !questsDone.includes(offerQuest.id) ? (
+              <>
+                幫完可以換上<span className="hd-mark">{accessoryName(offerQuest.reward)}</span>，還有 {QUEST_POINTS} 福氣點
+              </>
+            ) : (
+              <>幫完有 {questsDone.includes(offerQuest.id) ? QUEST_AGAIN_POINTS : QUEST_POINTS} 福氣點</>
+            )}
           </p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <button onClick={() => setOffer(null)} className={secondaryBtn}>
               等一下
             </button>
             <button
+              data-primary
               onClick={() => {
+                const { id } = offerQuest;
                 kiteShakes.current = 0;
-                setQuest({ id: offerQuest.id, got: offerQuest.id === "lunch" || offerQuest.id === "meal" ? [offerQuest.id] : [] });
+                touched.current.forEach((key) => key.startsWith("bag") || touched.current.delete(key));
+                setQuest({ id, got: id === "lunch" || id === "meal" ? [id] : [] });
                 setOffer(null);
                 play(sound.click);
+                if (id === "book") showToast("拿到書了");
+                if (id === "note") showToast("拿到謝卡了");
+                if (id === "water") showToast("拿到澆水壺了");
                 if (offerQuest.id === "lunch") showToast("拿到便當了");
                 if (offerQuest.id === "meal") showToast("拿到阿公的午餐了");
               }}
@@ -3276,20 +3061,30 @@ export default function Island() {
           </div>
           <div className="mt-3 flex flex-col items-center text-center">
             <svg viewBox="-36 -78 72 82" className="h-28 w-28 rounded-full bg-(--tc-pink-card)" aria-hidden="true">
-              <Avatar look={{ ...look, accessories: toggleAccessory(look.accessories.filter((a) => a !== thanksQuest.reward), thanksQuest.reward) }} />
+              <Avatar
+                look={
+                  thanksQuest.reward && thanks?.first
+                    ? { ...look, accessories: toggleAccessory(look.accessories.filter((a) => a !== thanksQuest.reward), thanksQuest.reward) }
+                    : look
+                }
+              />
             </svg>
-            <p className="hd-hand mt-3 text-[22px]" style={{ color: CORAL }}>
-              可以換上{accessoryName(thanksQuest.reward)}了
-            </p>
-            <p className="text-sm text-(--hd-text)/75">在「換衣服」的配件裡</p>
+            {thanksQuest.reward && thanks?.first && (
+              <>
+                <p className="hd-hand mt-3 text-[22px]" style={{ color: CORAL }}>
+                  可以換上{accessoryName(thanksQuest.reward)}了
+                </p>
+                <p className="text-sm text-(--hd-text)/75">在「換衣服」的配件裡</p>
+              </>
+            )}
             <p className="mt-2 flex items-center gap-1.5 text-sm tabular-nums" style={{ color: "var(--hd-coral-text)" }}>
-              <FuCoin className="h-4.5 w-4.5 text-[9px]" />+{QUEST_POINTS} 福氣點
+              <FuCoin className="h-4.5 w-4.5 text-[9px]" />+{thanks?.points} 福氣點
             </p>
             <p className="hd-chip mt-2 px-4 py-1 text-sm tabular-nums" style={{ color: NAVY }}>
-              幫忙小任務 {questsDone.length}/{QUESTS.length}
+              幫了 {questsDone.length}/{QUESTS.length} 個忙
             </p>
           </div>
-          <button onClick={() => setThanks(null)} className={`mt-4 w-full ${primaryBtn}`}>
+          <button data-primary onClick={() => setThanks(null)} className={`mt-4 w-full ${primaryBtn}`}>
             好
           </button>
         </Sheet>
@@ -3297,8 +3092,9 @@ export default function Island() {
 
       {celebrateStage >= 0 && (
         <Sheet title="過關了！" onClose={finishCelebration}>
-          <div className="mt-5 flex flex-col items-center text-center">
-            <div className="stamp-slam rounded-full shadow-[0_0_0_12px_var(--tc-pink-card)]">
+          <div className="mt-3 flex flex-col items-center text-center">
+            <StageArt i={celebrateStage} className="mb-[-52px] h-44" />
+            <div className="stamp-slam relative rounded-full bg-white shadow-[0_0_0_12px_var(--tc-pink-card)]">
               <Stamp place={STAGES[celebrateStage].place} size={110} />
             </div>
             <p className="hd-hand mt-5 text-[22px]" style={{ color: CORAL }}>
@@ -3317,6 +3113,7 @@ export default function Island() {
             </p>
           </div>
           <button
+            data-primary
             onClick={() => {
               finishCelebration();
               play(sound.click);
@@ -3328,8 +3125,48 @@ export default function Island() {
         </Sheet>
       )}
 
-      {!setup && guideNow && guideNow.length > 0 && !sheet && prompt === null && !offer && !thanks && celebrateStage < 0 && (
-        <Dialogue key={guideNow.join("|")} lines={guideNow} onDone={closeGuide} />
+      {sheet === "guide" && (
+        <GuideSheet
+          greeting={pickToday(GREETINGS[phase])}
+          tips={GUIDE_TIPS}
+          daily={daily}
+          next={nextHint}
+          bags={
+            missingBags.length
+              ? { text: missingBags.length === 1 ? `最後一個福袋，好像在${bagArea(missingBags[0])}。` : `還有 ${missingBags.length} 個沒找到，聽說${bagArea(missingBags[0])}有一個。` }
+              : { text: `${BAG_COUNT} 個福袋都找到了，真厲害！` }
+          }
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "hall" && <HallSheet daily={daily} onPoints={(n) => n > 0 && play(sound.win)} onClose={() => setSheet(null)} />}
+      {sheet === "care" && <CareSheet play={play} onClose={() => setSheet(null)} />}
+      {visiting !== null && quest?.id === "visit" && (
+        <VisitSheet
+          who={visiting}
+          onClose={() => setVisiting(null)}
+          onDone={(got) => {
+            const next = { ...quest, got: [...quest.got, got] };
+            setVisiting(null);
+            if (visitsLeft(next).length === 0) return completeQuest("visit");
+            setQuest(next);
+            play(sound.match);
+            showToast("聊完一位了，還有一位在旁邊");
+          }}
+        />
+      )}
+      {confirm && <ConfirmSheet {...confirm} onYes={confirm.run} onClose={() => setConfirm(null)} />}
+
+      {/* First visit: one small card, out of the way, with its own ×. The map stays usable behind it. */}
+      {showHint && !anySheet && (
+        <div className="hd-font pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-3 lg:right-(--isle-panel) lg:bottom-20">
+          <div className="hd-note ui-rise flex max-w-sm items-center gap-2 py-2.5 pr-1.5 pl-4 text-[14.5px] leading-snug text-(--hd-navy)" role="status">
+            <span>{land ? "用方向鍵或點地上走路，走到門口按 Enter 就能進去。" : "點地上就會走過去，點招牌會走到門口。"}有問題，找碼頭旁的阿福。</span>
+            <button type="button" onClick={closeHint} aria-label="關閉說明" className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-(--tc-blue) hover:bg-white/70 active:scale-95">
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

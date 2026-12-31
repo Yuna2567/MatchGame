@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { formatSeconds, formatTools, type Challenge } from "../lib/challenge";
 import { TILE_DEFS, TileFace, type TileType } from "./icons";
 import { InfoIcon, QuestionIcon, TrophyIcon } from "./uiIcons";
-import { BackToIsland, BarIcons, GameBar, GamePage } from "./GameChrome";
+import { BackToIsland, BarIcons, GameBar, GamePage, useMainEnter } from "./GameChrome";
 import { Mark, Sparkle, Wavy } from "./gameDeco";
 
 // A tilted wall of tiles, cropped by the panel. The middle row holds the three
@@ -48,6 +48,7 @@ export default function StartScreen({
   onLeaderboard: () => void;
   onPrivacy: () => void;
 }) {
+  useMainEnter();
   return (
     <GamePage bar={<GameBar left={<BackToIsland />} right={<BarIcons muted={muted} onToggleMute={onToggleMute} onColorMode={onColorMode} />} />}>
       {/* On a computer (lg) the picture and the text sit side by side. */}
@@ -94,7 +95,7 @@ export default function StartScreen({
         )}
 
         <button
-          onClick={onStart}
+          data-enter onClick={onStart}
           className="tc-btn mt-6 w-full py-4 text-xl"
         >
           {challenge ? "接受挑戰" : "開始遊戲"}

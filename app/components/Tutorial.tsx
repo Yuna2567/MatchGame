@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CloseButton } from "./GameChrome";
 import { TileFace } from "./icons";
 
 export type TourTarget = "board" | "tray" | "powers" | "display";
@@ -60,8 +61,9 @@ export default function Tutorial({
           aria-modal="true"
           aria-labelledby="tutorial-title"
           aria-describedby="tutorial-body"
-          className="pointer-events-auto w-full max-w-sm rounded-[28px] bg-(--g-card) p-5"
+          className="pointer-events-auto relative w-full max-w-sm rounded-[28px] bg-(--g-card) p-5"
         >
+          <CloseButton onClick={onFinish} label="關閉教學" />
           <p className="text-sm font-bold text-(--g-muted)">
             {index + 1} / {STEPS.length}
           </p>

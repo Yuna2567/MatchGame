@@ -1124,6 +1124,7 @@ export default function MatchGame() {
               result={result}
               challenge={challenge}
               onContinue={handleResultContinue}
+              onHome={handleBackToHome}
               onRevive={(method) => openReward("revive", method)}
               onShare={() => setShowShare(true)}
               entryBoard={entryBoard}
@@ -1341,6 +1342,7 @@ function ResultModal({
   result,
   challenge,
   onContinue,
+  onHome,
   onRevive,
   onShare,
   entryBoard,
@@ -1357,6 +1359,7 @@ function ResultModal({
   result: LevelResult | null;
   challenge: Challenge | null;
   onContinue: () => void;
+  onHome: () => void;
   onRevive: (method: RewardMethod) => void;
   onShare: () => void;
   entryBoard: BoardData | null;
@@ -1368,21 +1371,23 @@ function ResultModal({
   const rival = challenge?.result;
   const rows = won && result && rival ? [{ who: "你", ...result }, { who: "朋友", ...rival }] : null;
   return (
-    // No ×: the level is over, so one of the buttons below is the way on.
+    // × goes on to the next level after a win, and back to the start screen after a loss.
     <Dialog
+      onClose={won ? onContinue : onHome}
+      closeLabel={won ? "下一關" : "回遊戲首頁"}
       backdropClose={false}
       labelledBy="result-title"
       outerClass="z-50 bg-[#303c44]/50 p-6"
       className="max-h-[90vh] w-full max-w-xs overflow-y-auto rounded-[28px] bg-(--g-card) p-6 text-center"
     >
-        <Sparkle className="absolute top-5 right-6 h-5 w-5" />
-        <Sparkle className="absolute top-11 right-11 h-3 w-3" />
+        <Sparkle className="absolute top-5 left-6 h-5 w-5" />
+        <Sparkle className="absolute top-11 left-11 h-3 w-3" />
         <div className="mx-auto mb-3 h-16 w-16">
           <Icon className="h-full w-full" />
         </div>
         <h2 id="result-title" className="tc-title text-3xl">{won ? "功德圓滿！" : "挑戰失敗"}</h2>
         <p className="mt-1 text-sm text-(--g-text)">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
-        {newStamp && <StampEarned place="靜思堂" />}
+        {newStamp && <StampEarned place="靜思書軒" />}
         <PointsGained n={points} />
         {rows && result && rival ? (
           <div className="mt-3 rounded-3xl bg-(--g-tint) p-3">
@@ -1435,6 +1440,7 @@ function ResultModal({
           </div>
         )}
         <button
+          data-autofocus
           onClick={onContinue}
           className={`tc-btn min-h-12 w-full py-3 text-lg ${won ? "mt-5" : "mt-2.5"}`}
         >

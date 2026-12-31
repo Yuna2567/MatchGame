@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import MatchGame from "../components/MatchGame";
 
 const title = "喜氣對對碰";
-const description = "三個一樣就消除！玩一局小遊戲，收下一句祝福。";
+const description = "慈濟島上的靜思書軒，三個一樣就消除。玩一局，收下一句祝福。";
 
 export const metadata: Metadata = {
   title,
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     siteName: "慈濟島",
     locale: "zh_TW",
     type: "website",
-    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "喜氣對對碰：三個一樣就消除，換你來挑戰！" }],
+    images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: "慈濟島：靜思精舍、靜思堂和長照據點，幾位朋友在島上散步" }],
   },
 };
 

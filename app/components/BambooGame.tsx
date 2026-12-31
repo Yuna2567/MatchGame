@@ -364,7 +364,7 @@ export default function BambooGame() {
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
         <p className="mt-3 text-center text-base lg:text-lg">點滴小錢，也能<Mark>聚成大愛</Mark>。</p>
         {best > 0 && <p className="bb-muted mt-1 text-center text-sm">最多存過 <span className="tc-num text-base">{best}</span> 元</p>}
-        <button onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
+        <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始存錢
         </button>
         <div className="bb-note relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
@@ -432,7 +432,7 @@ export default function BambooGame() {
         ) : (
           best > 0 && <p className="bb-muted mt-2 text-sm">最多存過 {best} 元</p>
         )}
-        <button onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
+        <button data-enter onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
         <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">

@@ -3,6 +3,7 @@
 import { ACCESSORIES, DEFAULT_LOOK, OUTFITS, parseLook } from "../components/Avatar";
 import { BAG_POINTS, POINTS_KEYS, STAMP_POINTS, earnPoints } from "./points";
 import { readPref, writePref } from "./prefs";
+import { DAILY_KEYS } from "./daily";
 import { QUEST_KEYS } from "./quests";
 
 export type StampId = "match" | "blocks" | "recycle" | "bamboo" | "kitchen" | "relief";
@@ -15,15 +16,17 @@ export interface Stage {
   /** What the player must do in the game to earn the stamp. */
   goal: string;
   reward: string;
+  /** Past this in one round: CHALLENGE_POINTS more (CHALLENGE_AT in points.ts). */
+  challenge: string;
 }
 
 export const STAGES: Stage[] = [
-  { id: "match", place: "靜思堂", game: "喜氣對對碰", href: "/match", goal: "通過任何一關", reward: "小燈籠" },
-  { id: "blocks", place: "福氣工坊", game: "福氣方塊", href: "/blocks", goal: "一局消除 5 行", reward: "福氣唐裝" },
-  { id: "recycle", place: "環保站", game: "環保小達人", href: "/recycle", goal: "一局答對 8 題", reward: "環保袋" },
-  { id: "bamboo", place: "竹林小屋", game: "竹筒歲月", href: "/bamboo", goal: "一局存到 100 元", reward: "小竹筒" },
-  { id: "kitchen", place: "香積廚房", game: "蔬食便當", href: "/kitchen", goal: "一局做好 5 份便當", reward: "香積圍裙" },
-  { id: "relief", place: "物資倉庫", game: "物資打包", href: "/relief", goal: "一局打包 6 箱", reward: "救援背包" },
+  { id: "match", place: "靜思書軒", game: "喜氣對對碰", href: "/match", goal: "通過任何一關", reward: "小燈籠", challenge: "通過第 8 關以後的關卡" },
+  { id: "blocks", place: "大愛屋", game: "福氣方塊", href: "/blocks", goal: "一局消除 5 行", reward: "福氣唐裝", challenge: "一局消除 15 行" },
+  { id: "recycle", place: "環保站", game: "環保小達人", href: "/recycle", goal: "一局答對 8 題", reward: "環保袋", challenge: "一局答對 18 題" },
+  { id: "bamboo", place: "竹林小屋", game: "竹筒歲月", href: "/bamboo", goal: "一局存到 100 元", reward: "小竹筒", challenge: "一局存到 240 元" },
+  { id: "kitchen", place: "香積廚房", game: "蔬食便當", href: "/kitchen", goal: "一局做好 5 份便當", reward: "香積圍裙", challenge: "一局做好 12 份便當" },
+  { id: "relief", place: "物資倉庫", game: "物資打包", href: "/relief", goal: "一局打包 6 箱", reward: "救援背包", challenge: "一局打包 13 箱" },
 ];
 
 export const BLOCKS_GOAL_LINES = 5;
@@ -128,7 +131,7 @@ export function resetIsland() {
         );
       }
     }
-    for (const key of [STAMPS_KEY, SEEN_KEY, BAGS_KEY, CARD_KEY, "island:intro", ...QUEST_KEYS, ...POINTS_KEYS]) localStorage.removeItem(key);
+    for (const key of [STAMPS_KEY, SEEN_KEY, BAGS_KEY, CARD_KEY, "island:intro", ...QUEST_KEYS, ...POINTS_KEYS, ...DAILY_KEYS]) localStorage.removeItem(key);
     sessionStorage.removeItem("island:pos");
   } catch {
     // Storage blocked: nothing to clear.

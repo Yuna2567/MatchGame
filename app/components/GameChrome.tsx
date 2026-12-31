@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
-import { Kbd } from "./KeyHint";
+import { Kbd, focusedControl, ignoreGameKey } from "./KeyHint";
 import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon } from "./uiIcons";
 
 /**
@@ -46,6 +46,27 @@ export function CloseIcon({ className }: { className?: string }) {
   );
 }
 
+/** Enter presses the screen's main button (marked data-enter: 開始遊戲, 再玩一次). */
+export function useMainEnter() {
+  const main = useRef<{ el: HTMLElement | null; since: number }>({ el: null, since: 0 });
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>("[data-enter]") ?? null;
+    if (el !== main.current.el) main.current = { el, since: performance.now() };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.repeat || e.defaultPrevented || ignoreGameKey(e) || focusedControl(e)) return;
+      const { el, since } = main.current;
+      // Not in the first moment, so an Enter meant for the round doesn't skip the result.
+      if (!el?.isConnected || performance.now() - since < 600) return;
+      e.preventDefault();
+      el.click();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
 /**
  * One column for every game screen: the bar on top, the screen below it,
  * centred in the space left. Phones get a narrow column; `width` widens it on
@@ -65,6 +86,7 @@ export function GamePage({
   width?: string;
   className?: string;
 }) {
+  useMainEnter();
   return (
     <div
       className={`mx-auto flex min-h-dvh w-full max-w-md flex-col px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pt-6 lg:pb-8 ${width}`}
@@ -221,7 +243,7 @@ export function useDialog(ref: RefObject<HTMLElement | null>, onClose?: () => vo
             (el) => el.offsetParent !== null || el === document.activeElement
           )
         : [];
-    const first = box?.querySelector<HTMLElement>("[data-autofocus]") ?? focusables()[0] ?? box;
+    const first = box?.querySelector<HTMLElement>("[data-autofocus]") ?? focusables().find((el) => !el.hasAttribute("data-close")) ?? box;
     first?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== me) return;
@@ -261,6 +283,7 @@ export function CloseButton({ onClick, label = "關閉" }: { onClick: () => void
     <button
       type="button"
       onClick={onClick}
+      data-close
       aria-label={label}
       title={label}
       className="absolute top-3 right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full text-(--tc-blue) transition hover:bg-(--tc-pink-card) focus-visible:outline-3 focus-visible:outline-(--tc-yellow) active:scale-95"

@@ -15,6 +15,8 @@ export interface Player {
   room: number;
   /** When the server last heard from this player (ms). */
   at: number;
+  /** Alone on the island and reporting only every SLOW_BEAT_MS. */
+  slow?: boolean;
 }
 
 /** Preset words only (no free chat), grouped for the picker. */
@@ -31,6 +33,15 @@ export type Greeting = (typeof GREETING_GROUPS)[number]["items"][number];
 /** How often each phone reports in, and when a quiet player disappears. */
 export const BEAT_MS = 2500;
 export const GONE_MS = 10000;
+/**
+ * With nobody else on the island there is nothing to show, so the phone reports
+ * far less often (each report costs Upstash commands). Someone arriving sees
+ * this player at once; this player sees them within one slow beat, then both
+ * run at BEAT_MS.
+ */
+export const SLOW_BEAT_MS = 15000;
+export const SLOW_GONE_MS = 40000;
+export const goneAfter = (p: { slow?: boolean }) => (p.slow ? SLOW_GONE_MS : GONE_MS);
 /**
  * How many people share one island. When it's full, newcomers get their own
  * copy (2 號島, 3 號島…) so nobody stands in a crowd. Raise for the real event.

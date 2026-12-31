@@ -1,5 +1,5 @@
 import { parseLook } from "../../components/Avatar";
-import { GONE_MS, GREETINGS, ISLAND_CAP, MAX_SHOWN, type Greeting, type Player } from "../../lib/presence";
+import { GREETINGS, ISLAND_CAP, MAX_SHOWN, goneAfter, type Greeting, type Player } from "../../lib/presence";
 import { isGoodName } from "../../lib/names";
 
 // Each phone posts where its player is every beat and gets the people on its
@@ -35,6 +35,10 @@ const memoryStore: Store = {
   drop: async (ids) => ids.forEach((id) => memory.delete(id)),
 };
 
+/** The list expires if the island goes quiet; renewed about once a minute, not on every report. */
+const LIST_TTL_S = 300;
+const RENEW_MS = 60_000;
+
 /** Upstash Redis over its REST API (no extra packages needed). */
 function redisStore(url: string, token: string): Store {
   const run = async (commands: (string | number)[][]) => {
@@ -47,6 +51,7 @@ function redisStore(url: string, token: string): Store {
     if (!res.ok) throw new Error(`redis ${res.status}`);
     return (await res.json()) as { result?: unknown; error?: string }[];
   };
+  let renewed = 0;
   return {
     async all() {
       const [{ result }] = await run([["HGETALL", KEY]]);
@@ -62,11 +67,12 @@ function redisStore(url: string, token: string): Store {
       return list;
     },
     async put(p) {
-      // The whole list expires if the island goes quiet for a minute.
-      await run([
-        ["HSET", KEY, p.id, JSON.stringify(p)],
-        ["EXPIRE", KEY, 60],
-      ]);
+      const commands: (string | number)[][] = [["HSET", KEY, p.id, JSON.stringify(p)]];
+      if (Date.now() - renewed > RENEW_MS) {
+        renewed = Date.now();
+        commands.push(["EXPIRE", KEY, LIST_TTL_S]);
+      }
+      await run(commands);
     },
     async drop(ids) {
       if (ids.length) await run([["HDEL", KEY, ...ids]]);
@@ -107,8 +113,8 @@ export async function POST(request: Request) {
   try {
     const now = Date.now();
     const everyone = await store.all();
-    const gone = everyone.filter((p) => now - p.at > GONE_MS);
-    const here = everyone.filter((p) => now - p.at <= GONE_MS);
+    const gone = everyone.filter((p) => now - p.at > goneAfter(p));
+    const here = everyone.filter((p) => now - p.at <= goneAfter(p));
     if (gone.length) await store.drop(gone.map((p) => p.id));
 
     const me = here.find((p) => p.id === id);
@@ -116,9 +122,11 @@ export async function POST(request: Request) {
     if (!me && here.length >= MAX_PLAYERS) return Response.json({ others: [], total: 0, room: 0, everyone: here.length });
     // Stay on the same island; a newcomer joins the first island with room.
     const room = me?.room ?? firstFreeRoom(here);
-    await store.put({ id, nick: body.nick, look: parseLook(JSON.stringify(body.look ?? null)), x, y, wave, room, at: now });
-
     const others = here.filter((p) => p.id !== id && p.room === room);
+    // The client slows down on the same rule (total === 0), so allow it a longer silence.
+    const slow = others.length === 0;
+    await store.put({ id, nick: body.nick, look: parseLook(JSON.stringify(body.look ?? null)), x, y, wave, room, at: now, slow });
+
     // Nearest players first, so the ones on screen are the ones drawn.
     others.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     return Response.json({

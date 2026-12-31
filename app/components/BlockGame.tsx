@@ -581,7 +581,7 @@ export default function BlockGame() {
             <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
             <p className="mt-3 text-center text-base text-(--g-text) lg:text-lg"><Mark>排滿一整行</Mark>就消除，收下一句祝福</p>
             {best > 0 && <p className="mt-2 text-center text-sm text-(--g-muted)">最高分 <span className="tc-num text-base">{best}</span></p>}
-            <button onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
+            <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
               開始遊戲
             </button>
             <div className="relative mt-8 rounded-3xl bg-(--g-tint) p-4 pt-6 text-sm leading-relaxed text-(--g-text) lg:p-5 lg:pt-7">
@@ -714,14 +714,14 @@ export default function BlockGame() {
                   <p className="text-sm text-(--g-text)">
                     消了 {g.lines} 行・第 {level} 級
                   </p>
-                  {newStamp && <StampEarned place="福氣工坊" />}
+                  {newStamp && <StampEarned place="大愛屋" />}
                   <PointsGained n={gained} />
                   {newBest ? (
                     <p className="tc-pill text-sm">新紀錄！</p>
                   ) : (
                     <p className="text-sm text-(--g-muted)">最高分 {best}</p>
                   )}
-                  <button onClick={start} className="tc-btn min-h-12 w-full py-3 text-lg">
+                  <button data-enter onClick={start} className="tc-btn min-h-12 w-full py-3 text-lg">
                     再玩一次
                   </button>
                   <Link href="/" className="tc-btn-2 min-h-11 w-full py-2.5">

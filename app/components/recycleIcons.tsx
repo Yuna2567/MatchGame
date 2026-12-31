@@ -261,6 +261,200 @@ const ART: Record<ItemId, ReactNode> = {
       <circle cx={37} cy={27} r={1.6} fill="#c9b49a" opacity={0.6} />
     </>
   ),
+  milk_jug: (
+    <>
+      <Ground w={16} />
+      <rect x={26} y={5} width={12} height={7} rx={2} fill="#4877af" />
+      <path d="M27 12h10v5c7 3 10 8 10 14v25a4 4 0 0 1-4 4H21a4 4 0 0 1-4-4V31c0-6 3-11 10-14z" fill="#fbfcfd" />
+      <path d="M36 12h1v5c7 3 10 8 10 14v25a4 4 0 0 1-4 4h-5c3 0 4-2 4-4V31c0-6-1-11-6-14z" fill="#dfe7ee" />
+      <path d="M39 24c5 1 6 5 6 9s-2 7-6 7" stroke="#c4d2de" strokeWidth={3} {...L} />
+      <rect x={17} y={41} width={25} height={12} fill="#a8d4e6" />
+      <path d="M22 47h12" stroke={HI} strokeWidth={2.4} {...L} />
+    </>
+  ),
+  lunch_box: (
+    <>
+      <Ground w={24} />
+      <path d="M8 30h48l-4 24a4 4 0 0 1-4 3H16a4 4 0 0 1-4-3z" fill="#f4e3c0" />
+      <path d="M46 30h10l-4 24a4 4 0 0 1-4 3h-6c2 0 3-1 3-3z" fill="#e3cd9f" />
+      <rect x={5} y={25} width={54} height={7} rx={3} fill="#fbeed3" />
+      <path d="M12 25l5-14h36l3 14z" fill="#d6ecf4" opacity={0.85} />
+      <path d="M19 15h28" stroke={HI} strokeWidth={2.4} {...L} />
+      <path d="M32 33v22" stroke="#e3cd9f" strokeWidth={1.8} />
+    </>
+  ),
+  toy_bucket: (
+    <>
+      <Ground w={20} />
+      <path d="M13 22c0-20 38-20 38 0" stroke="#c4ced8" strokeWidth={2.8} {...L} />
+      <path d="M11 22h42l-5 34a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4z" fill="#8fb8e6" />
+      <path d="M43 22h10l-5 34a4 4 0 0 1-4 4h-6c2 0 3-2 3-4z" fill="#6f9dd2" />
+      <rect x={9} y={19} width={46} height={7} rx={3.5} fill="#b5d2f1" />
+      <path d="M19 32l2 18" stroke={HI} strokeWidth={3} opacity={0.6} {...L} />
+    </>
+  ),
+  cookie_tin: (
+    <>
+      <Ground w={24} />
+      <rect x={8} y={25} width={48} height={33} rx={5} fill="#dd7b7c" />
+      <path d="M46 25h5a5 5 0 0 1 5 5v23a5 5 0 0 1-5 5h-5z" fill="#c76567" />
+      <rect x={6} y={17} width={52} height={11} rx={4} fill="#ed9a94" />
+      <path d="M12 21h30" stroke={HI} strokeWidth={2} opacity={0.7} {...L} />
+      <circle cx={31} cy={43} r={9.5} fill="#fbeed3" />
+      <circle cx={31} cy={43} r={6.5} fill="#d9a970" />
+      <path d="M28 41h0M33 40h0M30.5 45.5h0M34.5 45h0" stroke="#8a6242" strokeWidth={2.4} {...L} />
+    </>
+  ),
+  foil_tray: (
+    <>
+      <Ground w={24} />
+      <path d="M9 28h46l-7 24a4 4 0 0 1-4 3H20a4 4 0 0 1-4-3z" fill="#d6dde4" />
+      <path d="M44 28h11l-7 24a4 4 0 0 1-4 3h-6c2 0 3-1 4-3z" fill="#b7c2cc" />
+      <path d="M4 26q3-4 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t8 0v4H4z" fill="#eef2f5" />
+      <path d="M18 34l4 16M27 34l2 16M37 34l-2 16M46 34l-4 16" stroke="#a9b6c3" strokeWidth={1.8} {...L} />
+    </>
+  ),
+  coffee_can: (
+    <>
+      <Ground w={15} />
+      <rect x={18} y={9} width={28} height={50} rx={4} fill="#8a6242" />
+      <path d="M38 9h4a4 4 0 0 1 4 4v42a4 4 0 0 1-4 4h-4z" fill="#6f4d33" />
+      <ellipse cx={32} cy={11} rx={14} ry={3.4} fill="#dfe5ea" />
+      <path d="M29 11h6" stroke="#a9b6c3" strokeWidth={2} {...L} />
+      <rect x={18} y={24} width={28} height={20} fill="#fbeed3" />
+      <ellipse cx={32} cy={34} rx={5} ry={7} fill="#8a6242" transform="rotate(24 32 34)" />
+      <path d="M34 28c-3 4 0 7-4 12" stroke="#fbeed3" strokeWidth={1.6} {...L} />
+      <path d="M22 17v3M22 49v4" stroke={HI} strokeWidth={2.6} opacity={0.6} {...L} />
+    </>
+  ),
+  honey_jar: (
+    <>
+      <Ground w={18} />
+      <rect x={18} y={7} width={28} height={10} rx={3} fill="#f4d949" />
+      <rect x={38} y={7} width={8} height={10} rx={2.5} fill="#dcbf34" />
+      <path d="M15 28c0-7 4-11 9-11h16c5 0 9 4 9 11v23a8 8 0 0 1-8 8H23a8 8 0 0 1-8-8z" fill="#fbe9b8" />
+      <path d="M18 31h28v20a5 5 0 0 1-5 5H23a5 5 0 0 1-5-5z" fill="#eeb04a" />
+      <path d="M39 31h7v20a5 5 0 0 1-5 5h-4c2 0 2-2 2-5z" fill="#d99532" />
+      <path d="M32 35l7 4v8l-7 4l-7-4v-8z" fill="#fff8e4" />
+      <path d="M20 22v4" stroke={HI} strokeWidth={3} opacity={0.9} {...L} />
+    </>
+  ),
+  vinegar_bottle: (
+    <>
+      <Ground w={12} />
+      <rect x={27.5} y={2.5} width={9} height={8} rx={2} fill="#303c44" />
+      <path d="M28.5 10h7v13c5 3 7 6 7 11v22a4 4 0 0 1-4 4h-13a4 4 0 0 1-4-4V34c0-5 2-8 7-11z" fill="#cfe5c4" />
+      <path d="M33 10h2.500v13c5 3 7 6 7 11v22a4 4 0 0 1-4 4h-4c2 0 3-2 3-4V34c0-5-1-8-4.500-11z" fill="#aacb9b" />
+      <rect x={21.5} y={36} width={21} height={15} fill="#fffff3" />
+      <path d="M26 41h12M26 45.500h8" stroke="#dd7b7c" strokeWidth={2.2} {...L} />
+      <path d="M25.500 29v4" stroke={HI} strokeWidth={2.6} opacity={0.85} {...L} />
+    </>
+  ),
+  envelope: (
+    <>
+      <Ground w={23} />
+      <rect x={7} y={17} width={50} height={37} rx={4} fill="#fdf6e6" />
+      <path d="M8 19l24 20l24-20" stroke="#dcc8a4" strokeWidth={2.4} {...L} />
+      <path d="M8 52l17-17M56 52L39 35" stroke="#eadabb" strokeWidth={2} {...L} />
+      <rect x={43} y={41} width={9} height={9} rx={1.500} fill="#dd7b7c" />
+      <path d="M12 46h12M12 50h8" stroke="#b7c2cc" strokeWidth={2} {...L} />
+    </>
+  ),
+  calendar: (
+    <>
+      <Ground w={21} />
+      <rect x={11} y={11} width={42} height={47} rx={4} fill="#ffffff" />
+      <path d="M46 11h3a4 4 0 0 1 4 4v39a4 4 0 0 1-4 4h-3z" fill="#e2e7ec" />
+      <path d="M11 15a4 4 0 0 1 4-4h34a4 4 0 0 1 4 4v11H11z" fill="#dd7b7c" />
+      <path d="M20 6v9M32 6v9M44 6v9" stroke="#8fa0ae" strokeWidth={2.800} {...L} />
+      <path d="M18 34h0M27 34h0M36 34h0M45 34h0M18 42h0M27 42h0M45 42h0M18 50h0M27 50h0M36 50h0" stroke="#b7c2cc" strokeWidth={4.600} {...L} />
+      <circle cx={36} cy={42} r={4.200} fill="#f4d949" />
+    </>
+  ),
+  egg_tray: (
+    <>
+      <Ground w={25} />
+      <path d="M5 38h54l-4 15a4 4 0 0 1-4 3H13a4 4 0 0 1-4-3z" fill="#c9b9a4" />
+      <path d="M47 38h12l-4 15a4 4 0 0 1-4 3h-7z" fill="#b3a28b" />
+      <ellipse cx={17} cy={33} rx={7} ry={9} fill="#f6e2c8" />
+      <ellipse cx={32} cy={33} rx={7} ry={9} fill="#fbf1e2" />
+      <ellipse cx={47} cy={33} rx={7} ry={9} fill="#f0d3b2" />
+      <path d="M4 38q6.500 9 13 0q7.500 9 15 0q7.500 9 15 0q6.500 9 13 0v3H4z" fill="#ddcfbc" />
+    </>
+  ),
+  paper_tube: (
+    <>
+      <Ground w={20} />
+      <path d="M17 14v38c0 4 7 7 15 7s15-3 15-7V14z" fill="#d9bd98" />
+      <path d="M39 14h8v38c0 3-4 5.500-9 6.500c1-2 1-4 1-6.500z" fill="#c4a47c" />
+      <ellipse cx={32} cy={14} rx={15} ry={6.500} fill="#eddabd" />
+      <ellipse cx={32} cy={14} rx={10.500} ry={4.200} fill="#a98a64" />
+      <path d="M17 30l22-11M17 46l30-16M27 57l20-11" stroke="#c4a47c" strokeWidth={1.800} {...L} />
+    </>
+  ),
+  chopsticks: (
+    <>
+      <Ground w={20} />
+      <path d="M15 8l26 48M24 6l22 49" stroke="#dcb884" strokeWidth={4} {...L} />
+      <path d="M34 43l7 13M40.500 42l5.500 13" stroke="#b98e58" strokeWidth={4} {...L} />
+      <path d="M9 22l22-10l9 17l-22 10z" fill="#f6f1e6" />
+      <path d="M31 12l9 17l-5 2.300l-9-17z" fill="#dfd6c3" />
+      <path d="M17 26l8-3.600" stroke="#dd7b7c" strokeWidth={2.400} {...L} />
+    </>
+  ),
+  diaper: (
+    <>
+      <Ground w={21} />
+      <path d="M7 17h50v15c-9 1-13 9-14 21q-11 7-22 0c-1-12-5-20-14-21z" fill="#fbfcfd" />
+      <path d="M46 17h11v15c-9 1-13 9-14 21q-3 2-6 2.700c1-14 5-23 9-24z" fill="#dfe7ee" />
+      <path d="M7 22h9v6H7zM48 22h9v6h-9z" fill="#a8d4e6" />
+      <path d="M22 17q10 7 20 0" stroke="#c4d2de" strokeWidth={2.200} {...L} />
+      <path d="M26 34c3 3 9 3 12 0M27 42c3 2 7 2 10 0" stroke="#d9c8a6" strokeWidth={2.400} {...L} />
+    </>
+  ),
+  toothbrush: (
+    <>
+      <Ground w={18} />
+      <path d="M14 56L40 22" stroke="#6fb7a4" strokeWidth={7} {...L} />
+      <path d="M18 55L42 23" stroke="#549a88" strokeWidth={2.400} {...L} />
+      <path d="M39 24l9-12" stroke="#6fb7a4" strokeWidth={5} {...L} />
+      <path d="M35 14l9-9l3 2.500l-8 11z" fill="#ffffff" />
+      <path d="M36 15.500l-3-4M39 12.500l-4-4M42 9l-3.500-4.500M38.500 18l-3-2" stroke="#a8d4e6" strokeWidth={2.400} {...L} />
+    </>
+  ),
+  mirror: (
+    <>
+      <Ground w={16} />
+      <path d="M29 42h6v15a3 3 0 0 1-6 0z" fill="#c9686a" />
+      <circle cx={32} cy={24} r={20} fill="#dd7b7c" />
+      <circle cx={32} cy={24} r={15.500} fill="#d3e8f1" />
+      <path d="M32 8.500a15.500 15.500 0 0 1 9 28L34 26z" fill="#b7d6e4" />
+      <path d="M36 9.500l-4 13l9 5l-6 11M32 22.500L18 28" stroke="#ffffff" strokeWidth={2} {...L} />
+      <path d="M22 16l4-4" stroke={HI} strokeWidth={2.600} {...L} />
+    </>
+  ),
+  greasy_box: (
+    <>
+      <Ground w={25} />
+      <path d="M6 34L12 8h40l6 26z" fill="#eed8b4" />
+      <path d="M11 30l4-18h34l4 18z" fill="#f7e8cc" />
+      <path d="M4 34h56v17a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#e0c394" />
+      <path d="M50 34h10v17a4 4 0 0 1-4 4h-6z" fill="#cba974" />
+      <path d="M22 17c4-3 9 0 8 4s-8 5-10 2s-1-4 2-6zM38 20c3-1 6 1 5 4s-6 3-7 1s0-4 2-5z" fill="#cf9a4e" opacity={0.700} />
+      <circle cx={22} cy={45} r={4} fill="#c08a43" opacity={0.600} />
+      <circle cx={35} cy={42} r={2.600} fill="#c08a43" opacity={0.600} />
+    </>
+  ),
+  receipt: (
+    <>
+      <Ground w={16} />
+      <path d="M17 5h30v52l-5-4l-5 4l-5-4l-5 4l-5-4l-5 4z" fill="#ffffff" />
+      <path d="M41 5h6v52l-5-4l-1 .800z" fill="#e2e7ec" />
+      <path d="M23 13h18" stroke="#dd7b7c" strokeWidth={3.200} {...L} />
+      <path d="M23 21h11M23 27h9M23 33h11M39 21h2M39 27h2M39 33h2" stroke="#b7c2cc" strokeWidth={2} {...L} />
+      <path d="M23 40v7M26 40v7M29.500 40v7M32 40v7M36 40v7M39 40v7" stroke="#303c44" strokeWidth={1.500} />
+    </>
+  ),
 };
 
 export function ItemArt({ id, className }: { id: ItemId; className?: string }) {

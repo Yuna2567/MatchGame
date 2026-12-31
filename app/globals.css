@@ -457,6 +457,15 @@ body {
   --isle-lantern: #ed836b;
   --isle-lantern-off: #e6e0d8;
   --isle-coral: #dd7b7c;
+  --isle-coral-2: #ed9b86;
+  /* 靜思精舍: granite walls, white tiles, dark red wood. */
+  --isle-granite: #d5d2cc;
+  --isle-granite-dark: #bcb8b1;
+  --isle-granite-light: #e6e3de;
+  --isle-tile-white: #f3f7fb;
+  --isle-tile-line: #c5d4e2;
+  --isle-maroon: #7f4146;
+  --isle-shutter: #b4684f;
   --isle-coral-dark: #c9696b;
   --isle-pink: #f9acac;
   --isle-pink-dark: #ec9393;
@@ -715,7 +724,7 @@ body {
   .isle-map [data-kind]:not([data-kind="sea"]) {
     cursor: pointer;
   }
-  .isle-map :is([data-kind="bag"], [data-kind="villager"], [data-kind="quest"], [data-kind="npc"], [data-kind="building"], [data-kind="hospital"]) {
+  .isle-map :is([data-kind="bag"], [data-kind="villager"], [data-kind="quest"], [data-kind="npc"], [data-kind="building"], [data-kind="extra"]) {
     transform-box: fill-box;
     transform-origin: 50% 100%;
     transition: transform 0.18s ease-out;
@@ -723,7 +732,7 @@ body {
   .isle-map :is([data-kind="bag"], [data-kind="villager"], [data-kind="quest"], [data-kind="npc"]):hover {
     transform: translateY(-1.5px) scale(1.08);
   }
-  .isle-map :is([data-kind="building"], [data-kind="hospital"]):hover {
+  .isle-map :is([data-kind="building"], [data-kind="extra"]):hover {
     transform: translateY(-1px) scale(1.03);
   }
 }
@@ -731,4 +740,20 @@ body {
   .isle-map [data-kind]:hover {
     transform: none !important;
   }
+}
+
+/* 長照據點的健康操: arms and legs held in a pose. */
+.pose .avatar-arm-l,
+.pose .avatar-arm-r,
+.pose .avatar-leg-l { transform-box: fill-box; transform-origin: 50% 8%; transition: transform 0.16s ease-out; }
+.pose-up .avatar-arm-l { transform: rotate(126deg); }
+.pose-up .avatar-arm-r { transform: rotate(-126deg); }
+.pose-side .avatar-arm-l { transform: rotate(84deg); }
+.pose-side .avatar-arm-r { transform: rotate(-84deg); }
+.pose-hug .avatar-arm-l { transform: rotate(-62deg); }
+.pose-hug .avatar-arm-r { transform: rotate(62deg); }
+.pose-step .avatar-leg-l { transform: translateY(-5px) rotate(12deg); }
+.pose-step .avatar-arm-r { transform: rotate(-118deg); }
+@media (prefers-reduced-motion: reduce) {
+  .pose .avatar-arm-l, .pose .avatar-arm-r, .pose .avatar-leg-l { transition: none; }
 }

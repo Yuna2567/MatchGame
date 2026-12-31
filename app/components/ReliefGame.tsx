@@ -374,7 +374,7 @@ export default function ReliefGame() {
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
         <p className="mt-3 text-center text-base lg:text-lg"><Mark>照著清單</Mark>裝箱，{ROUND_SECONDS} 秒能裝幾箱？</p>
         {best > 0 && <p className="rf-muted mt-1 text-center text-sm">最高分 <span className="tc-num text-base">{best}</span></p>}
-        <button onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
+        <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始打包
         </button>
         <div className="rf-note rf-sketch-alt relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
@@ -429,7 +429,7 @@ export default function ReliefGame() {
         ) : (
           best > 0 && <p className="rf-muted mt-2 text-sm">最高分 {best}</p>
         )}
-        <button onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
+        <button data-enter onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
         <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">

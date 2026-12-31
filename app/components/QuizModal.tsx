@@ -22,12 +22,12 @@ export default function QuizModal({
   const correct = picked === question.answer;
 
   return (
-    // Once answered the reward is earned, so the only way on is to take it.
+    // Once answered the reward is earned, so closing takes it too.
     <Dialog
-      onClose={answered ? undefined : onClose}
+      onClose={answered ? onDone : onClose}
       labelledBy="quiz-question"
       outerClass="z-50 bg-[#303c44]/70 p-4"
-      closeLabel="取消"
+      closeLabel={answered ? reward : "取消"}
       className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-(--g-card) p-5"
     >
         <p className="text-center text-sm font-bold text-(--g-muted)">回答就能獲得獎勵，答錯也沒關係</p>
