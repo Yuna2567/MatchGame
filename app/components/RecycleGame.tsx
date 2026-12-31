@@ -12,6 +12,8 @@ import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs
 import StampEarned from "./StampEarned";
 import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
+import { roundSeconds, useEasy } from "../lib/easy";
+import { REVIVE_SECONDS, ReviveBox } from "./Revive";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
 import { Kbd, KeyRow, NUMBER_KEYS, ignoreGameKey } from "./KeyHint";
 import {
@@ -70,6 +72,7 @@ interface Feedback {
 const noSubscribe = () => () => {};
 
 export default function RecycleGame() {
+  const seconds = roundSeconds(ROUND_SECONDS, useEasy());
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(noSubscribe, () => readColorMode() ?? "normal", () => "normal");
@@ -88,6 +91,8 @@ export default function RecycleGame() {
   const [stampPopup, setStampPopup] = useState(false);
   /** 福氣點 from the last round; `id` changes so an early-quit note shows again. */
   const [gained, setGained] = useState({ n: 0, id: 0, quit: false });
+  /** Score already paid for in this round, when 復活 carries it on. */
+  const paidRef = useRef(0);
   const [queue, setQueue] = useState<Question[]>([]);
   /** Keys of the questions shown, oldest first. */
   const shown = useRef<string[]>([]);
@@ -125,7 +130,9 @@ export default function RecycleGame() {
     } else {
       setNewBest(false);
     }
-    setGained((g) => ({ n: earnRoundPoints("recycle", right), id: g.id + 1, quit: false }));
+    const points = earnRoundPoints("recycle", right, { paid: paidRef.current });
+    paidRef.current = right;
+    setGained((g) => ({ n: points, id: g.id + 1, quit: false }));
     setScreen("over");
   }, [play, score, right]);
   // The clock calls the latest finish(), which knows the final score.
@@ -173,6 +180,7 @@ export default function RecycleGame() {
   );
 
   const start = () => {
+    paidRef.current = 0;
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     if (!shown.current.length) shown.current = readRecent();
     setQueue(nextRound(shown.current));
@@ -184,11 +192,22 @@ export default function RecycleGame() {
     setFeedback(null);
     setEvent(null);
     lastEventAt.current = 0;
-    msLeftRef.current = ROUND_SECONDS * 1000;
+    msLeftRef.current = seconds * 1000;
     setMsLeft(msLeftRef.current);
     setNewBest(false);
     setNewStamp(false);
     setPaused(false);
+    play(sound.click);
+    setScreen("playing");
+  };
+
+  // 復活: the same round goes on with a little more time.
+  const revive = () => {
+    msLeftRef.current = REVIVE_SECONDS * 1000;
+    setMsLeft(msLeftRef.current);
+    setFeedback(null);
+    setEvent(null);
+    setNewBest(false);
     play(sound.click);
     setScreen("playing");
   };
@@ -199,7 +218,8 @@ export default function RecycleGame() {
     setFeedback(null);
     setEvent(null);
     setPaused(false);
-    setGained((g) => ({ n: earnRoundPoints("recycle", right, { quit: true }), id: g.id + 1, quit: true }));
+    const points = earnRoundPoints("recycle", right, { quit: true, paid: paidRef.current });
+    setGained((g) => ({ n: points, id: g.id + 1, quit: true }));
     setScreen("start");
   };
 
@@ -370,7 +390,7 @@ export default function RecycleGame() {
         <Sparkle className="absolute top-7 right-10 h-3.5 w-3.5 lg:-top-1 lg:right-11 lg:h-4 lg:w-4" />
         <h1 className="tc-title mt-6 text-center text-4xl lg:mt-0 lg:text-6xl">環保小達人</h1>
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
-        <p className="mt-3 text-center text-base text-(--g-text) lg:text-lg">東西要丟<Mark>哪一桶</Mark>？{ROUND_SECONDS} 秒內分越多越好</p>
+        <p className="mt-3 text-center text-base text-(--g-text) lg:text-lg">東西要丟<Mark>哪一桶</Mark>？{seconds} 秒內分越多越好</p>
         {best > 0 && <p className="mt-2 text-center text-sm text-(--g-muted)">最高分 <span className="tc-num text-base">{best}</span></p>}
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始遊戲
@@ -446,7 +466,8 @@ export default function RecycleGame() {
           </div>
         )}
         <div className="lg:col-start-1 lg:row-start-2 lg:self-start">
-        <button data-enter onClick={start} className="tc-btn mt-5 min-h-12 w-full py-3 text-lg">
+        <ReviveBox what={`再玩 ${REVIVE_SECONDS} 秒`} onRevive={revive} />
+        <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
         <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
@@ -600,6 +621,6 @@ export default function RecycleGame() {
       center={<BarScore value={score} unit="分" label={`得分 ${score}`} />}
       right={barIcons}
     />,
-    <TimeBar msLeft={msLeft} total={ROUND_SECONDS * 1000} />
+    <TimeBar msLeft={msLeft} total={seconds * 1000} />
   );
 }

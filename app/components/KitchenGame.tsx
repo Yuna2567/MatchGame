@@ -8,6 +8,8 @@ import { IngredientArt, LunchboxArt } from "./kitchenArt";
 import type { ColorMode } from "./icons";
 import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
+import { roundSeconds, useEasy } from "../lib/easy";
+import { REVIVE_SECONDS, ReviveBox } from "./Revive";
 import { Kbd, KeyRow, NUMBER_KEYS, focusedControl, ignoreGameKey } from "./KeyHint";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
 import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, PauseSheet, TimeBar } from "./GameChrome";
@@ -69,6 +71,7 @@ function CheckMark({ className }: { className?: string }) {
 }
 
 export default function KitchenGame() {
+  const seconds = roundSeconds(ROUND_SECONDS, useEasy());
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(noSubscribe, () => readColorMode() ?? "normal", () => "normal");
@@ -86,6 +89,8 @@ export default function KitchenGame() {
   const [stampPopup, setStampPopup] = useState(false);
   /** 福氣點 from the last round; `id` changes so an early-quit note shows again. */
   const [gained, setGained] = useState({ n: 0, id: 0, quit: false });
+  /** Score already paid for in this round, when 復活 carries it on. */
+  const paidRef = useRef(0);
   const [order, setOrder] = useState<Order | null>(null);
   const [inBox, setInBox] = useState<IngredientId[]>([]);
   const [clean, setClean] = useState(true);
@@ -121,7 +126,9 @@ export default function KitchenGame() {
     } else {
       setNewBest(false);
     }
-    setGained((g) => ({ n: earnRoundPoints("kitchen", meals), id: g.id + 1, quit: false }));
+    const points = earnRoundPoints("kitchen", meals, { paid: paidRef.current });
+    paidRef.current = meals;
+    setGained((g) => ({ n: points, id: g.id + 1, quit: false }));
     setScreen("over");
   }, [play, score, meals]);
   // The clock calls the latest finish(), which knows the final count.
@@ -173,8 +180,9 @@ export default function KitchenGame() {
   };
 
   const start = () => {
+    paidRef.current = 0;
     if (serveTimer.current) clearTimeout(serveTimer.current);
-    msLeftRef.current = ROUND_SECONDS * 1000;
+    msLeftRef.current = seconds * 1000;
     setMsLeft(msLeftRef.current);
     setScore(0);
     setMeals(0);
@@ -190,12 +198,24 @@ export default function KitchenGame() {
     setScreen("playing");
   };
 
+  // 復活: the same round goes on with a little more time.
+  const revive = () => {
+    msLeftRef.current = REVIVE_SECONDS * 1000;
+    setMsLeft(msLeftRef.current);
+    orderStartRef.current = msLeftRef.current;
+    setShake(null);
+    setNewBest(false);
+    play(sound.click);
+    setScreen("playing");
+  };
+
   const quit = () => {
     if (serveTimer.current) clearTimeout(serveTimer.current);
     setServed(null);
     setStampPopup(false);
     setPaused(false);
-    setGained((g) => ({ n: earnRoundPoints("kitchen", meals, { quit: true }), id: g.id + 1, quit: true }));
+    const points = earnRoundPoints("kitchen", meals, { quit: true, paid: paidRef.current });
+    setGained((g) => ({ n: points, id: g.id + 1, quit: true }));
     setScreen("start");
   };
 
@@ -347,7 +367,7 @@ export default function KitchenGame() {
         <p className="mt-6 text-center lg:mt-0"><TitlePill className="text-sm">香積廚房</TitlePill></p>
         <h1 className="tc-title mt-3 text-center text-4xl lg:text-6xl">蔬食便當</h1>
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
-        <p className="mt-3 text-center text-base lg:text-lg"><Mark>照點單</Mark>裝便當，{ROUND_SECONDS} 秒內做越多越好</p>
+        <p className="mt-3 text-center text-base lg:text-lg"><Mark>照點單</Mark>裝便當，{seconds} 秒內做越多越好</p>
         {best > 0 && <p className="kit-soft mt-1 text-center text-sm">最高分 <span className="tc-num text-base">{best}</span></p>}
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始做便當
@@ -402,7 +422,8 @@ export default function KitchenGame() {
         ) : (
           best > 0 && <p className="kit-soft mt-3 text-sm">最高分 {best}</p>
         )}
-        <button data-enter onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
+        <ReviveBox what={`再玩 ${REVIVE_SECONDS} 秒`} onRevive={revive} />
+        <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
         <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
@@ -549,7 +570,7 @@ export default function KitchenGame() {
     />,
     <TimeBar
       msLeft={msLeft}
-      total={ROUND_SECONDS * 1000}
+      total={seconds * 1000}
       track={(share, low) => (
         <div className={`kit-timer h-3.5 flex-1 overflow-hidden ${low ? "is-low" : ""}`}>
           <span className="block h-full" style={{ width: `${share * 100}%` }} />

@@ -29,6 +29,8 @@ import { BLOCKS_GOAL_LINES, earnStamp } from "../lib/island";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
 import StampEarned from "./StampEarned";
 import StampPopup from "./StampPopup";
+import { ReviveBox } from "./Revive";
+import { EASY_FALL, useEasy } from "../lib/easy";
 import { PointsGained } from "./PointsGained";
 import { Kbd, KeyRow } from "./KeyHint";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
@@ -252,6 +254,7 @@ function ControlButton({
 }
 
 export default function BlockGame() {
+  const slower = useEasy() ? EASY_FALL : 1;
   const [screen, setScreen] = useState<Screen>("start");
   const [colorMode, setColorMode] = useState<ColorMode>("normal");
   const [showColorMode, setShowColorMode] = useState(false);
@@ -302,6 +305,8 @@ export default function BlockGame() {
 
   /** 福氣點 earned by the round that just ended. */
   const [gained, setGained] = useState(0);
+  /** Score already paid for in this round, when 復活 carries it on. */
+  const paidRef = useRef(0);
   const endGame = useCallback(() => {
     const g = game.current;
     play(sound.lose);
@@ -313,7 +318,8 @@ export default function BlockGame() {
     } else {
       setNewBest(false);
     }
-    setGained(earnRoundPoints("blocks", g.lines));
+    setGained(earnRoundPoints("blocks", g.lines, { paid: paidRef.current }));
+    paidRef.current = g.lines;
     go("over");
   }, [go, play]);
 
@@ -369,6 +375,23 @@ export default function BlockGame() {
       go("paused");
     }
   }, [endGame, go, play, redraw]);
+
+  /** 復活: the upper half of the board is emptied and the round goes on. */
+  const revive = useCallback(() => {
+    const g = game.current;
+    g.board = g.board.map((row, y) => (y < ROWS / 2 ? row.map(() => 0) : row));
+    if (g.queue.length < 7) g.queue.push(...newBag());
+    g.piece = spawn(g.queue.shift()!, rollFu(g.pieces));
+    g.pieces += 1;
+    g.fallMs = 0;
+    g.groundedMs = 0;
+    g.lockResets = 0;
+    g.canSwap = true;
+    setNewBest(false);
+    play(sound.click);
+    redraw();
+    go("playing");
+  }, [go, play, redraw]);
 
   // Applies a player move. A successful move on the ground restarts the lock
   // delay, which is what lets a piece slide under an overhang.
@@ -442,7 +465,7 @@ export default function BlockGame() {
       if (below) {
         g.groundedMs = 0;
         g.fallMs += dt;
-        if (g.fallMs >= fallInterval(levelFor(g.lines), g.lines % LINES_PER_LEVEL)) {
+        if (g.fallMs >= fallInterval(levelFor(g.lines), g.lines % LINES_PER_LEVEL) * slower) {
           g.fallMs = 0;
           g.piece = below;
           redraw();
@@ -454,7 +477,7 @@ export default function BlockGame() {
       if (screenRef.current === "playing") raf = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(raf);
-  }, [screen, redraw, settle]);
+  }, [screen, redraw, settle, slower]);
 
   // Pause when the player switches away, so they don't come back to a loss.
   useEffect(() => {
@@ -722,6 +745,7 @@ export default function BlockGame() {
                   ) : (
                     <p className="text-sm text-(--g-muted)">最高分 {best}</p>
                   )}
+                  <ReviveBox what="清出上面一半繼續玩" onRevive={revive} />
                   <button data-enter onClick={start} className="tc-btn min-h-12 w-full py-3 text-lg">
                     再玩一次
                   </button>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
+import { EasyModeClass } from "./components/EasyMode";
 import "./globals.css";
 import "./theme.css";
 import "./handdrawn.css";
@@ -52,7 +53,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="zh-TW"
       className={`${geistSans.variable} ${geistMono.variable} ${roundFont.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <EasyModeClass />
+        {children}
+      </body>
     </html>
   );
 }

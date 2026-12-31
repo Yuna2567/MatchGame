@@ -142,12 +142,12 @@ export const questById = (id: QuestId) => QUESTS.find((q) => q.id === id)!;
 /** Things lying on the map. All on land, away from the river and buildings. */
 export const GLASSES_AT: Spot = { x: 152, y: 566 };
 /** The round tree south-west of the bridge (TREES[KITE_TREE_INDEX] in islandArt). */
-export const KITE_TREE: Spot = { x: 200, y: 642 };
-export const KITE_IN_TREE: Spot = { x: 204, y: 616 };
-export const KITE_DOWN: Spot = { x: 218, y: 656 };
+export const KITE_TREE: Spot = { x: 212, y: 664 };
+export const KITE_IN_TREE: Spot = { x: 216, y: 638 };
+export const KITE_DOWN: Spot = { x: 232, y: 676 };
 export const LITTER_AT: Spot[] = [
   { x: 208, y: 424 },
-  { x: 292, y: 634 },
+  { x: 284, y: 672 },
   { x: 214, y: 762 },
 ];
 export const LITTER_GOAL = LITTER_AT.length;

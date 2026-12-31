@@ -6,6 +6,8 @@ import "../bamboo/bamboo.css";
 import ColorModeModal from "./ColorModeModal";
 import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
+import { EASY_PACE, useEasy } from "../lib/easy";
+import { REVIVE_SECONDS, ReviveBox } from "./Revive";
 import { KeyRow, ignoreGameKey } from "./KeyHint";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
 import { CoinArt, DropArt, GroundArt, LeafArt, PetalArt, RedbagArt, SparkleArt, StalksArt, TubeArt } from "./bambooArt";
@@ -24,6 +26,7 @@ import {
   TUBE_W,
   clampTube,
   isOver,
+  revived,
   newWorld,
   popProgress,
   step,
@@ -83,6 +86,7 @@ const PETALS: [number, number, number, number][] = [
 const noSubscribe = () => () => {};
 
 export default function BambooGame() {
+  const pace = useEasy() ? EASY_PACE : 1;
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(noSubscribe, () => readColorMode() ?? "normal", () => "normal");
@@ -104,6 +108,8 @@ export default function BambooGame() {
   const [result, setResult] = useState<Result | null>(null);
   /** 福氣點 from the last round; `id` changes so an early-quit note shows again. */
   const [gained, setGained] = useState({ n: 0, id: 0, quit: false });
+  /** Score already paid for in this round, when 復活 carries it on. */
+  const paidRef = useRef(0);
   const [view, setView] = useState<View>(START_VIEW);
   const [paused, setPaused] = useState(false);
   const [wobble, setWobble] = useState(0);
@@ -138,7 +144,9 @@ export default function BambooGame() {
     } else {
       setNewBest(false);
     }
-    setGained((g) => ({ n: earnRoundPoints("bamboo", w.saved), id: g.id + 1, quit: false }));
+    const points = earnRoundPoints("bamboo", w.saved, { paid: paidRef.current });
+    paidRef.current = w.saved;
+    setGained((g) => ({ n: points, id: g.id + 1, quit: false }));
     setResult({
       saved: w.saved,
       coins: [w.caught.coin1, w.caught.coin5, w.caught.coin10],
@@ -205,7 +213,7 @@ export default function BambooGame() {
       x = clampTube(x, tubeWidth(worldRef.current));
       tubeRef.current = x;
 
-      const { world, events } = step(worldRef.current, dt, x);
+      const { world, events } = step(worldRef.current, dt * pace, x);
       worldRef.current = world;
       for (const ev of events) {
         if (ev.type === "coin") play(ev.bonus ? sound.win : ev.value >= 5 ? sound.match : sound.click);
@@ -243,9 +251,10 @@ export default function BambooGame() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [screen, paused, stampOpen, play, finish]);
+  }, [screen, paused, stampOpen, pace, play, finish]);
 
   const start = () => {
+    paidRef.current = 0;
     worldRef.current = newWorld(Math.random);
     tubeRef.current = 0.5;
     setScene({ sky: SKIES[Math.floor(Math.random() * SKIES.length)], petals: Math.random() < 0.5 });
@@ -258,6 +267,17 @@ export default function BambooGame() {
     goalCheckedRef.current = false;
     setPaused(false);
     setWobble(0);
+    play(sound.click);
+    setScreen("playing");
+  };
+
+  // 復活: the same round goes on with a little more time.
+  const revive = () => {
+    worldRef.current = revived(worldRef.current, REVIVE_SECONDS * pace);
+    keysRef.current = { left: false, right: false };
+    targetRef.current = null;
+    setView((v) => ({ ...v, drops: [], pops: [], effects: [], banner: null, combo: 0, t: worldRef.current.t }));
+    setNewBest(false);
     play(sound.click);
     setScreen("playing");
   };
@@ -294,7 +314,8 @@ export default function BambooGame() {
   const quit = () => {
     keysRef.current = { left: false, right: false };
     setPaused(false);
-    setGained((g) => ({ n: earnRoundPoints("bamboo", worldRef.current.saved, { quit: true }), id: g.id + 1, quit: true }));
+    const points = earnRoundPoints("bamboo", worldRef.current.saved, { quit: true, paid: paidRef.current });
+    setGained((g) => ({ n: points, id: g.id + 1, quit: true }));
     setScreen("start");
   };
 
@@ -379,7 +400,7 @@ export default function BambooGame() {
               連續接到 {COMBO_STEP} 枚，多存 {COMBO_BONUS} 元。
             </li>
             <li>
-              {ROUND_SECONDS} 秒內存到 {BAMBOO_GOAL_COINS} 元，就能拿到竹林小屋的印章。
+              {Math.round(ROUND_SECONDS / pace)} 秒內存到 {BAMBOO_GOAL_COINS} 元，就能拿到竹林小屋的印章。
             </li>
           </ul>
           <ul className="bb-muted mt-3 hidden space-y-1.5 pt-1 lg:block">
@@ -424,7 +445,7 @@ export default function BambooGame() {
           <span>最多連續 {result.bestCombo} 枚</span>
         </p>
         {newStamp && <p className="bb-bonus mt-3 text-sm">這一局蓋到竹林小屋的章了</p>}
-        {short > 0 && <p className="mt-3 text-sm">再多 {short} 元就有 {BAMBOO_GOAL_COINS} 元了，再試一次？</p>}
+        {short > 0 && <p className="mt-3 text-sm">再多 {short} 元就有 {BAMBOO_GOAL_COINS} 元了。</p>}
         {short <= 0 && !newStamp && <p className="mt-3 text-sm">存到 {BAMBOO_GOAL_COINS} 元了，做得好。</p>}
         <PointsGained n={gained.n} />
         {newBest ? (
@@ -432,7 +453,8 @@ export default function BambooGame() {
         ) : (
           best > 0 && <p className="bb-muted mt-2 text-sm">最多存過 {best} 元</p>
         )}
-        <button data-enter onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
+        <ReviveBox what={`再玩 ${REVIVE_SECONDS} 秒`} onRevive={revive} />
+        <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
         <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
@@ -444,7 +466,7 @@ export default function BambooGame() {
     );
   }
 
-  const msLeft = Math.max(0, (ROUND_SECONDS - view.t) * 1000);
+  const msLeft = Math.max(0, ((ROUND_SECONDS - view.t) / pace) * 1000);
   const tubeLeft = (view.tubeX - view.tubeW / 2) * 100;
   const showBanner = view.banner && view.t - view.banner.at < BANNER_SECONDS;
   return shell(
@@ -590,7 +612,7 @@ export default function BambooGame() {
     />,
     <TimeBar
       msLeft={msLeft}
-      total={ROUND_SECONDS * 1000}
+      total={(ROUND_SECONDS / pace) * 1000}
       track={(share, low) => (
         <div className="bb-timer-track h-3.5 flex-1 overflow-hidden">
           <div className="h-full" style={{ width: `${share * 100}%`, background: low ? "var(--bb-timer-low)" : "var(--bb-timer)" }} />

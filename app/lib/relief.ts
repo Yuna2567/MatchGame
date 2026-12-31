@@ -71,17 +71,17 @@ export interface BoxRequest {
 }
 
 export const REQUESTS: BoxRequest[] = [
-  { tag: "寒流來了", text: "多帶環保毛毯", more: ["blanket"] },
-  { tag: "收容所", text: "福慧床和隔屏", more: ["bed", "screen"] },
-  { tag: "收容所", text: "福慧床和毛毯", more: ["blanket", "bed"] },
-  { tag: "停水了", text: "多帶飲用水", more: ["water"] },
-  { tag: "大熱天", text: "水多帶一些", more: ["water"] },
-  { tag: "沒辦法開伙", text: "多帶香積飯", more: ["xiangji"] },
-  { tag: "熱水就能泡", text: "香積飯和香積麵", more: ["xiangji", "noodle"] },
-  { tag: "早餐", text: "五穀粉多一點", more: ["grain"] },
-  { tag: "生活包", text: "盥洗用品要夠", more: ["wash"] },
-  { tag: "安心家訪", text: "別忘了祝福信", more: ["letter"] },
-  { tag: "冬令發放", text: "白米和毛毯", more: ["blanket", "rice"] },
+  { tag: "寒流來了，晚上很冷", text: "請多裝環保毛毯", more: ["blanket"] },
+  { tag: "收容所要讓大家休息", text: "請多裝福慧床和隔屏", more: ["bed", "screen"] },
+  { tag: "收容所準備過夜", text: "請多裝福慧床和毛毯", more: ["blanket", "bed"] },
+  { tag: "停水了，沒有水喝", text: "請多裝飲用水", more: ["water"] },
+  { tag: "天氣很熱，容易口渴", text: "請多裝飲用水", more: ["water"] },
+  { tag: "家裡沒辦法煮飯", text: "請多裝香積飯", more: ["xiangji"] },
+  { tag: "災區只有熱水，不能煮飯", text: "請多裝香積飯和香積麵", more: ["xiangji", "noodle"] },
+  { tag: "要準備大家的早餐", text: "請多裝五穀粉", more: ["grain"] },
+  { tag: "大家需要梳洗", text: "請多裝盥洗用品", more: ["wash"] },
+  { tag: "志工要去家裡關心", text: "請多裝祝福信", more: ["letter"] },
+  { tag: "冬天要送到家裡", text: "請多裝白米和毛毯", more: ["blanket", "rice"] },
 ];
 
 /** A request that isn't the same as the last one. Event handlers only. */

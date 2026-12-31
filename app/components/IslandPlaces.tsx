@@ -357,10 +357,13 @@ const HOW_TO = [
   "每蓋一個章，上山的路就亮一盞燈。六盞都亮了，到靜思精舍領通關賀卡。",
   "靜思堂每天有一句好話，長照據點可以陪長輩動一動。",
   "島民頭上有小對話框，就是需要幫忙。",
+  "點「聊天」可以跟同一座島的人打招呼，或自己打一句話。",
+  "字太小的話，到「大字色彩」打開長輩模式。",
+  "露天電影院可以看影片，靜思堂旁邊可以抽靜思語。",
 ];
 
 /** 阿福's desk. It only opens when the player asks for it. */
-export function GuideSheet({ greeting, tips, daily, next, bags, onClose }: { greeting: string; tips: string[]; daily: Daily; next: Hint; bags: Hint; onClose: () => void }) {
+export function GuideSheet({ greeting, tips, daily, next, bags, onTour, onClose }: { greeting: string; tips: string[]; daily: Daily; next: Hint; bags: Hint; onTour: () => void; onClose: () => void }) {
   const [topic, setTopic] = useState<"next" | "how" | "daily" | "bags" | "tip" | null>(null);
   const [tip, setTip] = useState(0);
   const topics = [
@@ -404,6 +407,11 @@ export function GuideSheet({ greeting, tips, daily, next, bags, onClose }: { gre
           className={`mt-3 w-full ${primaryBtn}`}
         >
           帶我去
+        </button>
+      )}
+      {topic === "how" && (
+        <button onClick={onTour} className={`mt-3 w-full ${primaryBtn}`}>
+          看一次島上導覽
         </button>
       )}
       <div className="mt-3 grid grid-cols-2 gap-2">

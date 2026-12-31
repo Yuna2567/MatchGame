@@ -23,6 +23,8 @@ import { CloseIcon } from "./GameChrome";
 import { FriendsBar, OtherPlayersLayer, WaveBubbles, usePresence } from "./OtherPlayers";
 import type { ColorMode } from "./icons";
 import { CareSheet, DailyList, GuideSheet, HallSheet, StageArt, VisitSheet, type Hint } from "./IslandPlaces";
+import { useEasy } from "../lib/easy";
+import { CinemaSheet, PlacesSheet, TourSheet, WordsSheet } from "./IslandExtras";
 import {
   BubbleTail,
   CORAL,
@@ -83,6 +85,12 @@ import {
   Villagers,
   at,
   buildingView,
+  CINEMA,
+  Cinema,
+  WORD_BOX,
+  WordBox,
+  doorOf,
+  walksAway,
   dayPhase,
   footprints,
   fromView,
@@ -169,12 +177,20 @@ const START = TRUNK[0];
 /** Every building on the map: the six stages, 靜思精舍, then EXTRAS. */
 const SITES: { at: Point; height: number }[] = [...PLACES, ...EXTRAS];
 /** Where to stand to go in: just in front of each building's door. */
-const DOORS: Point[] = SITES.map((p) => ({ x: p.at.x, y: p.at.y + 12 }));
+const DOORS_BY_VIEW: Record<"tall" | "land", Point[]> = {
+  tall: SITES.map((_, i) => doorOf(i, false)),
+  land: SITES.map((_, i) => doorOf(i, true)),
+};
 const SUMMIT = STAGES.length;
 const siteName = (i: number) => (i === SUMMIT ? "靜思精舍" : i >= EXTRA_BASE ? EXTRAS[i - EXTRA_BASE].name : STAGES[i].place);
 
 /** Where to stand to use the 功德箱. */
 const GIVING_SPOT: Point = { x: GIVING.x + 2, y: GIVING.y + 10 };
+/** Where to stand for the cinema and the 靜思語 stand. */
+const CINEMA_SPOT: Point = { x: CINEMA.x, y: CINEMA.y + 14 };
+const WORDS_SPOT: Point = { x: WORD_BOX.x + 4, y: WORD_BOX.y + 11 };
+const CINEMA_TAG: RoleTagStyle = { text: "露天電影院", bg: "var(--tc-navy)", fg: "#ffffff" };
+const WORDS_TAG: RoleTagStyle = { text: "抽靜思語", bg: "var(--isle-tag-eco)", fg: "#ffffff" };
 const GIVE_AMOUNTS = [10, 30, 50, 100];
 
 const BRIDGE_N: Point = { x: 250, y: 566 };
@@ -196,8 +212,8 @@ const byRiver = (p: Point) => Math.abs(p.y - riverY(p.x)) < 15 && Math.hypot(p.x
 
 const BAGS: Point[] = [
   { x: 58, y: 452 },
-  { x: 444, y: 648 },
-  { x: 294, y: 262 },
+  { x: 452, y: 628 },
+  { x: 292, y: 250 },
   { x: 326, y: 194 },
   { x: 206, y: 692 },
 ];
@@ -211,6 +227,8 @@ const LOOK_KEY = "island:look";
 /** Where the player stood, this visit. ("3": the oval island; older spots are on another map.) */
 const POS_KEY = "island:pos3";
 const INTRO_KEY = "island:intro";
+/** Set once the player has seen (or skipped) the tour of the island. */
+const TOUR_KEY = "island:tour";
 const NICK_KEY = "island:nick";
 /** Set once the player has been through 設定角色 (or skipped it). */
 const SETUP_KEY = "island:setup";
@@ -273,7 +291,7 @@ const TALK_NEAR = 38;
 
 type Need = StampId | "bags" | "card" | `quest:${QuestId}`;
 /** Where a walk ends: a building (SITES index), the 功德箱, 阿福, the kite tree, an errand item to pick up, or an islander to talk to. */
-type Stop = number | "giving" | "guide" | "kite-tree" | { pick: string } | { meet: number } | null;
+type Stop = number | "giving" | "guide" | "cinema" | "words" | "kite-tree" | { pick: string } | { meet: number } | null;
 /** What Enter and E would do right here. */
 type Near = { stop: Exclude<Stop, null>; label: string };
 const LITTER_KINDS: QuestThing[] = ["can", "paper", "bottle"];
@@ -777,7 +795,7 @@ const GUIDE_TIPS = [
   "過關拿到的新衣服和配件，在「換衣服」裡可以穿上。",
   "功德箱在碼頭進來的廣場旁邊，可以把福氣點分享出去。",
   "想看誰的福氣點最多，可以打開「排行榜」。",
-  "看不清楚顏色的話，可以到「色彩模式」換一換。",
+  "字太小或顏色看不清楚，可以到「大字色彩」換一換。",
   "幫過的忙，隔天還可以再幫一次。",
   "每個遊戲都有挑戰目標，達到了福氣點會多一些。",
   "藍色名牌的是一起玩的朋友，白色名牌的是島上的人。",
@@ -1179,6 +1197,7 @@ const SeaAround = memo(function SeaAround({ tint, land }: { tint: { fill: string
 // ---------------------------------------------------------------- the island
 
 export default function Island() {
+  const easy = useEasy();
   const savedMode = useStored(() => readColorMode() ?? "normal", "normal") as ColorMode;
   const [pickedMode, setPickedMode] = useState<ColorMode | null>(null);
   const colorMode = pickedMode ?? savedMode;
@@ -1237,6 +1256,7 @@ export default function Island() {
   useEffect(() => {
     landRef.current = land;
   }, [land]);
+  const DOORS = DOORS_BY_VIEW[land ? "land" : "tall"];
   /** Where a map point is drawn, and a transform to stand something there. */
   const seen = (p: Point) => toView(p, land);
   const place = (p: Point) => at(p, land);
@@ -1261,6 +1281,8 @@ export default function Island() {
   /** Points still to walk through, and what to open at the end. */
   const [walk, setWalk] = useState<{ points: Point[]; stop: Stop } | null>(null);
   const [facing, setFacing] = useState<1 | -1>(-1);
+  /** Walking up the screen: the player is seen from behind. */
+  const [away, setAway] = useState(false);
 
   const [muted, setMuted] = useState(false);
   /** The computer side panel can fold to a slim tab, to see more of the map. */
@@ -1280,7 +1302,7 @@ export default function Island() {
   /** Path lanterns that just lit up, to flare once on the map and in the sheet. */
   const [freshLamps, setFreshLamps] = useState<number[]>([]);
   const lastLine = useRef<string | undefined>(undefined);
-  const [sheet, setSheet] = useState<"closet" | "book" | "color" | "card" | "abode" | "board" | "giving" | "guide" | "hall" | "care" | null>(null);
+  const [sheet, setSheet] = useState<"closet" | "book" | "color" | "card" | "abode" | "board" | "giving" | "guide" | "hall" | "care" | "cinema" | "words" | "tour" | "places" | null>(null);
   /** A yes / no question on top of everything else. */
   const [confirm, setConfirm] = useState<{ title: string; body: string; yes: string; run: () => void } | null>(null);
   /** The older person being visited for 陪長輩聊天. */
@@ -1426,7 +1448,16 @@ export default function Island() {
     const id = setTimeout(() => void syncBoard(nick, look, earned).catch(() => {}), 1500);
     return () => clearTimeout(id);
   }, [canRank, nick, look, earned]);
-  const showHint = !introSeen && !hintGone && !setup;
+  // New here: 阿福's tour, once, after the character is set up. 問阿福 opens it again.
+  const tourSeen = useStored(() => readPref(TOUR_KEY) ?? "", "1") === "1";
+  const [tourDone, setTourDone] = useState(false);
+  const tour = sheet === "tour" || (!tourSeen && !tourDone && !setup && toCelebrate.length === 0 && sheet === null);
+  const closeTour = () => {
+    writePref(TOUR_KEY, "1");
+    setTourDone(true);
+    setSheet((x) => (x === "tour" ? null : x));
+  };
+  const showHint = !introSeen && !hintGone && !setup && !tour;
 
   const isUnlocked = useCallback(
     (need: Need | undefined) => {
@@ -1617,7 +1648,7 @@ export default function Island() {
     (end: Point, stop: Stop) => {
       writeSession(POS_KEY, JSON.stringify(end));
       if (stop === null) return;
-      if (stop === "giving" || stop === "guide") return setSheet(stop);
+      if (stop === "giving" || stop === "guide" || stop === "cinema" || stop === "words") return setSheet(stop);
       if (stop === "kite-tree") return shakeRef.current();
       if (typeof stop === "object") {
         if ("pick" in stop) return pickUp(stop.pick);
@@ -1672,6 +1703,7 @@ export default function Island() {
       // Face the way the walk goes on screen (on a computer the map's up is screen right).
       const across = landRef.current ? -dy : dx;
       if (Math.abs(across) > 0.5) setFacing(across > 0 ? 1 : -1);
+      if (dist > 0.5) setAway(walksAway(dx, dy, landRef.current));
       let next: Point;
       if (dist <= stride) {
         next = goal;
@@ -1772,8 +1804,8 @@ export default function Island() {
     [say, getGrid, canStand]
   );
 
-  const goTo = (stop: number | "giving" | "guide" | "kite-tree") => {
-    const spot = stop === "giving" ? GIVING_SPOT : stop === "guide" ? beside(guideAt(land), 15, 5) : stop === "kite-tree" ? beside(KITE_TREE, -14, 12) : DOORS[stop];
+  const goTo = (stop: number | "giving" | "guide" | "cinema" | "words" | "kite-tree") => {
+    const spot = stop === "giving" ? GIVING_SPOT : stop === "cinema" ? CINEMA_SPOT : stop === "words" ? WORDS_SPOT : stop === "guide" ? beside(guideAt(land), 15, 5) : stop === "kite-tree" ? beside(KITE_TREE, 14, 13) : DOORS[stop];
     if (Math.hypot(spot.x - where.x, spot.y - where.y) < 6 && !walk) return arrive(posRef.current, stop);
     walkTo(spot, stop);
   };
@@ -1814,6 +1846,7 @@ export default function Island() {
       // Going diagonally into a wall: slide along it.
       if (dx && dy) tries.push({ x: cur.x + dx * stride, y: cur.y }, { x: cur.x, y: cur.y + dy * stride });
       if (sx) setFacing(sx > 0 ? 1 : -1);
+      setAway(sy < 0 && !sx);
       const next = tries.find(canStand) ?? (canStand(cur) ? null : tries[0]);
       if (next) {
         posRef.current = next;
@@ -2004,7 +2037,7 @@ export default function Island() {
     if (kind === "npc") return goTo("guide");
     if (kind === "building") return goTo(Number(hit!.getAttribute("data-stop")));
     if (kind === "extra") return goTo(EXTRA_BASE + EXTRAS.findIndex((x) => x.id === hit!.getAttribute("data-extra")));
-    if (kind === "giving") return goTo("giving");
+    if (kind === "giving" || kind === "cinema" || kind === "words") return goTo(kind);
     if (kind === "sea" || !onLand(p)) {
       const id = Date.now();
       setRipples((r) => [...r, { ...p, id }]);
@@ -2075,7 +2108,7 @@ export default function Island() {
     }
   };
 
-  const anySheet = setup || !!sheet || prompt !== null || !!offer || !!thanks || !!confirm || visiting !== null || celebrateStage >= 0;
+  const anySheet = setup || tour || !!sheet || prompt !== null || !!offer || !!thanks || !!confirm || visiting !== null || celebrateStage >= 0;
   /** The nearest thing here that Enter or E would act on, if any. */
   const nearest = (p: Point): Near | null => {
     let best: Near | null = null;
@@ -2086,6 +2119,8 @@ export default function Island() {
     };
     DOORS.forEach((d, i) => consider(d, DOOR_REACH, i, `進${siteName(i)}`));
     consider(GIVING_SPOT, DOOR_REACH, "giving", "打開功德箱");
+    consider(CINEMA_SPOT, DOOR_REACH, "cinema", "看影片");
+    consider(WORDS_SPOT, DOOR_REACH, "words", "抽靜思語");
     consider(guideAt(land), TALK_REACH, "guide", "問阿福");
     villagerAt.current.forEach((at, i) => consider(at, TALK_REACH, { meet: i }, `跟${VILLAGERS[i].name}說話`));
     if (quest?.id === "kite" && !quest.got.includes("kite-down")) consider(beside(KITE_TREE, 0, 10), 40, "kite-tree", "搖搖樹");
@@ -2263,6 +2298,10 @@ export default function Island() {
               friends.wave(g);
               say(`你跟大家說：「${g}」`);
             }}
+            others={friends.others}
+            quiet={friends.quiet}
+            onQuiet={friends.toggleQuiet}
+            canType={friends.canType}
           />
           <button
             type="button"
@@ -2308,6 +2347,14 @@ export default function Island() {
             {freshLamps.map((i) => (
               <LanternFlare key={i} index={i} land={land} />
             ))}
+            <g transform={place(CINEMA)}>
+              <Cinema />
+              {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={7} />}
+            </g>
+            <g transform={place(WORD_BOX)}>
+              <WordBox />
+              {tagK > 0 && !anySheet && <RoleTag tag={WORDS_TAG} k={tagK} y={3} />}
+            </g>
             <g transform={place(GIVING)}>
               <GivingBox />
               {tagK > 0 && !anySheet && <RoleTag tag={GIVING_TAG} k={tagK} y={3} />}
@@ -2347,7 +2394,7 @@ export default function Island() {
               {/* A soft coral ring under the feet and a coral 「你」 pill overhead: this one is you. */}
               <ellipse cx="0" cy="0.4" rx="11" ry="3.6" fill="none" style={{ stroke: "var(--tc-coral)" }} strokeWidth={1.6} opacity={0.9} />
               <g transform={`scale(${MAP_CHAR_SCALE})`}>
-                <Avatar look={look} walking={walking} facing={facing} />
+                <Avatar look={look} walking={walking} facing={facing} back={walking && away} />
               </g>
               {tagK > 0 && !anySheet && (
                 <g transform={`translate(0 ${-(MAP_CHAR_H + 3)})`}>
@@ -2606,6 +2653,17 @@ export default function Island() {
                 <span className="block text-xs text-(--hd-text)/60">{x.does}</span>
               </button>
             ))}
+            {(
+              [
+                ["cinema", "露天電影院", "看慈濟的影片"],
+                ["words", "抽靜思語", "靜思堂旁邊"],
+              ] as const
+            ).map(([id, name, does]) => (
+              <button key={id} type="button" onClick={() => goTo(id)} className="min-h-11 rounded-[16px] px-3 py-1.5 text-left leading-tight transition duration-150 hover:bg-white/70 active:translate-y-px">
+                <span className="block text-[15px] text-(--hd-navy)">{name}</span>
+                <span className="block text-xs text-(--hd-text)/60">{does}</span>
+              </button>
+            ))}
           </div>
           <button
             type="button"
@@ -2658,6 +2716,10 @@ export default function Island() {
               friends.wave(g);
               say(`你跟大家說：「${g}」`);
             }}
+            others={friends.others}
+            quiet={friends.quiet}
+            onQuiet={friends.toggleQuiet}
+            canType={friends.canType}
           />
         </section>
 
@@ -2666,7 +2728,7 @@ export default function Island() {
             { label: "換衣服", icon: <ShirtIcon />, onClick: () => setSheet("closet"), on: sheet === "closet" },
             { label: "排行榜", icon: <TrophyIcon className="h-6 w-6" />, onClick: () => setSheet("board"), on: sheet === "board" },
             { label: "問阿福", icon: <TalkIcon />, onClick: () => setSheet("guide"), on: sheet === "guide" },
-            { label: "色彩模式", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
+            { label: "大字色彩", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
           ].map((b) => (
             <button
               key={b.label}
@@ -2693,6 +2755,17 @@ export default function Island() {
         </div>
       )}
 
+      {/* 長輩模式 on a phone: go anywhere from one big button. */}
+      {easy && !anySheet && prompt === null && (
+        <button
+          type="button"
+          onClick={() => setSheet("places")}
+          className="hd-font hd-btn fixed bottom-[calc(6.4rem+env(safe-area-inset-bottom))] left-1/2 z-20 min-h-14 -translate-x-1/2 px-8 text-[20px] whitespace-nowrap shadow-[0_3px_0_rgb(48_60_68/0.18)] lg:hidden"
+        >
+          要去哪裡？
+        </button>
+      )}
+
       {/* Bottom bar. */}
       <nav
         className="hd-paper hd-bar-bottom fixed inset-x-0 bottom-0 z-30 lg:hidden"
@@ -2704,7 +2777,7 @@ export default function Island() {
             { label: "換衣服", icon: <ShirtIcon />, onClick: () => setSheet("closet"), on: sheet === "closet" },
             { label: "排行榜", icon: <TrophyIcon className="h-6 w-6" />, onClick: () => setSheet("board"), on: sheet === "board" },
             { label: "問阿福", icon: <TalkIcon />, onClick: () => setSheet("guide"), on: sheet === "guide" },
-            { label: "色彩模式", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
+            { label: "大字色彩", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
           ].map((b) => (
             <button key={b.label} onClick={b.onClick} className="group flex min-h-12 flex-col items-center justify-center gap-1 py-1">
               <span
@@ -2960,6 +3033,33 @@ export default function Island() {
         />
       )}
 
+      {sheet === "cinema" && <CinemaSheet daily={daily} onPoints={(n) => n > 0 && play(sound.win)} onClose={() => setSheet(null)} />}
+      {sheet === "words" && <WordsSheet daily={daily} play={play} onPoints={(n) => n > 0 && play(sound.win)} onClose={() => setSheet(null)} />}
+      {sheet === "places" && (
+        <PlacesSheet
+          places={[
+            ...STAGES.map((p, i) => ({ id: p.id, name: p.game, what: p.place, go: () => goTo(i) })),
+            { id: "peak", name: "靜思精舍", what: "領通關賀卡", go: () => goTo(6) },
+            { id: "hall", name: "靜思堂", what: "每日好話", go: () => goTo(EXTRA_BASE) },
+            { id: "care", name: "長照據點", what: "陪長輩動一動", go: () => goTo(EXTRA_BASE + 1) },
+            { id: "cinema", name: "露天電影院", what: "看慈濟的影片", go: () => goTo("cinema") },
+            { id: "words", name: "抽靜思語", what: "靜思堂旁邊", go: () => goTo("words") },
+          ]}
+          onGo={() => setSheet(null)}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {tour && (
+        <TourSheet
+          mode={colorMode}
+          onMode={(mode) => {
+            setPickedMode(mode);
+            writePref(COLOR_MODE_KEY, mode);
+          }}
+          onClose={closeTour}
+        />
+      )}
+
       {(setup || sheet === "closet") && nick && (
         <Closet
           key={setup ? "setup" : "closet"}
@@ -3136,6 +3236,7 @@ export default function Island() {
               ? { text: missingBags.length === 1 ? `最後一個福袋，好像在${bagArea(missingBags[0])}。` : `還有 ${missingBags.length} 個沒找到，聽說${bagArea(missingBags[0])}有一個。` }
               : { text: `${BAG_COUNT} 個福袋都找到了，真厲害！` }
           }
+          onTour={() => setSheet("tour")}
           onClose={() => setSheet(null)}
         />
       )}

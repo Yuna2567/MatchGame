@@ -7,6 +7,7 @@ import { COLOR_MODES, ColorModeContext, ICONS, TILE_DEFS, TileFace, type ColorMo
 import LeaderboardModal from "./LeaderboardModal";
 import PrivacyModal from "./PrivacyModal";
 import QuizModal from "./QuizModal";
+import { QUESTION_KEY, RewardButtons, RewardedVideoModal, type RewardMethod } from "./Revive";
 import RankBadge from "./RankBadge";
 import RegisterModal from "./RegisterModal";
 import ShareModal from "./ShareModal";
@@ -78,7 +79,6 @@ function BulbIcon({ className }: { className?: string }) {
 }
 
 const TUTORIAL_KEY = "matchgame:tutorial-done";
-const QUESTION_KEY = "matchgame:next-question";
 
 interface Tile {
   uid: string;
@@ -111,27 +111,6 @@ const STORAGE_OVERFLOW_PEEK_PX = 8;
 type PowerType = "undo" | "shuffle" | "storage" | "hint";
 const POWER_NAMES: Record<PowerType, string> = { undo: "回上一步", shuffle: "洗牌", storage: "保管", hint: "提示" };
 type RewardTarget = PowerType | "revive";
-type RewardMethod = "video" | "quiz";
-// Pulled from the user's YouTube playlist (youtube.com/playlist?list=PLL0R6F8StDbo);
-// one is picked at random each time the reward modal opens.
-const REWARD_VIDEO_IDS = [
-  "nBT7hCa4oHQ", "uZ7uow0TMq8", "dWcMER-b7Vc", "Xt7oKRZ9Ycg", "1HGMWIIRlPk",
-  "411GBGtv6Ww", "DZl_hIX6qu8", "NieQaYoWvOw", "Yo1JNEi9okQ", "RvYXde0YXXk",
-  "3jBsGZDZ8jc", "I4D19G2RzD4", "s6yIRga9IDI", "urhDiwtSKFo", "phNJP83dO3o",
-  "t0Px7pjIsT8", "b7WRSTAd464", "6pBsYGBmC5o", "1RFDo6Cz_zk", "XI7N1CbS6UI",
-  "l8lXVfUxkjE", "QEhyThpgKYQ", "hnqJ2lYY0xE", "5ZaKyCnDfxk", "YtoVj4xZDsM",
-  "NtvXZGuGIyM", "UjJw2nN_5iU", "2N2aCTsQCyI", "MiLlA_suj_I", "GiNlS328ldo",
-  "HlIMeNuBSeY", "8EksH0RuG2A", "xvUd1zwt5QU", "WVOBZKIFuag", "FnMqmZghXOU",
-  "Vx6aGmQ5rG0", "1gl8AiMOqaw", "jYa3dOevrzQ", "geptEqxyc2I", "pf3rp9cPOhY",
-  "Pc2bYazD80I", "DzIzvGvfbU0", "m49TjGRPNYg", "L4_Q2H0pLaM", "rZ8qpDTD428",
-  "S1FRdezGpJ4", "D93hN1VNCto", "Knwuc_wXQyg", "ROA4d5KcStM", "Qcfok2Ikhfk",
-  "SOT_z2kVJjk", "i9fKDKrerBQ", "5lwDpkdiRLo", "sEpVBrN0JiM", "xP-Lrs4jboI",
-  "etyTbitMT8E", "xvn5OLx9C14", "IRBNZHgoiqk", "ZTK_N2JmIBo", "NSdO1yD1fQg",
-  "v1W2fJfaK_4", "nRFJZFpum9Y", "U1D4IRNKQEU", "jIdqfrr6gNI", "Xzgk4K84dWI",
-  "FE6LwV2FUZA", "GVVXqTCydDg", "aXVpHBdPeWI", "g9uePjly6Z0", "i4b-poRkV9g",
-  "pwUE7zC5nro", "xe8s0HIk75E", "tXjJW_Y00gs", "yroKoK_NHFU", "eDwZJ8DNO_g",
-  "akC0DDSCsMc", "KxjL7Z-Vx9c", "2ffzmm2ikFs", "L35ZyO4aS2g",
-];
 // Taken in turn, moving on only when a reward is actually claimed.
 const REWARD_VIDEO_WAITS = [5, 10, 15];
 const FULL_USES = { undo: START_USES, shuffle: START_USES, storage: START_USES, hint: START_USES };
@@ -165,8 +144,8 @@ function levelShape(level: number) {
   // Only layer count — stack thickness — grows with the level.
   const cols0 = BOARD_COLS_CAP;
   const rows0 = BOARD_ROWS_CAP;
-  const layers = Math.min(LAYERS_CAP, 2 + (level - 1));
-  return { cols0, rows0, layers: Math.max(2, layers) };
+  const layers = Math.min(LAYERS_CAP, 3 + (level - 1));
+  return { cols0, rows0, layers: Math.max(3, layers) };
 }
 
 // Grows an irregular, organic blob of up to `count` cells inside a cols x rows
@@ -281,7 +260,7 @@ function generatePositions(cols0: number, rows0: number, layers: number, level: 
     // up some other way at the start too — early levels fill much less of
     // the fixed board (fewer tiles, easier), climbing to the denser range
     // used today by around level 10, where it levels off.
-    const rampT = Math.min(1, (level - 1) / 9);
+    const rampT = Math.min(1, (level + 1) / 11);
     const baseMin = 0.55 + rampT * 0.33;
     const baseMax = 0.75 + rampT * 0.25;
     const upperMin = 0.15 + rampT * 0.15;
@@ -352,7 +331,7 @@ function generateLevelBoard(level: number): { tiles: BoardTile[]; shape: BoardSh
   const allPositions = generatePositions(cols0, rows0, layers, level);
   const totalSlots = allPositions.length;
   const maxTypes = TILE_DEFS.length;
-  const desiredTypes = Math.min(maxTypes, 5 + Math.floor((level - 1) / 2));
+  const desiredTypes = Math.min(maxTypes, 7 + Math.floor((level - 1) / 2));
 
   let numTypes = desiredTypes;
   let perType = 0;
@@ -930,7 +909,6 @@ export default function MatchGame() {
                 muted={muted}
                 onToggleMute={() => setMuted((m) => !m)}
                 onColorMode={() => setShowColorMode(true)}
-                colorTour={tourClass("display")}
                 extra={
                   <BarIcon label="玩法" onClick={() => setShowHelp(true)}>
                     <QuestionIcon className="h-5 w-5" />
@@ -1459,22 +1437,6 @@ function ResultModal({
   );
 }
 
-function RewardButtons({ onChoose }: { onChoose: (method: RewardMethod) => void }) {
-  return (
-    <div className="grid grid-cols-2 gap-2.5">
-      {([["video", "看影片"], ["quiz", "回答問題"]] as const).map(([method, label]) => (
-        <button
-          key={method}
-          onClick={() => onChoose(method)}
-          className="tc-btn-2 py-3 text-base"
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function RewardChoiceModal({
   title,
   onChoose,
@@ -1496,62 +1458,6 @@ function RewardChoiceModal({
         <p className="mt-1.5 mb-4 text-sm text-(--g-text)">選一種方式就能獲得</p>
         <RewardButtons onChoose={onChoose} />
         <button onClick={onClose} className="mt-4 w-full text-sm text-(--g-muted) hover:text-(--g-text)">
-          取消
-        </button>
-    </Dialog>
-  );
-}
-
-function RewardedVideoModal({
-  message,
-  waitSeconds,
-  onComplete,
-  onClose,
-}: {
-  message: string;
-  waitSeconds: number;
-  onComplete: () => void;
-  onClose: () => void;
-}) {
-  // Picked once when the modal opens (not on every re-render from the countdown).
-  const [videoId] = useState(() => REWARD_VIDEO_IDS[Math.floor(Math.random() * REWARD_VIDEO_IDS.length)]);
-  const [secondsLeft, setSecondsLeft] = useState(waitSeconds);
-
-  useEffect(() => {
-    if (secondsLeft <= 0) return;
-    const t = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [secondsLeft]);
-
-  const canSkip = secondsLeft <= 0;
-
-  return (
-    <Dialog
-      onClose={onClose}
-      backdropClose={false}
-      label="獎勵影片"
-      outerClass="z-50 bg-[#303c44]/70 p-4"
-      closeLabel="取消"
-      className="w-full max-w-xs rounded-[28px] bg-(--g-card) p-4 pt-12 text-center"
-    >
-        <p className="mb-2 text-sm text-(--g-text)">{message}</p>
-        <div className="mx-auto aspect-[9/16] w-full max-w-[220px] overflow-hidden rounded-xl bg-black">
-          <iframe
-            className="h-full w-full"
-            src={`https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1`}
-            title="獎勵影片"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-        <button
-          onClick={() => canSkip && onComplete()}
-          disabled={!canSkip}
-          className="tc-btn mt-4 w-full py-2.5 text-sm"
-        >
-          {canSkip ? "跳過並領取獎勵" : `請稍候 ${secondsLeft} 秒…`}
-        </button>
-        <button onClick={onClose} className="mt-2 w-full text-xs text-(--g-muted) hover:text-(--g-text)">
           取消
         </button>
     </Dialog>

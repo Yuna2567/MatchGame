@@ -1,6 +1,6 @@
 import { parseLook } from "../../components/Avatar";
 import { GREETINGS, ISLAND_CAP, MAX_SHOWN, goneAfter, type Greeting, type Player } from "../../lib/presence";
-import { isGoodName } from "../../lib/names";
+import { isGoodChat, isGoodName } from "../../lib/names";
 
 // Each phone posts where its player is every beat and gets the people on its
 // own island back.
@@ -14,6 +14,8 @@ import { isGoodName } from "../../lib/names";
 const MAP_W = 500;
 const MAP_H = 1000;
 const KEY = "island:presence";
+/** Set ISLAND_CHAT=off on the server to close typed chat at once; greetings stay. */
+const CHAT_ON = process.env.ISLAND_CHAT !== "off";
 /** Most people on all islands together; newcomers past this see an empty island. */
 const MAX_PLAYERS = 200;
 
@@ -110,6 +112,8 @@ export async function POST(request: Request) {
   if (x === null || y === null) return fail(400, "bad position");
   const wave = GREETINGS.includes(body.wave as Greeting) ? (body.wave as Greeting) : undefined;
 
+  const say = CHAT_ON && isGoodChat(body.say) ? body.say : undefined;
+
   try {
     const now = Date.now();
     const everyone = await store.all();
@@ -125,14 +129,15 @@ export async function POST(request: Request) {
     const others = here.filter((p) => p.id !== id && p.room === room);
     // The client slows down on the same rule (total === 0), so allow it a longer silence.
     const slow = others.length === 0;
-    await store.put({ id, nick: body.nick, look: parseLook(JSON.stringify(body.look ?? null)), x, y, wave, room, at: now, slow });
+    await store.put({ id, nick: body.nick, look: parseLook(JSON.stringify(body.look ?? null)), x, y, wave, say, room, at: now, slow });
 
     // Nearest players first, so the ones on screen are the ones drawn.
     others.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     return Response.json({
-      others: others.slice(0, MAX_SHOWN).map(({ id, nick, look, x, y, wave }) => ({ id, nick, look, x, y, wave })),
+      others: others.slice(0, MAX_SHOWN).map(({ id, nick, look, x, y, wave, say }) => ({ id, nick, look, x, y, wave, say })),
       total: others.length,
       room,
+      chat: CHAT_ON,
       everyone: here.length + (me ? 0 : 1),
       // Which list this server uses, to check the setup (no secrets).
       shared: store !== memoryStore,

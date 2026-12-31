@@ -10,6 +10,8 @@ import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, Pause
 import StampEarned from "./StampEarned";
 import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
+import { roundSeconds, useEasy } from "../lib/easy";
+import { REVIVE_SECONDS, ReviveBox } from "./Revive";
 import { Kbd, KeyRow, NUMBER_KEYS, ignoreGameKey } from "./KeyHint";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
 import { RELIEF_GOAL_BOXES, earnStamp } from "../lib/island";
@@ -51,6 +53,7 @@ type Phase = "open" | "closing" | "shipping";
 const noSubscribe = () => () => {};
 
 export default function ReliefGame() {
+  const seconds = roundSeconds(ROUND_SECONDS, useEasy());
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(
@@ -77,6 +80,8 @@ export default function ReliefGame() {
   const [stampOpen, setStampOpen] = useState(false);
   /** 福氣點 from the last round; `id` changes so an early-quit note shows again. */
   const [gained, setGained] = useState({ n: 0, id: 0, quit: false });
+  /** Score already paid for in this round, when 復活 carries it on. */
+  const paidRef = useRef(0);
 
   const [slip, setSlip] = useState<SlipLine[]>([]);
   const [request, setRequest] = useState<BoxRequest | null>(null);
@@ -122,7 +127,9 @@ export default function ReliefGame() {
     } else {
       setNewBest(false);
     }
-    setGained((g) => ({ n: earnRoundPoints("relief", boxes), id: g.id + 1, quit: false }));
+    const points = earnRoundPoints("relief", boxes, { paid: paidRef.current });
+    paidRef.current = boxes;
+    setGained((g) => ({ n: points, id: g.id + 1, quit: false }));
     setScreen("over");
   }, [play, score, boxes]);
   // The clock calls the latest finish(), which knows the final count.
@@ -177,6 +184,7 @@ export default function ReliefGame() {
   };
 
   const start = () => {
+    paidRef.current = 0;
     clearTimers();
     const req = pickRequest(null);
     setRequest(req);
@@ -194,7 +202,7 @@ export default function ReliefGame() {
     setScore(0);
     setShake(null);
     setNote(null);
-    msLeftRef.current = ROUND_SECONDS * 1000;
+    msLeftRef.current = seconds * 1000;
     setMsLeft(msLeftRef.current);
     setNewBest(false);
     setNewStamp(false);
@@ -204,12 +212,25 @@ export default function ReliefGame() {
     setScreen("playing");
   };
 
+  // 復活: the same round goes on with a little more time.
+  const revive = () => {
+    msLeftRef.current = REVIVE_SECONDS * 1000;
+    setMsLeft(msLeftRef.current);
+    setRush(null);
+    setShake(null);
+    setNote(null);
+    setNewBest(false);
+    play(sound.click);
+    setScreen("playing");
+  };
+
   const quit = () => {
     clearTimers();
     setRush(null);
     setStampOpen(false);
     setPaused(false);
-    setGained((g) => ({ n: earnRoundPoints("relief", boxes, { quit: true }), id: g.id + 1, quit: true }));
+    const points = earnRoundPoints("relief", boxes, { quit: true, paid: paidRef.current });
+    setGained((g) => ({ n: points, id: g.id + 1, quit: true }));
     setScreen("start");
   };
 
@@ -375,7 +396,7 @@ export default function ReliefGame() {
         <Sparkle className="absolute top-7 right-10 h-3.5 w-3.5 lg:-top-1 lg:right-11 lg:h-4 lg:w-4" />
         <h1 className="tc-title mt-5 text-center text-4xl lg:mt-0 lg:text-6xl">物資打包</h1>
         <Wavy className="mx-auto mt-2 block h-3 w-40 lg:w-56" />
-        <p className="mt-3 text-center text-base lg:text-lg"><Mark>照著清單</Mark>打包慈濟的賑災物資，{ROUND_SECONDS} 秒能裝幾箱？</p>
+        <p className="mt-3 text-center text-base lg:text-lg"><Mark>照著清單</Mark>打包慈濟的賑災物資，{seconds} 秒能裝幾箱？</p>
         {best > 0 && <p className="rf-muted mt-1 text-center text-sm">最高分 <span className="tc-num text-base">{best}</span></p>}
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始打包
@@ -432,7 +453,8 @@ export default function ReliefGame() {
         ) : (
           best > 0 && <p className="rf-muted mt-2 text-sm">最高分 {best}</p>
         )}
-        <button data-enter onClick={start} className="tc-btn mt-6 min-h-12 w-full py-3 text-lg">
+        <ReviveBox what={`再玩 ${REVIVE_SECONDS} 秒`} onRevive={revive} />
+        <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
         <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
@@ -497,8 +519,9 @@ export default function ReliefGame() {
         </section>
 
         <div className="grid flex-1 grid-cols-[1.12fr_1fr] gap-2 lg:grid-cols-2 lg:gap-5">
-          <section aria-label="清單" className="rf-note rf-sketch-alt p-3 lg:px-5 lg:py-4">
-            <ul className="flex h-full flex-col justify-center gap-1.5 lg:gap-1.5">
+          <section aria-label="清單" className="rf-note rf-sketch-alt flex flex-col p-3 lg:px-5 lg:py-4">
+            <p className="mb-1 text-sm font-bold lg:text-lg">照這張清單裝箱</p>
+            <ul className="flex flex-1 flex-col justify-center gap-1.5 lg:gap-1.5">
               {slip.map((l) => {
                 const done = l.have >= l.need;
                 return (
@@ -573,7 +596,7 @@ export default function ReliefGame() {
     />,
     <TimeBar
       msLeft={msLeft}
-      total={ROUND_SECONDS * 1000}
+      total={seconds * 1000}
       track={(share, low) => (
         <div className="rf-timer rf-sketch h-3.5 flex-1 overflow-hidden">
           <div className={`rf-timer-fill h-full ${low ? "rf-low" : ""}`} style={{ width: `${share * 100}%` }} />

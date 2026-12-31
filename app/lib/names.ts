@@ -137,3 +137,40 @@ export function nameProblem(raw: string): string | null {
 }
 
 export const isGoodName = (text: unknown): text is string => typeof text === "string" && text === tidyName(text) && nameProblem(text) === null;
+
+// ---------------------------------------------------------------- 打字聊天
+
+export const CHAT_MAX = 12;
+/** Trimmed, but full-width punctuation stays as typed. */
+export const tidyChat = (text: string) => text.trim().replace(/\s+/g, " ");
+/** Ordinary sentences the name rules would trip over. */
+const CHAT_FINE = ["三小時", "愛心", "謝謝特別", "撿垃圾", "垃圾分類", "垃圾桶", "丟垃圾"];
+/** Asking for contact details or money, impersonating, and picking on people. */
+const CHAT_NO: RegExp[] = [
+  /[加家佳咖][我個一]?[賴赖]|賴[我你]|私訊|私聊|微信|電話|手機號|地址|住哪|住址|密碼|帳號|身分證|幾歲|約[你我會]|見面|照片/u,
+  /賺錢|投資|借錢|借我|匯款|轉帳|貸款|中獎|領獎|領錢|股票|博弈|賭|[騙詐]|點數卡/u,
+  /官方|客服|管理員|工作人員|主辦/u,
+  /醜|胖子|肥|笨|蠢|閉嘴|滾開|噁心|討厭|去旁邊|沒人要|滾$|爛/u,
+  /神棍|邪教|斂財|假慈悲|選舉|政黨|投票給/u,
+];
+
+/**
+ * Why a typed line can't be sent, in words for the player; null when it is
+ * fine. Only Chinese characters and plain punctuation: without digits, Latin
+ * letters or Bopomofo there is no way to pass on numbers, links or accounts,
+ * and far fewer ways to spell around the word lists. No list catches
+ * everything, so readers can also stop seeing a person's words.
+ */
+export function chatProblem(raw: string): string | null {
+  const text = tidyChat(raw);
+  if (!text) return "先打幾個字吧";
+  if ([...text].length > CHAT_MAX) return `最多 ${CHAT_MAX} 個字`;
+  if (!/^[\p{Script=Han}，。！？、～,.!?~ ]+$/u.test(text)) return "只能打中文字，不能有數字和英文";
+  if (!/\p{Script=Han}/u.test(text)) return "先打幾個字吧";
+  let t = plain(text);
+  for (const word of CHAT_FINE) t = t.replaceAll(word, "");
+  if (hasBadWord(t) || CHAT_NO.some((p) => p.test(t))) return "換句話說說看";
+  if (/[零〇一二三四五六七八九十百壹貳參肆伍陸柒捌玖兩]{4,}/u.test(t)) return "請不要放電話或其他號碼";
+  return null;
+}
+export const isGoodChat = (text: unknown): text is string => typeof text === "string" && text === tidyChat(text) && chatProblem(text) === null;

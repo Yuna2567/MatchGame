@@ -11,6 +11,8 @@ export interface Player {
   y: number;
   /** A preset greeting the player just sent, if any. */
   wave?: Greeting;
+  /** A short line the player typed (checked by names.ts); gone after a few seconds and kept nowhere. */
+  say?: string;
   /** Which copy of the island this player is on (1, 2, 3…). */
   room: number;
   /** When the server last heard from this player (ms). */
@@ -19,7 +21,7 @@ export interface Player {
   slow?: boolean;
 }
 
-/** Preset words only (no free chat), grouped for the picker. */
+/** Preset words, grouped for the picker. */
 export const GREETING_GROUPS = [
   { name: "打招呼", items: ["你好", "新年快樂", "再見"] },
   { name: "感謝", items: ["感恩", "謝謝你", "辛苦了"] },

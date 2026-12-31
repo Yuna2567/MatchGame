@@ -259,18 +259,25 @@
     color: var(--tc-line);
   }
 
-  /* 喜氣對對碰 tiles: white, a flat coral-pink band underneath for depth. */
+  /* 喜氣對對碰 tiles: every tile keeps its own edge line and lower band, so
+     stacked ones, covered or not, still read as separate blocks. */
   .tc-tile {
     background: #ffffff;
-    box-shadow: 0 3px 0 color-mix(in srgb, var(--tc-line) 70%, #ffffff);
+    box-shadow:
+      inset 0 0 0 1.5px var(--tc-line),
+      0 4px 0 var(--tc-line);
   }
   .tc-tile-off {
-    background: color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 12%);
-    box-shadow: 0 3px 0 color-mix(in srgb, var(--tc-pink-card), var(--tc-coral) 24%);
+    background: color-mix(in srgb, var(--tc-pink-card), #ffffff 12%);
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--tc-line), var(--tc-coral) 22%),
+      0 4px 0 color-mix(in srgb, var(--tc-line), var(--tc-coral) 22%);
   }
   @media (hover: hover) {
     button.tc-tile:not(:disabled):hover {
-      box-shadow: 0 5px 0 var(--tc-line);
+      box-shadow:
+        inset 0 0 0 1.5px var(--tc-line),
+        0 6px 0 var(--tc-line);
     }
   }
 }

@@ -120,9 +120,11 @@ export function roundPoints(game: StampId, score: number, quit = false): number 
  * Saves the points for a round and returns them (0 when nothing was done).
  * `score` is the game's main count (see FULL_AT); pass quit: true when the
  * player left part way. e.g. earnRoundPoints("blocks", lines).
+ * A round carried on by 復活 passes `paid`, the score already paid for, and
+ * only gets the difference.
  */
-export function earnRoundPoints(game: StampId, score: number, opts: { quit?: boolean } = {}): number {
-  const n = earnPoints(roundPoints(game, score, opts.quit));
+export function earnRoundPoints(game: StampId, score: number, opts: { quit?: boolean; paid?: number } = {}): number {
+  const n = earnPoints(Math.max(0, roundPoints(game, score, opts.quit) - roundPoints(game, opts.paid ?? 0)));
   // A finished round may also tick off one of today's three small goals.
   return n + (opts.quit || !(score > 0) ? 0 : markDaily("game"));
 }

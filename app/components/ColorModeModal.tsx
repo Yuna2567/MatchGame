@@ -2,6 +2,7 @@
 
 import { Dialog } from "./GameChrome";
 import type { ReactNode } from "react";
+import { EasySwitch } from "./EasyMode";
 import { COLOR_MODES, ColorModeContext, TileFace, type ColorMode, type TileType } from "./icons";
 
 const PREVIEW_TILES: TileType[] = ["bamboo_tube", "praying_hands", "lotus_flower", "coin", "lotus_leaf"];
@@ -26,8 +27,9 @@ export default function ColorModeModal({
       className="hd-sheet max-h-[85vh] w-full max-w-sm overflow-y-auto px-5 pt-5 pb-5 text-left text-(--tc-text)"
     >
         <h2 id="color-mode-title" className="hd-pill mb-5 ml-0.5 text-[22px]">
-          色彩模式
+          大字和色彩
         </h2>
+        <EasySwitch className="mb-3" />
         <div className="space-y-3">
           {COLOR_MODES.map((option) => {
             const selected = option.id === mode;

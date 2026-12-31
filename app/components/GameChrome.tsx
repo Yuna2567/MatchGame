@@ -147,19 +147,16 @@ export function BarIcons({
   onToggleMute,
   onColorMode,
   extra,
-  colorTour,
 }: {
   muted: boolean;
   onToggleMute: () => void;
   onColorMode: () => void;
   extra?: ReactNode;
-  /** Extra classes for the colour button (the 對對碰 tutorial lifts it). */
-  colorTour?: string;
 }) {
   return (
     <>
       {extra}
-      <BarIcon label="色弱色盲模式" onClick={onColorMode} data-tour="display" className={colorTour}>
+      <BarIcon label="色弱色盲模式" onClick={onColorMode}>
         <EyeIcon className="h-5 w-5" />
       </BarIcon>
       <BarIcon label={muted ? "開啟音效" : "關閉音效"} onClick={onToggleMute}>

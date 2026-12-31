@@ -44,6 +44,9 @@ export interface Daily {
   word?: boolean;
   /** Rounds of 健康操 finished today. */
   care?: number;
+  /** Today's first 靜思語 and first film have given their points. */
+  jingsi?: boolean;
+  film?: boolean;
 }
 
 export function parseDaily(text: string | null): Daily {
@@ -116,4 +119,14 @@ export function finishCare(): number {
   const n = now.care ?? 0;
   writePref(KEY, JSON.stringify({ ...now, care: n + 1 }));
   return (n >= CARE_MAX ? 0 : earnPoints(n ? CARE_AGAIN_POINTS : CARE_POINTS)) + markDaily("care");
+}
+
+/** The day's first 靜思語 drawn, or first film watched, brings a few 福氣點; after that it is just for pleasure. */
+export const JINGSI_POINTS = 5;
+export const FILM_POINTS = 10;
+export function takeFirst(what: "jingsi" | "film"): number {
+  const now = parseDaily(readDailyText());
+  if (now[what]) return 0;
+  writePref(KEY, JSON.stringify({ ...now, [what]: true }));
+  return earnPoints(what === "film" ? FILM_POINTS : JINGSI_POINTS);
 }

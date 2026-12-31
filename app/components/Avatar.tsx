@@ -15,6 +15,7 @@ export type OutfitId =
   | "festive"
   | "volunteer"
   | "vest"
+  | "sailor"
   | "tee"
   | "sport"
   | "tang"
@@ -102,11 +103,15 @@ export const OUTFITS: Outfit[] = [
   // The periwinkle polo the young volunteers wear in tzuchi.org.tw「認識慈濟-青年篇」.
   { id: "youth", name: "青年志工", top: "#8286de", sleeve: "#8286de", pants: "#f9f9f9" },
   { id: "suit", name: "西裝", top: "#2b3f58", sleeve: "#2b3f58", pants: "#2b3f58" },
-  { id: "vest", name: "環保背心", top: "#ffffff", sleeve: "#ffffff", pants: "#c6a993", vest: "#78ad62" },
+  // At the recycling stations: a grey shirt, dark trousers and a navy apron
+  // (photos in 人醫心傳 266). In the kitchen: 藍天白雲 under a grey apron with a
+  // white head wrap. Children: the navy sailor suit of 大愛幼兒園.
+  { id: "vest", name: "環保志工", top: "#9aa2a9", sleeve: "#9aa2a9", pants: "#38485c", vest: "#34506f" },
+  { id: "sailor", name: "幼兒園制服", top: "#2f4468", sleeve: "#2f4468", pants: "#2f4468" },
   { id: "tee", name: "休閒 T 恤", top: "#f5d48a", sleeve: "#f5d48a", pants: "#3f6ba3" },
   { id: "sport", name: "運動服", top: "#86b9dc", sleeve: "#86b9dc", pants: "#86b9dc", trim: "#ffffff" },
   { id: "tang", name: "福氣唐裝", top: "#bd5658", sleeve: "#bd5658", pants: "#303c44", trim: "#f5d48a" },
-  { id: "apron", name: "香積圍裙", top: "#fffff3", sleeve: "#fffff3", pants: "#8a98a6", vest: "#e8c77a" },
+  { id: "apron", name: "香積圍裙", top: "#3b5679", sleeve: "#3b5679", pants: "#f9f9f9", vest: "#7d8894" },
   { id: "sweater", name: "暖暖毛衣", top: "#e9b48c", sleeve: "#e9b48c", pants: "#5d7083", trim: "#fffff3" },
   { id: "overalls", name: "背帶褲", top: "#fbe3b4", sleeve: "#fbe3b4", pants: "#5f8bb8", vest: "#5f8bb8" },
   { id: "raincoat", name: "小雨衣", top: "#f2cf6b", sleeve: "#f2cf6b", pants: "#3f6ba3" },
@@ -174,7 +179,7 @@ export const ACCESSORIES: { id: AccessoryId; name: string; price?: number }[] = 
   { id: "scarf", name: "紅圍巾" },
   { id: "fu", name: "福字春聯" },
   { id: "redpacket", name: "紅包袋", price: 40 },
-  { id: "chefhat", name: "廚師帽", price: 60 },
+  { id: "chefhat", name: "香積頭巾", price: 60 },
   { id: "drum", name: "小鼓", price: 80 },
   { id: "lionhat", name: "獅子帽", price: 100 },
   { id: "cap", name: "棒球帽" },
@@ -522,7 +527,99 @@ function Leg({ side, color, skinny, stripe, dark = skinny }: { side: 1 | -1; col
   );
 }
 
-export function Avatar({ look, walking = false, facing = 1, hug = false }: { look: Look; walking?: boolean; facing?: 1 | -1; /** Arms folded across the chest. */ hug?: boolean }) {
+/** What shows on the back of an outfit: belts, a vest, crossed straps, apron ties. */
+function OutfitBack({ id, top, vest, hemBand }: { id: OutfitId; top: string; vest?: string; hemBand: (c: string) => ReactNode }) {
+  if (POLOS.includes(id))
+    return (
+      <>
+        <F d="M-4.6 -36.8Q0 -34.6 4.6 -36.8L4.9 -34.6Q0 -32.6 -4.9 -34.6Z" c={WHITE} />
+        <F d="M-9.45 -22.8Q0 -21.6 9.45 -22.8L9.5 -21Q0 -19.8 -9.5 -21Z" c={INK} />
+      </>
+    );
+  if (id === "overalls") return <S d="M-5.4 -36L4.6 -21.4M5.4 -36L-4.6 -21.4" c="#5e8bb8" w={1.7} />;
+  if (id === "apron" || id === "vest") {
+    const tie = vest ?? top;
+    return (
+      <>
+        <F d="M-4.6 -36.8Q0 -34.6 4.6 -36.8L4.9 -34.6Q0 -32.6 -4.9 -34.6Z" c={id === "vest" ? shade(top) : WHITE} />
+        <S d="M-5 -35.4L4.4 -24.4M5 -35.4L-4.4 -24.4" c={tie} w={1.3} />
+        <S d="M-9.4 -24.6Q0 -23.4 9.4 -24.6" c={tie} w={1.5} />
+        <S d="M0 -24q-4 -3.4 -4.2 -0.4t4.2 0.4q4 -3.4 4.2 -0.4t-4.2 0.4l-1.8 4.4M0 -24l1.8 4.4" c={shade(tie, 0.8)} w={0.9} />
+      </>
+    );
+  }
+  if (id === "sailor")
+    return (
+      <>
+        <F d="M-7 -36.4H7L7.6 -28.4Q0 -27.4 -7.6 -28.4Z" c={WHITE} />
+        <S d="M-6 -35.4L-6.4 -29.7Q0 -28.9 6.4 -29.7L6 -35.4" c={top} w={0.6} />
+      </>
+    );
+  if (id === "coat") return <F d="M-9.6 -25.2Q0 -24 9.6 -25.2L9.6 -23.6Q0 -22.4 -9.6 -23.6Z" c={shade(top, 0.78)} />;
+  if (id === "bear")
+    return (
+      <>
+        {hemBand(shade(top))}
+        <Dot x={0} y={-19.6} r={2.4} c={shade(top, 0.86)} />
+      </>
+    );
+  if (id === "sport" || id === "festive") return hemBand(WHITE);
+  return null;
+}
+
+/** The hair from behind: the crown combed down over the nape, and whatever is tied up. */
+function BackHair({ hair, color, skin, hat, hood, ownHood, top }: { hair: HairId; color: string; skin: string; hat: boolean; hood: boolean; ownHood: "bear" | "raincoat" | null; top: string }) {
+  const dark = shade(color, 0.86);
+  const nape = `${CROWN}Q10.8 7.4 7 9.4Q0 11 -7 9.4Q-10.8 7.4 -11 3Z`;
+  if (ownHood) return <F d={oval(0, -0.4, 12.9, 12.4)} c={top} />;
+  if (hood && !hat) return <F d={nape} c={color} />;
+  const boy = BOY_HAIRS.includes(hair);
+  return (
+    <>
+      {boy ? (
+        <F d="M-10.4 2C-11.8 -8 -6.6 -12.6 0 -12.6S11.8 -8 10.4 2Q9.4 6.6 5.4 7.8Q0 8.8 -5.4 7.8Q-9.4 6.6 -10.4 2Z" c={hair === "buzz" ? mix(color, skin, 0.07) : color} />
+      ) : hair === "long" ? (
+        <F d="M-11.2 0C-12.8 -8.6 -7 -12.9 0 -12.9S12.8 -8.6 11.2 0C12 8 12 13 13 18.4Q9.4 20.4 6 19.2Q0 21.2 -6 19.2Q-9.4 20.4 -13 18.4C-12 13 -12 8 -11.2 0Z" c={color} />
+      ) : hair === "bob" ? (
+        <F d="M-11.2 0C-12.8 -8.6 -7 -12.9 0 -12.9S12.8 -8.6 11.2 0Q13.4 6 11.6 9.6Q0 12.4 -11.6 9.6Q-13.4 6 -11.2 0Z" c={color} />
+      ) : (
+        <F d={nape} c={color} />
+      )}
+      {hair === "curly" &&
+        [[-8.6, -4], [-5, -9.6], [0, -11.2], [5, -9.6], [8.6, -4], [-10, 2.4], [10, 2.4], [-7.4, 8], [-2.6, 9.6], [2.6, 9.6], [7.4, 8]]
+          .filter(([, y]) => !hat || y > -5)
+          .map(([x, y]) => <F key={`${x},${y}`} d={oval(x, y, 3.4, 3.2)} c={color} />)}
+      {hair === "ponytail" && (
+        <>
+          <F d="M-3.2 -3.4C-5.4 3 -4.6 9 -1.6 14.6Q0 16.4 1.6 14.6C4.6 9 5.4 3 3.2 -3.4Z" c={dark} />
+          <F d={oval(0, -3.6, 3.2, 1.7)} c={SCRUNCHIE} />
+        </>
+      )}
+      {hair === "bun" && (
+        <>
+          {/* The low bun, with its blue bow tied under it. */}
+          <F d="M-0.6 9Q-5.2 8 -5.8 11.2Q-5.4 13.4 -0.6 11.4ZM0.6 9Q5.2 8 5.8 11.2Q5.4 13.4 0.6 11.4Z" c={SCRUNCHIE} />
+          <S d="M-0.8 11L-2.4 15.4M0.8 11L2.4 15.4" c={SCRUNCHIE} w={1.5} />
+          <F d={oval(0, 5.2, 5.6, 5)} c={dark} />
+          <F d={oval(0, 4.7, 5, 4.5)} c={mix(color, "#ffffff", 0.07)} />
+        </>
+      )}
+      {(hair === "twintails" || hair === "braids") && <S d="M0 -12.4V8.8" c={mix(color, "#ffffff", 0.16)} w={0.5} />}
+      {hair === "twintails" && [-1, 1].map((k) => <Dot key={k} x={k * 10.2} y={hat ? 1 : -3.4} r={1.9} c={CORAL} />)}
+      {hair === "braids" &&
+        [-1, 1].map((k) => (
+          <g key={k}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <F key={i} d={oval(k * 7.6, 7 + i * 2.6, 2.5 - i * 0.2, 1.9)} c={i % 2 ? dark : color} />
+            ))}
+            <F d={box(k * 7.6 - 1.6, 18.6, 3.2, 1.5, 0.7)} c={SCRUNCHIE} />
+          </g>
+        ))}
+    </>
+  );
+}
+
+export function Avatar({ look, walking = false, facing = 1, hug = false, back = false }: { look: Look; walking?: boolean; facing?: 1 | -1; /** Arms folded across the chest. */ hug?: boolean; /** Seen from behind, walking away up the screen. */ back?: boolean }) {
   const outfit = OUTFITS.find((o) => o.id === look.outfit) ?? OUTFITS[0];
   const hair = current(look.hairColor) as string;
   const skin = current(look.skin) as string;
@@ -554,8 +651,12 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
   const scarf = has("scarf") && (
       <>
         <F d="M-6.4 -38.4Q0 -35.4 6.4 -38.4L6.8 -35Q0 -32 -6.8 -35Z" c={RED} />
-        <F d="M1.8 -35H5.4L5.9 -27.4Q4.2 -27 2.4 -27.6Z" c={shade(RED)} />
-        <F d="M2.2 -29.4H5.8V-28.6H2.2Z" c="#fbe3b4" />
+        {!back && (
+          <>
+            <F d="M1.8 -35H5.4L5.9 -27.4Q4.2 -27 2.4 -27.6Z" c={shade(RED)} />
+            <F d="M2.2 -29.4H5.8V-28.6H2.2Z" c="#fbe3b4" />
+          </>
+        )}
       </>
   );
   const boy = BOY_HAIRS.includes(look.hair);
@@ -569,7 +670,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
       <ellipse cx="0" cy="0.2" rx="10.5" ry="2.2" fill="rgb(48 60 68 / 0.14)" />
       <g transform={`scale(${facing} 1)`}>
         {/* Things behind the body. */}
-        {has("backpack") && (
+        {has("backpack") && !back && (
           <>
             <F d={box(-15, -34.6, 9.6, 14.6, 3)} c="#dd8a6a" />
             <F d={box(-15, -34.6, 3, 14.6, 1.6)} c={shade("#dd8a6a")} />
@@ -608,16 +709,16 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
               <F d="M-7.4 2H7.4V10H-7.4Z" c={hairBack} />
             </>
           )}
-          {look.hair === "ponytail" && !hood && (
+          {look.hair === "ponytail" && !hood && !back && (
             // A plump, bouncy tail tied high; under a hat it is tied lower, below the brim.
-            <g transform={hat ? "translate(1 5.4)" : undefined}>
+            <g transform={hat ? "translate(-1 5.4) scale(-1 1)" : "scale(-1 1)"}>
               <F d="M7.4 -9.2C13.4 -13 18.6 -7.6 17.4 -0.6C16.8 3.4 17.6 5.6 19 7.4C14.6 8.6 11 6.4 10.8 1.6C10.7 -2.4 9.8 -5 7.4 -9.2Z" c={hair} />
               <F d="M15.4 -8.6C18.2 -6 17.9 -3.4 17.4 -0.6C16.8 3.4 17.6 5.6 19 7.4Q16.6 8 14.6 7.2C15.6 3.4 14.8 0.4 15.6 -2.8Q16.2 -6 15.4 -8.6Z" c={hairBack} />
             </g>
           )}
-          {look.hair === "bun" && !hood && (
+          {look.hair === "bun" && !hood && !back && (
             // The sisters' low bun at the nape, with its blue ribbon above.
-            <g transform={hat ? "translate(0 1)" : undefined}>
+            <g transform={hat ? "translate(0 1) scale(-1 1)" : "scale(-1 1)"}>
               <F d={oval(12, 5, 4.2, 4)} c={hair} />
               <F d="M15.8 3.4C16.6 7 14.2 9.4 11 8.8C13.6 8.2 15.4 6.2 15.8 3.4Z" c={hairBack} />
               <F d="M10 -4.6Q11.6 -6.4 12.8 -4.4Q14 -3 13.4 -1.2Q15.4 0.4 14.8 2Q12.6 2.8 10 1.4Z" c={SCRUNCHIE} />
@@ -692,7 +793,17 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
           </>
         )}
 
+        {!back && (
+          <>
         {/* Outfit details. */}
+        {id === "sailor" && (
+          <>
+            <F d="M-6.6 -36.4Q-8.4 -35.6 -8.2 -33L0 -26.2L8.2 -33Q8.4 -35.6 6.6 -36.4L0 -29.6Z" c={WHITE} />
+            <S d="M-6.9 -33.4L0 -27.7L6.9 -33.4" c={outfit.top} w={0.6} />
+            <F d="M-1.7 -28.4h3.4l1 4.6l-2.7 -1.5l-2.7 1.5z" c={shade(outfit.top, 0.8)} />
+          </>
+        )}
+        {(id === "apron" || id === "vest") && <F d="M-4.6 -36.9L-0.3 -33.6L-3.2 -31.9L-6 -35.3ZM4.6 -36.9L0.3 -33.6L3.2 -31.9L6 -35.3Z" c={id === "vest" ? shade(outfit.top, 0.86) : WHITE} />}
         {POLOS.includes(id) && (
           <>
             <F d="M-0.2 -34.4V-30.6H0.2V-34.4Z" c={topShade} />
@@ -754,15 +865,6 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
             <F d="M-7.4 -31.2H-4.6V-30.4H-7.4Z" c={WHITE} />
           </>
         )}
-        {id === "vest" && (
-          <>
-            {crew(WHITE_SHADE)}
-            <F d="M-3.6 -36.6Q-8.4 -36.5 -9.4 -33.4L-9 -21.2Q-5 -20.6 -2.1 -20.6L-2.1 -31Z" c={outfit.vest ?? top} />
-            <F d="M3.6 -36.6Q8.4 -36.5 9.4 -33.4L9 -21.2Q5 -20.6 2.1 -20.6L2.1 -31Z" c={shade(outfit.vest ?? top, 0.9)} />
-            <F d="M-9.1 -24.4H-2.1V-23.4H-9.1ZM2.1 -24.4H9.1V-23.4H2.1Z" c={WHITE} />
-            <F d={box(-6.6, -30.4, 3.2, 2.2, 0.5)} c={WHITE} />
-          </>
-        )}
         {id === "sport" && (
           <>
             <F d={box(-3.4, -37.2, 6.8, 2.4, 1)} c={topShade} />
@@ -779,12 +881,12 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
             ))}
           </>
         )}
-        {id === "apron" && (
+        {(id === "apron" || id === "vest") && (
           <>
-            {crew(WHITE_SHADE)}
-            <S d="M-4.2 -32L-2.8 -36M4.2 -32L2.8 -36" c={outfit.vest ?? GOLD} w={1} />
-            <F d="M-4.8 -32.2Q0 -32.6 4.8 -32.2L5.6 -27Q8.4 -25.8 8.2 -21.6L7.8 -15.6Q0 -14.4 -7.8 -15.6L-8.2 -21.6Q-8.4 -25.8 -5.6 -27Z" c={outfit.vest ?? top} />
-            <F d={box(-2.7, -23.6, 5.4, 3.6, 0.8)} c={shade(outfit.vest ?? top, 0.9)} />
+            <S d="M-4.4 -31.6L-4.2 -35.6M4.4 -31.6L4.2 -35.6" c={outfit.vest ?? top} w={1.3} />
+            <F d="M-4.9 -31.8Q0 -32.2 4.9 -31.8L5.7 -27Q8.6 -25.8 8.4 -21.6L8 -14.2Q0 -13 -8 -14.2L-8.4 -21.6Q-8.6 -25.8 -5.7 -27Z" c={outfit.vest ?? top} />
+            <F d={box(-3.4, -22.6, 6.8, 4, 0.8)} c={shade(outfit.vest ?? top, 0.88)} />
+            <F d={oval(0, -28.4, 1.5, 1.2)} c={WHITE} />
           </>
         )}
         {id === "sweater" && (
@@ -915,24 +1017,27 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
             {hemBand(topShade)}
           </>
         )}
-
+          </>
+        )}
+        {back && <OutfitBack id={id} top={top} vest={outfit.vest} hemBand={hemBand} />}
 
         {/* Worn over the clothes. */}
-        {has("backpack") && [-1, 1].map((s) => <S key={s} d={`M${s * 4.8} -35.6Q${s * 5.6} -30 ${s * 5.4} -25`} c="#b9694c" w={1.3} />)}
-        {has("medal") && (
+        {!back && has("backpack") && [-1, 1].map((s) => <S key={s} d={`M${s * 4.8} -35.6Q${s * 5.6} -30 ${s * 5.4} -25`} c="#b9694c" w={1.3} />)}
+        {!back && has("medal") && (
           <>
             <S d="M-3.4 -35.6L0 -29.2L3.4 -35.6" c={SCRUNCHIE} w={1.4} />
             <F d={oval(0, -27.4, 2.6, 2.6)} c={GOLD} />
             <path d="M0 -28.9l0.5 1 1.1 0.1-0.8 0.7 0.3 1.1-1.1-0.6-1.1 0.6 0.3-1.1-0.8-0.7 1.1-0.1z" fill="#f6dd9a" />
           </>
         )}
+        {back && has("medal") && <S d="M-3.6 -35.2Q0 -33.6 3.6 -35.2" c={SCRUNCHIE} w={1.4} />}
         {has("ecobag") && (
-          <>
+          <g transform={back ? "scale(-1 1)" : undefined}>
             <S d="M-5.6 -35.6C-1 -31 4 -26 8.4 -21.8" c="#5f9a5c" w={1.1} />
             <F d="M6.4 -22.6h7.4q0.8 0 0.7 0.8l-0.9 8.2q-0.2 1.2-1.4 1.2h-4.6q-1.2 0-1.4-1.2l-0.9-8.2q-0.1-0.8 0.7-0.8z" c="#8fbf78" />
             <F d="M12.2 -22.6h1.6q0.8 0 0.7 0.8l-0.9 8.2q-0.2 1.2-1.4 1.2h-1z" c={shade("#8fbf78")} />
             <S d="M8.4 -18l1.4 1.4 2.4-2.8" c={WHITE} w={0.8} />
-          </>
+          </g>
         )}
         {!hood && scarf}
         {hug && <HugArms sleeve={outfit.sleeve} skin={skin} long={long} elbow={dress} />}
@@ -946,6 +1051,12 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
             </g>
           ))}
           <F d={FACE_D} c={skin} />
+          {back ? (
+            <BackHair hair={look.hair} color={hair} skin={skin} hat={hat} hood={hood} ownHood={ownHood ? (id === "bear" ? "bear" : "raincoat") : null} top={top} />
+          ) : (
+            <>
+              {/* While walking the face turns a little to where it is going. */}
+              <g transform={walking ? "translate(1.7 0)" : undefined}>
           {/* Eyes, blush, nose and a tiny smile. */}
           {[-1, 1].map((s) => (
             <g key={s}>
@@ -972,6 +1083,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
               <path d="M-1.35 1.1q1.35-0.7 2.7 0M-6.25 1l-3.2-0.8M6.25 1l3.2-0.8" />
             </g>
           )}
+              </g>
 
           {/* Hair in front. */}
           {look.hair === "bob" ? (
@@ -1022,7 +1134,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
                 c={s === 1 ? hairShade : hair}
               />
             ))}
-          {look.hair === "ponytail" && !hat && !hood && <Scrunchie x={8.8} y={-7.2} />}
+          {look.hair === "ponytail" && !hat && !hood && <Scrunchie x={-8.8} y={-7.2} />}
           {look.hair === "twintails" &&
             !ownHood &&
             [-1, 1].map((s) => (
@@ -1069,6 +1181,8 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
               )}
             </>
           )}
+            </>
+          )}
 
           {/* Hats: each sits down on the head, its lower edge just above the brows. */}
           {has("strawhat") && (
@@ -1098,26 +1212,28 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
           )}
           {has("chefhat") && (
             <>
-              <F d="M-10.4 -5L-10.9 -11.4H10.9L10.4 -5Z" c={WHITE} />
-              <F d={oval(-6.8, -12.8, 5.2, 4.6)} c={WHITE} />
-              <F d={oval(6.8, -12.8, 5.2, 4.6)} c="#ececec" />
-              <F d="M7.6 -5L8.2 -11.6H10.9L10.4 -5Z" c="#ececec" />
-              <F d={oval(0, -15, 6.2, 5.4)} c={WHITE} />
-              <S d="M-6.2 -5.8V-10.4M-2.1 -5.4V-11.2M2.1 -5.4V-11.2M6.2 -5.8V-10.4" c={WHITE_SHADE} w={0.55} />
-              {wrap(10.8, -6.4, -2.2, 0.9, "#ebebeb")}
-              <F d="M7.6 -5.8Q9.6 -6 10.8 -6.4L10.6 -2.2Q9.2 -1.8 7.6 -1.6Z" c={WHITE_SHADE} />
+              {/* The kitchen's cloth wrap: snug over the hair, gathered and tied at the back. */}
+              <F d={dome(11, -3.6, 11.6, -15.6)} c={WHITE} />
+              <F d={domeShade(11, -3.6, 11.6, -15.6, 0.74, 2.4)} c="#e6e6e6" />
+              <S d="M-6.6 -11.6Q-2 -13.4 1.4 -8M-1 -14Q5 -12 6.4 -7.4" c={WHITE_SHADE} w={0.55} />
+              {wrap(11, -5, -2.4, 0.9, "#ececec")}
+              {back && <F d="M-0.6 -3Q-4.6 -5.6 -5 -2.4Q-4.4 0 -0.6 -1.6L-2.6 4H-0.4L0 -0.6L0.4 4H2.6L0.6 -1.6Q4.4 0 5 -2.4Q4.6 -5.6 0.6 -3Z" c={WHITE_SHADE} />}
             </>
           )}
           {has("cap") && (
             <>
               <F d={dome(10.9, -4.6, 11.5, -17.8)} c={SCRUNCHIE} />
-              <F d="M-5.6 -5.2C-6.6 -11 -4 -14.4 0 -14.5C4 -14.4 6.6 -11 5.6 -5.2Z" c={WHITE} />
+              {!back && <F d="M-5.6 -5.2C-6.6 -11 -4 -14.4 0 -14.5C4 -14.4 6.6 -11 5.6 -5.2Z" c={WHITE} />}
               <F d={domeShade(10.9, -4.6, 11.5, -17.8, 0.74, 2.6)} c={shade(SCRUNCHIE)} />
               <Dot x={0} y={-14.6} r={0.9} c={shade(SCRUNCHIE)} />
+              {!back && (
+                <>
               {/* A small coral heart on the front, then the bill. */}
               <F d="M0 -7.4C-3.6 -9.8 -2 -12 0 -10.5C2 -12 3.6 -9.8 0 -7.4Z" c={CORAL} />
               <F d="M-10.6 -5.4Q0 -7.6 10.6 -5.4Q13 -2 9.6 -1.5Q0 -3 -9.6 -1.5Q-13 -2 -10.6 -5.4Z" c={SCRUNCHIE} />
               <F d="M-11.7 -2.6Q0 -4.6 11.7 -2.6Q11.4 -1.6 9.6 -1.5Q0 -3 -9.6 -1.5Q-11.4 -1.6 -11.7 -2.6Z" c={shade(SCRUNCHIE)} />
+                </>
+              )}
             </>
           )}
           {has("bucket") && (
@@ -1172,9 +1288,9 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
               <F d={dome(11, -4, 11.7, -17.4)} c="#98a5b3" />
               <F d={domeShade(11, -4, 11.7, -17.4, 0.72, 3)} c="#8b98a7" />
               {/* A sleepy cat face, then the ribbed cuff. */}
-              <S d="M-5 -9.2q1.2 1.1 2.4 0M2.6 -9.2q1.2 1.1 2.4 0" c={INK} w={0.65} />
-              <F d="M-0.8 -8.4H0.8L0 -7.5Z" c={MOUTH} />
-              <S d="M-8.8 -8.4l2 0.3M8.8 -8.4l-2 0.3" c={WHITE} w={0.5} />
+              {!back && <S d="M-5 -9.2q1.2 1.1 2.4 0M2.6 -9.2q1.2 1.1 2.4 0" c={INK} w={0.65} />}
+              {!back && <F d="M-0.8 -8.4H0.8L0 -7.5Z" c={MOUTH} />}
+              {!back && <S d="M-8.8 -8.4l2 0.3M8.8 -8.4l-2 0.3" c={WHITE} w={0.5} />}
               {wrap(11.5, -6.2, -2.2, 0.9, CREAM)}
               {[-8.1, -5.4, -2.7, 0, 2.7, 5.4, 8.1].map((x) => {
                 const k = 0.9 * (1 - (x / 11.5) ** 2);
@@ -1218,6 +1334,8 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
               ))}
               <F d="M-11.4 -1.2C-12.2 -18 12.2 -18 11.4 -1.2Z" c={LION} />
               <F d="M6 -14.2C10.6 -12.2 11.9 -7.2 11.4 -1.2H8.8C9.4 -6.4 8.6 -11 6 -14.2Z" c={shade(LION, 0.9)} />
+              {!back && (
+                <>
               {/* The lion's face on the forehead: big eyes under gold brows, and its horn. */}
               {[-1, 1].map((s) => (
                 <g key={s}>
@@ -1227,6 +1345,8 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
                 </g>
               ))}
               <F d="M-1.5 -12.6L0 -16.4L1.5 -12.6Q0 -11.8 -1.5 -12.6Z" c={GOLD} />
+                </>
+              )}
               {/* A fringe of fur along the brow. */}
               <F d="M-11.4 -3.2Q0 -1.8 11.4 -3.2V-1.2H-11.4Z" c={GOLD} />
               {[-9.2, -6.1, -3.05, 0, 3.05, 6.1, 9.2].map((x) => (
@@ -1259,7 +1379,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
             </>
           )}
           {/* Hair pieces: under a hat the clip moves down to the hair by the temple. */}
-          {has("flower") && (
+          {!back && has("flower") && (
             <g transform="translate(-7 -7.4)">
               {[0, 72, 144, 216, 288].map((a) => (
                 <Dot key={a} x={n2(Math.cos((a * Math.PI) / 180) * 1.9)} y={n2(Math.sin((a * Math.PI) / 180) * 1.9)} r={1.6} c="#ee9aa3" />
@@ -1267,7 +1387,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
               <Dot x={0} y={0} r={1.1} c={GOLD} />
             </g>
           )}
-          {has("hairclip") && (
+          {!back && has("hairclip") && (
             <g transform={hat ? "translate(3.6 6.2) rotate(-62 6 -6.4) scale(0.8)" : "rotate(-24 6 -6.4)"}>
               <F d={box(3.4, -7.3, 5.6, 1.8, 0.9)} c={GOLD} />
               <Dot x={4.4} y={-6.4} r={1.15} c="#ee9aa3" />
@@ -1277,6 +1397,14 @@ export function Avatar({ look, walking = false, facing = 1, hug = false }: { loo
 
         {/* Over a hood, or the hood would hide it. */}
         {hood && scarf}
+        {back && has("backpack") && (
+          <>
+            <F d={box(-7.6, -36, 15.2, 15.6, 3.4)} c="#dd8a6a" />
+            <F d="M4.2 -36h0.6q2.8 0.2 2.8 3.4v8.8q0 3.2 -2.8 3.4h-0.6z" c={shade("#dd8a6a")} />
+            <F d={box(-5.4, -28.4, 10.8, 6, 1.6)} c="#efb193" />
+            <S d="M-2 -36q2 -2.4 4 0" c="#b9694c" w={1} />
+          </>
+        )}
 
         {/* Things held: the first in the right hand at about (10.5, -21.4), a second in the left. */}
         {held.map((item, i) => (

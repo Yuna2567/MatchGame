@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CloseButton } from "./GameChrome";
 import { TileFace } from "./icons";
 
-export type TourTarget = "board" | "tray" | "powers" | "display";
+export type TourTarget = "board" | "tray" | "powers";
 
 const STEPS: { target: TourTarget | null; title: string; body: string; demo?: boolean }[] = [
   { target: null, title: "歡迎來到喜氣對對碰", body: "把盤面上的方塊全部消除，就能過關！破 5 關就有銅級。花 30 秒認識玩法吧。" },
@@ -13,9 +13,8 @@ const STEPS: { target: TourTarget | null; title: string; body: string; demo?: bo
   {
     target: "powers",
     title: "卡住時用道具",
-    body: "回上一步：把剛剛點的方塊放回去。洗牌：重排盤面圖案。保管：把收集欄最前面的方塊先移開。提示：告訴你該點哪裡。每關各 3 次，用完可看影片或回答問題補充。",
+    body: "回上一步：把剛剛點的方塊放回去。洗牌：重排盤面圖案。保管：把收集欄最前面的方塊先移開。提示：告訴你該點哪裡。每關各 3 次，用完可看影片或回答問題補充。想重看教學，請點上面的「？」。",
   },
-  { target: "display", title: "看不清楚顏色？", body: "點這裡可切換色弱、色盲友善模式。想重看教學，請點「？」。" },
 ];
 
 export default function Tutorial({

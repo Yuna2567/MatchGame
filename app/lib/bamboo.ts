@@ -318,6 +318,19 @@ export function step(w: World, dt: number, tubeX: number, random: () => number =
   };
 }
 
+/** The same round with its last `seconds` to play again, starting from an empty sky. */
+export const revived = (w: World, seconds: number): World => ({
+  ...w,
+  t: ROUND_SECONDS - seconds,
+  drops: [],
+  pops: [],
+  effects: [],
+  banner: null,
+  spawnIn: 0.4,
+  combo: 0,
+  lastCall: false,
+});
+
 export const isOver = (w: World) => w.t >= ROUND_SECONDS;
 
 /** 0..1 progress of a pop, for fading it out. */

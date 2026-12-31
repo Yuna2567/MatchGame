@@ -161,25 +161,37 @@ function pathX(line: Point[], y: number): number {
 
 /** The main path, winding from the dock over the bridge to 靜思精舍's gate, then short paths to each door. */
 export const TRUNK: Point[] = bend([
-  [250, 952], [250, 895], [266, 850], [258, 800], [232, 760], [230, 722], [246, 665], [250, 612], [250, 590], [250, 566], [268, 526], [266, 490], [238, 446], [236, 404], [250, 362], [250, 334],
+  [250, 952], [250, 895], [270, 852], [250, 806], [224, 764], [222, 712], [248, 660], [250, 612], [250, 590], [250, 566], [280, 524], [272, 484], [228, 444], [228, 402], [250, 362], [250, 334],
 ]);
 export const SUMMIT_PATH: Point[] = bend([[250, 334], [252, 316], [266, 286], [236, 238], [250, 190], [250, 152]]);
-/** Short paths from the main path to each door, south to north, west then east. */
-export const BRANCHES: Point[][] = [
-  bend([[262, 866], [212, 878], [160, 862]]),
-  bend([[262, 866], [306, 850], [345, 862]]),
-  bend([[230, 722], [180, 740], [130, 727]]),
-  bend([[230, 722], [282, 714], [328, 733], [370, 727]]),
-  bend([[268, 512], [200, 528], [130, 512]]),
-  bend([[268, 512], [322, 526], [370, 512]]),
-  bend([[250, 362], [188, 378], [130, 362]]),
-  bend([[250, 362], [312, 376], [370, 362]]),
+/** On a phone: a winding path to each door, some coming round from the far side. */
+const BRANCHES: Point[][] = [
+  bend([[252, 808], [214, 838], [160, 854], [124, 824]]), // 大愛屋
+  bend([[270, 860], [306, 880], [344, 868]]), // 物資倉庫
+  bend([[222, 712], [190, 738], [150, 734], [138, 708]]), // 環保站
+  bend([[222, 712], [270, 706], [303, 724], [312, 758], [342, 776], [372, 754]]), // 香積廚房
+  bend([[280, 512], [214, 540], [156, 554], [104, 546], [124, 520]]), // 長照據點
+  bend([[280, 512], [322, 532], [382, 528], [404, 510], [368, 498]]), // 竹林小屋
+  bend([[250, 362], [206, 392], [150, 388], [138, 350]]), // 靜思堂
+  bend([[250, 362], [302, 370], [350, 362], [372, 334]]), // 靜思書軒
 ];
+/** The computer view's own paths, in view units: the island lies on its side there, so doors are reached from other ways. */
+const LAND_BRANCHES: Point[][] = [
+  [[238, 226], [234, 202], [222, 188], [204, 184]], // 大愛屋, from the right
+  [[262, 398], [246, 414], [218, 412], [196, 396]], // 物資倉庫, from the right
+  [[288, 222], [264, 190], [278, 158], [312, 142]], // 環保站, from the left
+  [[288, 222], [284, 300], [264, 350], [264, 404], [292, 436], [334, 432]], // 香積廚房, from the left
+  [[546, 236], [548, 204], [524, 182], [486, 174]], // 長照據點, from the right
+  [[488, 278], [470, 330], [474, 396], [504, 438], [548, 432]], // 竹林小屋, from the left
+  [[638, 250], [604, 214], [614, 174], [656, 152]], // 靜思堂, from the left
+  [[748, 252], [784, 300], [784, 356], [756, 404], [704, 404]], // 靜思書軒, round from the right
+].map((line) => bend(line as [number, number][]).map((p) => fromView(p, true)));
+const branches = (land: boolean) => (land ? LAND_BRANCHES : BRANCHES);
 /** Little paved squares where the paths meet: [x, y, radius]. */
 const PLAZAS: [number, number, number][] = [
   [250, 895, 30],
-  [230, 722, 17],
-  [268, 512, 17],
+  [222, 712, 17],
+  [280, 512, 17],
   [250, 362, 27],
 ];
 export const GATE: Point = { x: 250, y: 332 };
@@ -593,47 +605,51 @@ function BookHouse() {
   );
 }
 
-/** 大愛屋: two small white homes side by side with bright roofs and verandas, and a stack of building blocks. */
+/**
+ * 大愛屋, after 大愛村 of 1999: single-storey homes built two and two, cream
+ * panel walls, a low pale green roof, a window for every room, and red-brick
+ * paving with young trees in front.
+ */
 function LoveHomes() {
-  const block = (x: number, y: number, k: number) => (
-    <g key={`${x},${y}`}>
-      <rect x={x} y={y} width="7" height="7" rx="1" style={{ fill: `var(--piece-${k})` }} />
-      <path d={`M${x + 4.4} ${y}h2.6v7h-2.6z`} {...SHADE} />
-    </g>
-  );
-  const home = (x: number, roof: string, door: string) => (
-    <g transform={`translate(${x} 0)`}>
-      <path d="M-17 0v-3h34v3z" {...F("stone-dark")} />
-      <path d="M-15 -3v-17L0 -31L15 -20V-3z" {...F("wall")} />
-      <path d="M8 -3v-22.8L15 -20V-3z" {...SHADE} opacity={0.5} />
-      {/* A heart in the gable. */}
-      <g transform="translate(0 -22.6) scale(0.46)">
-        <path d="M0 6.4C-11 -0.6 -5.6 -8.4 0 -3.4C5.6 -8.4 11 -0.6 0 6.4Z" {...F("coral")} />
-      </g>
-      <path d="M-20 -17.6L0 -35.6L20 -17.6l-3 2.6L0 -30.4L-17 -15z" {...F(roof)} />
-      <path d="M0 -35.6L20 -17.6l-3 2.6L0 -30.4z" {...SHADE} />
-      <Win x={3.4} y={-15.4} w={8} h={7.4} />
-      <g transform="translate(0 -3)">
-        <Door x={-11} w={9} h={13.6} fill={door} />
-      </g>
-      {/* The step and a flower box. */}
-      <path d="M-12.4 1v-2h12v2z" {...F("stone")} />
-      <circle cx="4.8" cy="-6.6" r="1.1" {...F("coral")} />
-      <circle cx="7.4" cy="-6.9" r="1.1" {...F("yellow")} />
-      <circle cx="10" cy="-6.6" r="1.1" {...F("coral")} />
+  const pair = (
+    <g>
+      <path d="M-34 0v-2h68v2z" {...F("stone-dark")} />
+      <path d="M-32 -2v-19L0 -31L32 -21V-2z" {...F("home-wall")} />
+      <path d="M-24 -21v19M-8 -26v24M8 -26v24M24 -21v19" {...S("home-seam", 0.7)} />
+      <path d="M0 -31v29" {...S("home-seam", 1.2)} />
+      <path d="M-37 -19.4L0 -33.8L37 -19.4V-16.2L0 -30.2L-37 -16.2z" {...F("home-roof")} />
+      <path d="M0 -33.8L37 -19.4V-16.2L0 -30.2z" {...F("home-roof-dark")} />
+      <path d="M-3 -24.4h6v3h-6z" {...F("home-seam")} />
+      {[-1, 1].map((k) => (
+        <g key={k} transform={`scale(${k} 1)`}>
+          {/* Each home: a door by the shared wall under a small porch, and two windows. */}
+          <path d="M3 -2v-13h7.4v13z" {...F("door-grey")} />
+          <path d="M4.4 -13.4h4.6v4.4h-4.6z" {...F("window")} />
+          <circle cx="9" cy="-6.6" r="0.7" {...F("post")} />
+          <path d="M1.4 -17.4h10.8l1.2 2.4h-12z" {...F("home-roof-dark")} />
+          <Win x={13} y={-14.4} w={7} h={6.6} />
+          <Win x={22.6} y={-14.4} w={6.6} h={6.6} />
+        </g>
+      ))}
     </g>
   );
   return (
     <g>
-      <Shadow rx={46} cx={0} />
-      {home(-16, "coral", "blue")}
-      {home(21, "blue", "door")}
-      {/* The blocks of 福氣方塊, waiting to be built with. */}
-      <g transform="translate(-43 0)">
-        <ellipse cx="0.6" cy="0.4" rx="8.6" ry="1.4" {...GROUND} />
-        {[block(-7.4, -7, 1), block(-0.2, -7, 3), block(-3.8, -14, 2)]}
+      <Shadow rx={44} cx={0} />
+      {/* A second pair behind, so it reads as a village. */}
+      <g transform="translate(14 -9) scale(0.84)">{pair}</g>
+      <g transform="translate(-9 0)">{pair}</g>
+      {/* Red-brick paving with grass between. */}
+      <path d="M-46 0h74l3 3.6h-80z" {...F("brick")} />
+      <path d="M-45 1.8h75M-36 0l-1 1.8M-24 0l-0.6 1.8M-12 0l-0.3 1.8M0 0v1.8M12 0l0.4 1.8M24 0l0.8 1.8M-31 1.8l-1 1.8M-18 1.8l-0.5 1.8M-6 1.8v1.8M6 1.8l0.2 1.8M18 1.8l0.6 1.8" {...S("path", 0.6)} />
+      {/* A young tree with its stake. */}
+      <g transform="translate(38 1)">
+        <ellipse cx="0.6" cy="0.4" rx="6" ry="1.3" {...GROUND} />
+        <path d="M-0.8 0v-13h1.6v13z" {...F("trunk")} />
+        <path d="M3 0v-9" {...S("wood-dark", 0.9)} />
+        <circle cx="0" cy="-16" r="6.4" {...F("tree")} />
+        <circle cx="-2" cy="-18" r="2.6" {...F("leaf-light")} />
       </g>
-      <Pot x={43} c="coral" />
     </g>
   );
 }
@@ -721,46 +737,79 @@ function BambooHut() {
   );
 }
 
-/** 香積廚房: a cottage with a long pink roof, a chimney and a striped awning over the window. */
+/**
+ * 香積廚房, after the foundation's 行動廚房: a white frame open to the front, its
+ * lid lifted as a canopy; steel worktops with a steamer cabinet, a wide wok
+ * over the fire, a soup pot and gas rice cookers, and the gas bottle outside.
+ */
 function Kitchen() {
+  const cooker = (x: number, y: number) => (
+    <g key={`${x},${y}`} transform={`translate(${x} ${y})`}>
+      <path d="M-5.6 0v-5.4h11.2v5.4z" {...F("white")} />
+      <path d="M2.6 0v-5.4h3v5.4z" {...SHADE} />
+      <path d="M-6.4 -5.2v-1.6h12.8v1.6z" {...F("stone-dark")} />
+      <path d="M-5 -6.8q5 -2.8 10 0z" {...F("white")} />
+      <path d="M-1.2 -8.6h2.4v1h-2.4z" {...F("ink")} />
+      <path d="M-4.6 0h9.2v1.6h-9.2z" {...F("post")} />
+      <circle cx="0" cy="-2.2" r="0.8" {...F("coral")} />
+    </g>
+  );
   return (
     <g>
-      <Shadow rx={44} />
-      {/* Chimney behind the roof. */}
-      <path d="M-20 -40v-20h8v20z" {...F("stone-dark")} />
-      <path d="M-21 -57.6v-3h10v3z" {...F("roof-dark")} />
-      {/* Walls. */}
-      <path d="M-30 0v-30h52v30z" {...F("wall")} />
-      <path d="M-30 -30h52v4h-52z" {...F("wall-shade")} />
-      <path d="M-30 0v-2.4h52v2.4z" {...F("stone-dark")} />
-      {/* Roof: the long front slope with rows of shingles, the end in the darker tone. */}
-      <path d="M-36 -28H28L22 -49H-30z" {...F("pink")} />
-      <path d="M28 -28L22 -49h-4.6L23 -28z" {...F("pink-dark")} />
-      <path d={`${wavy(-33.4, 25, -33.6, 4.4, 1.4)}${wavy(-32, 23.6, -38.6, 4.4, 1.4)}${wavy(-30.8, 22.2, -43.6, 4.4, 1.4)}`} {...S("pink-dark", 1.2)} />
-      <path d="M-36 -28h64v2.6h-64z" {...F("pink-dark")} />
-      {/* Window with a striped awning. */}
-      <Win x={-25} y={-20} w={14} h={10} />
-      <path d="M-27 -23.4h18l-1.4 4.4h-15.2z" {...F("coral")} />
-      <path d="M-23.4 -23.4h2.4v4.4h-2.6zM-17.2 -23.4h2.4l0.2 4.4h-2.6z" fill={WHITE} />
-      <Door x={-6} w={12} h={19} />
-      <circle cx="14" cy="-17" r="4" {...F("yellow")} />
-      <circle cx="14" cy="-17" r="2.7" {...F("window")} />
-      {/* The big pot on a little stove. */}
-      <g transform="translate(-39 0)">
-        <ellipse cx="0.6" cy="0.4" rx="8" ry="1.4" {...GROUND} />
-        <path d="M-6.6 0c-1-5 0-9 1-10h11.2c1 1 2 5 1 10z" {...F("navy")} />
-        <path d="M2 -10h3.6c1 1 2 5 1 10h-4.6z" {...SHADE} />
-        <rect x="-7.6" y="-11.6" width="15.2" height="2.4" rx="1" {...F("stone-dark")} />
-        <rect x="-1.4" y="-13.8" width="2.8" height="2.4" rx="1" {...F("stone-dark")} />
+      <Shadow rx={46} cx={0} />
+      {/* Back wall inside, with a hood over the fire. */}
+      <path d="M-38 -3v-39h76v39z" {...F("kitchen-back")} />
+      <path d="M-15 -42h28l-4 7h-20z" {...F("steel-dark")} />
+      {/* Steam cabinet, its door a tall window onto the trays. */}
+      <path d="M-35 -3v-29h16v29z" {...F("steel")} />
+      <path d="M-33 -28.6h11v16.4h-11z" {...F("steel-dark")} />
+      <path d="M-32.2 -25.8h9.4M-32.2 -22.4h9.4M-32.2 -19h9.4M-32.2 -15.6h9.4" stroke={WHITE} strokeWidth={1.3} strokeLinecap="round" />
+      <path d="M-20.4 -23v6" {...S("post", 1)} />
+      {/* The stove and its wok, a wooden spatula in it. */}
+      <path d="M-17 -3v-11h34v11z" {...F("steel")} />
+      <path d="M-15 -11.4h13v6h-13z" {...F("steel-dark")} />
+      <path d="M-12.4 -6.4q1.4 -3.4 2 -0.8q1.4 -4.4 2.6 0q1 -2.8 2 0.8z" {...F("coral")} />
+      <path d="M-4 -18.4L5 -31" {...S("wood-dark", 1.7)} />
+      <path d="M-17.6 -19h20.2q-2 6 -10.1 6t-10.1 -6z" {...F("ink")} />
+      <path d="M-16 -19q8.5 -4.6 17 0z" {...F("tree")} />
+      <circle cx="-10" cy="-20.4" r="1.1" {...F("coral")} />
+      <circle cx="-5" cy="-20.6" r="1.1" {...F("yellow")} />
+      <path d="M-19.4 -19.4h23.8" {...S("post", 1.2)} />
+      {/* The soup pot. */}
+      <path d="M6 -14v-9.6h9.6v9.6z" {...F("steel-light")} />
+      <path d="M12.6 -14v-9.6h3v9.6z" {...SHADE} />
+      <path d="M5 -23.4h11.6v-1.6h-11.6z" {...F("steel-dark")} />
+      {/* Rice cookers, two up and one down. */}
+      <path d="M19 -18h18v1.6h-18zM19 -4.6h18v1.6h-18z" {...F("steel-dark")} />
+      {cooker(28, -19.6)}
+      {cooker(28, -6.2)}
+      {/* Steam. */}
+      <path d="M-13 -24.6q-2 -2.4 0 -4.6t0 -4.6M-7 -25.4q-2 -2.4 0 -4.6t0 -4.6" stroke={WHITE} strokeWidth={1.4} strokeLinecap="round" fill="none" opacity={0.85} />
+      {/* White frame, and the lid lifted into a canopy with the name on its edge. */}
+      <path d="M-41 0v-43h4v43zM37 0v-43h4v43z" {...F("white")} />
+      <path d="M39 0v-43h2v43z" {...SHADE} />
+      <path d="M-41 0v-4h82v4z" {...F("white")} />
+      <path d="M-41 0v-1.4h82v1.4z" {...SHADE} />
+      <path d="M-40 -51h80l6 6.4h-92z" {...F("steel-light")} />
+      <path d="M-46 -44.6h92v8.4h-92z" {...F("white")} />
+      <path d="M-46 -37.2h92v1h-92z" {...SHADE} />
+      <text x="0" y="-38.3" textAnchor="middle" fontSize="6.6" fontWeight="800" letterSpacing="1.6" {...F("blue")}>
+        香積廚房
+      </text>
+      {/* The gas bottle, and a basket of greens just delivered. */}
+      <g transform="translate(-42 1)">
+        <ellipse cx="0.4" cy="0.2" rx="4.4" ry="1.1" {...GROUND} />
+        <path d="M-3.4 0v-10.4q0 -2.6 3.4 -2.6t3.4 2.6v10.4z" {...F("gas")} />
+        <path d="M1 0v-13q2.4 0.2 2.4 2.6v10.4z" {...SHADE} />
+        <path d="M-1.4 -15.4h2.8v2.6h-2.8z" {...F("post")} />
       </g>
-      {/* A basket of greens. */}
-      <g transform="translate(36 0)">
-        <ellipse cx="0.6" cy="0.4" rx="6.4" ry="1.2" {...GROUND} />
-        <circle cx="-2" cy="-7.4" r="2.6" {...F("tree")} />
-        <circle cx="1.8" cy="-7.8" r="2.4" {...F("leaf-light")} />
+      <g transform="translate(36 2)">
+        <ellipse cx="0.6" cy="0.4" rx="7" ry="1.2" {...GROUND} />
+        <circle cx="-2.4" cy="-7.4" r="2.8" {...F("tree")} />
+        <circle cx="2" cy="-7.8" r="2.6" {...F("leaf-light")} />
         <circle cx="0" cy="-6.4" r="2" {...F("coral")} />
-        <path d="M-5 -6h10l-1.2 6h-7.6z" {...F("beige")} />
-        <path d="M1 -6h4l-1.2 6h-2.8z" {...SHADE} />
+        <path d="M-5.6 -6h11.2l-1.2 6h-8.8z" {...F("wood")} />
+        <path d="M1 -6h4.6l-1.2 6h-3.4z" {...SHADE} />
       </g>
     </g>
   );
@@ -940,15 +989,15 @@ function InfoDesk() {
   );
 }
 /** Where the desk stands; 阿福 is a step to its right. */
-export const DESK: Point = { x: 186, y: 904 };
+export const DESK: Point = { x: 182, y: 912 };
 
 /** The six stage buildings in STAGES order, and how much bigger than drawn each stands on the map. */
 const BUILDING_ART: [() => ReactNode, number][] = [
   [BookHouse, 1.22],
-  [LoveHomes, 1.16],
+  [LoveHomes, 1.2],
   [Station, 1.2],
   [BambooHut, 1.26],
-  [Kitchen, 1.28],
+  [Kitchen, 1.22],
   [Warehouse, 1.3],
 ];
 const ABODE_SCALE = 1.2;
@@ -964,20 +1013,20 @@ export interface Place {
 
 /** Stage buildings in STAGES order, then the summit. */
 export const PLACES: Place[] = [
-  { at: { x: 370, y: 350 }, height: 66 }, // 靜思書軒
-  { at: { x: 160, y: 850 }, height: 44 }, // 大愛屋
-  { at: { x: 130, y: 715 }, height: 54 }, // 環保站
-  { at: { x: 370, y: 500 }, height: 84 }, // 竹林小屋
-  { at: { x: 370, y: 715 }, height: 78 }, // 香積廚房
-  { at: { x: 345, y: 850 }, height: 50 }, // 物資倉庫
+  { at: { x: 372, y: 322 }, height: 66 }, // 靜思書軒
+  { at: { x: 124, y: 812 }, height: 50 }, // 大愛屋
+  { at: { x: 138, y: 696 }, height: 54 }, // 環保站
+  { at: { x: 368, y: 486 }, height: 84 }, // 竹林小屋
+  { at: { x: 372, y: 742 }, height: 72 }, // 香積廚房
+  { at: { x: 344, y: 856 }, height: 50 }, // 物資倉庫
   { at: { x: 250, y: 140 }, height: 70 }, // 靜思精舍
 ];
 
 /** Places with something to do but no mini-game stamp. */
 export type ExtraId = "hall" | "care";
 export const EXTRAS: { id: ExtraId; name: string; does: string; at: Point; height: number }[] = [
-  { id: "hall", name: "靜思堂", does: "每日好話", at: { x: 130, y: 350 }, height: 80 },
-  { id: "care", name: "長照據點", does: "陪長輩動一動", at: { x: 130, y: 500 }, height: 54 },
+  { id: "hall", name: "靜思堂", does: "每日好話", at: { x: 138, y: 338 }, height: 80 },
+  { id: "care", name: "長照據點", does: "陪長輩動一動", at: { x: 124, y: 508 }, height: 54 },
 ];
 const EXTRA_ART: Record<ExtraId, [() => ReactNode, number]> = { hall: [Hall, 1.08], care: [CareCentre, 1.16] };
 /** One building on its own, for a sheet: SITES order (the stages, 靜思精舍, then EXTRAS). Feet at (0, 0). */
@@ -1007,33 +1056,24 @@ const scaleIsland = (sx: number, sy: number) =>
   `translate(${ISLAND_MID.x} ${ISLAND_MID.y}) scale(${sx} ${sy}) translate(${-ISLAND_MID.x} ${-ISLAND_MID.y})`;
 
 /** Street lanterns along the main path (not the six stamp lanterns). */
-export const LANTERN_POSTS: Point[] = ([[836, 18], [776, -18], [672, 18], [548, -19], [430, 18]] as const).map(([y, d]) => ({ x: Math.round(pathX(TRUNK, y) + d), y }));
+export const LANTERN_POSTS: Point[] = ([[836, -18], [746, -18], [672, 18], [548, -19], [430, 18]] as const).map(([y, d]) => ({ x: Math.round(pathX(TRUNK, y) + d), y }));
 
 /** Where the six path lanterns stand, in stamp order, either side of the path up to 靜思精舍. */
 export const LANTERNS: Point[] = [312, 294, 276, 258, 240, 222].map((y, i) => ({ x: Math.round(pathX(SUMMIT_PATH, y) + (i % 2 ? 18 : -18)), y }));
 
 // ---- the computer view: where things stand once the island lies on its side
 
-/** The spot just in front of a building's door, as the game logic has it. */
-const doorOf = (p: Point): Point => ({ x: p.x, y: p.y + 12 });
-
-/**
- * On a computer: where each building is drawn (view units), in PLACES order,
- * then EXTRAS. With the island on its side the short paths to the doors
- * run up or down from the main road. A building above the road stands at the
- * end of its path, as on the phone; one below it would stand on its own path,
- * so it stands beside the path's end and a short spur runs along its front.
- */
+/** On a computer: where each building is drawn (view units), in PLACES order, then EXTRAS. */
 const LAND_BUILDINGS: Point[] = [
-  { x: 711, y: 408 },
-  { x: 138, y: 157 },
-  { x: 273, y: 127 },
-  { x: 561, y: 408 },
-  { x: 346, y: 408 },
-  { x: 211, y: 398 },
+  { x: 704, y: 392 },
+  { x: 204, y: 172 },
+  { x: 312, y: 130 },
+  { x: 548, y: 420 },
+  { x: 334, y: 420 },
+  { x: 196, y: 384 },
   { x: 848, y: 228 },
-  { x: 638, y: 127 },
-  { x: 488, y: 127 },
+  { x: 656, y: 140 },
+  { x: 486, y: 162 },
 ];
 /** Index of EXTRAS[0] in buildingView. */
 export const EXTRA_BASE = 7;
@@ -1041,13 +1081,11 @@ const siteOf = (i: number): { at: Point; height: number } => (i >= EXTRA_BASE ? 
 /** Where building i (PLACES order, then EXTRAS) is drawn: the middle of its front. */
 export const buildingView = (i: number, land: boolean): Point => (land ? LAND_BUILDINGS[i] : siteOf(i).at);
 
-/** Computer view: the bit of path from a door point to the building's door, if it needs one. */
-function landSpur(i: number): Point[] | null {
-  const a = LAND_BUILDINGS[i];
-  const d = toView(doorOf(siteOf(i).at), true);
-  // Above the road: on up to the front steps.
-  if (a.y < d.y) return Math.abs(a.x - d.x) > 1 ? [d, { x: a.x, y: d.y }, { x: a.x, y: a.y + 3 }] : [d, { x: a.x, y: a.y + 3 }];
-  return [d, { x: d.x, y: a.y + 7 }, { x: a.x, y: a.y + 7 }];
+/** Where to stand to go in: just in front of building i's door, in map units. */
+export function doorOf(i: number, land: boolean): Point {
+  if (i === PLACES.length - 1) return { x: PLACES[i].at.x, y: PLACES[i].at.y + 12 };
+  const p = buildingView(i, land);
+  return fromView({ x: p.x, y: p.y + 12 }, land);
 }
 
 /** A box on the map, in map units: x0..x1 across, y0..y1 down. */
@@ -1065,10 +1103,10 @@ export interface Box {
  */
 const BUILDING_REACH: [number, number][] = [
   [62, 60],
-  [58, 54],
+  [54, 54],
   [56, 63],
   [53, 40],
-  [61, 55],
+  [58, 56],
   [56, 47],
   [70, 70],
   [65, 65],
@@ -1092,34 +1130,36 @@ export function footprints(land: boolean): Box[] {
   });
   // The arch's two pillars (the arch stands on the phone's map only).
   if (!land) for (const dx of [-18, 18]) boxes.push({ x0: GATE.x + dx - 3.5, x1: GATE.x + dx + 3.5, y0: GATE.y - 26, y1: GATE.y + 1 });
+  const c = toView(CINEMA, land);
+  boxes.push(viewBoxToMap({ x0: c.x - 27, x1: c.x + 27, y0: c.y - 30, y1: c.y - 1 }, land));
   const d = toView(DESK, land);
   boxes.push(viewBoxToMap({ x0: d.x - 16, x1: d.x + 16, y0: d.y - 12, y1: d.y }, land));
   return boxes;
 }
 
-/** The paths as drawn in a view, in map units: the main path, branches, the summit path and (computer) the spurs. */
+/** The paths as drawn in a view, in map units: the main path, branches, and the summit path. */
 export function roadLines(land: boolean): Point[][] {
-  const lines = [TRUNK, SUMMIT_PATH, ...BRANCHES];
-  if (land) {
-    for (let i = 0; i < LAND_BUILDINGS.length; i++) {
-      const s = landSpur(i);
-      if (s) lines.push(s.map((p) => fromView(p, true)));
-    }
-  }
-  return lines;
+  return [TRUNK, SUMMIT_PATH, ...branches(land)];
 }
 
 /** Where stamp lantern i is drawn. */
 export const lanternView = (i: number, land: boolean): Point => toView(LANTERNS[i], land);
 /** Computer view: trees moved off a building or road, by index in TREES. */
-const LAND_TREES: Record<number, Point> = { 14: { x: 116, y: 388 }, 15: { x: 104, y: 372 } };
+const LAND_TREES: Record<number, Point> = {
+  5: { x: 806, y: 398 },
+  9: { x: 420, y: 458 },
+  10: { x: 408, y: 448 },
+  13: { x: 270, y: 452 },
+  14: { x: 116, y: 388 },
+  15: { x: 104, y: 372 },
+};
 /** Computer view: the bamboo grove, around the hut. */
 const LAND_BAMBOO: Point[] = [
-  { x: 616, y: 398 },
-  { x: 628, y: 414 },
-  { x: 618, y: 430 },
-  { x: 472, y: 430 },
-  { x: 464, y: 446 },
+  { x: 604, y: 388 },
+  { x: 616, y: 404 },
+  { x: 606, y: 422 },
+  { x: 618, y: 438 },
+  { x: 630, y: 424 },
 ];
 /** Where street lantern post i is drawn. */
 export const lanternPostView = (i: number, land: boolean): Point => toView(LANTERN_POSTS[i], land);
@@ -1170,7 +1210,7 @@ const TREES: [number, number, "round" | "pine" | "palm", number][] = [
   [446, 392, "round", 0.8],
   [50, 402, "round", 0.8],
   // The kite tree, south-west of the bridge.
-  [200, 642, "round", 0.95],
+  [212, 664, "round", 0.95],
   // River banks.
   [448, 596, "round", 0.85],
   [432, 606, "round", 0.62],
@@ -1180,7 +1220,7 @@ const TREES: [number, number, "round" | "pine" | "palm", number][] = [
   // Palms on the beach.
   [402, 846, "palm", 0.85],
   [390, 860, "palm", 0.64],
-  [96, 846, "palm", 0.8],
+  [84, 850, "palm", 0.8],
 ];
 /** Index in TREES of the tree the kite gets caught in (KITE_TREE in quests.ts). */
 export const KITE_TREE_INDEX = 8;
@@ -1190,18 +1230,18 @@ const BAMBOO: number[][] = [
   [434, 482],
   [446, 498],
   [436, 514],
-  [304, 482],
-  [294, 494],
+  [306, 462],
+  [297, 450],
 ];
 
 /** Tappable flowers, in small beds. */
 const FLOWERS: [number, number, string][] = [
-  [210, 392, "var(--isle-coral)"],
-  [219, 397, "#ffffff"],
+  [180, 430, "var(--isle-coral)"],
+  [189, 435, "#ffffff"],
   [284, 394, "var(--isle-yellow)"],
   [276, 399, "var(--isle-pink)"],
-  [176, 544, "var(--isle-pink)"],
-  [186, 549, "#ffffff"],
+  [186, 574, "var(--isle-pink)"],
+  [196, 579, "#ffffff"],
   [212, 930, "var(--isle-coral)"],
 ];
 
@@ -1222,14 +1262,14 @@ const GRASS_DARK: number[][] = [
   [130, 372, 74, 34, 1],
   [372, 372, 70, 32, 2],
   [372, 520, 72, 36, 3],
-  [128, 738, 74, 34, 4],
+  [140, 716, 72, 32, 4],
   [250, 930, 74, 20, 5],
   [180, 640, 26, 12, 7],
 ];
 const GRASS_LIGHT: number[][] = [
   [132, 524, 76, 36, 11],
   [372, 740, 70, 32, 12],
-  [170, 868, 58, 22, 13],
+  [132, 822, 58, 24, 13],
   [340, 868, 54, 22, 14],
   [300, 650, 30, 12, 16],
 ];
@@ -1360,7 +1400,7 @@ function Gate({ p }: { p: Point }) {
  * everything standing on it drawn upright, nearer (lower) things in front.
  */
 export const IslandBackground = memo(function IslandBackground({ lit, land = false }: { lit: number; land?: boolean }) {
-  const allPaths = [TRUNK, ...BRANCHES];
+  const allPaths = [TRUNK, ...branches(land)];
   const river = smoothD(RIVER);
   const { w, h } = viewSize(land);
   const V = (x: number, y: number) => toView({ x, y }, land);
@@ -1561,17 +1601,6 @@ export const IslandBackground = memo(function IslandBackground({ lit, land = fal
                 <DockPost />
               </g>
             ))}
-            {/* Short spurs of path from the door points to the doors. */}
-            <g transform="translate(0 1.4)">
-              {LAND_BUILDINGS.map((_, i) => {
-                const s = landSpur(i);
-                return s && <path key={i} d={pathD(s)} {...S("grass-dark", 9.6)} />;
-              })}
-            </g>
-            {LAND_BUILDINGS.map((_, i) => {
-              const s = landSpur(i);
-              return s && <path key={i} d={pathD(s)} {...S("path", 9.6)} />;
-            })}
           </g>
           {standing()}
         </>
@@ -1888,6 +1917,53 @@ export function GivingBox() {
   );
 }
 
+/** The open-air cinema on the grass south of the river: a screen between two posts and two benches. */
+export const CINEMA: Point = { x: 286, y: 641 };
+export function Cinema() {
+  return (
+    <g data-kind="cinema" style={{ pointerEvents: "auto" }}>
+      <ellipse cx="0" cy="0.6" rx="29" ry="3.4" {...GROUND} />
+      <path d="M-25 0v-37h2.4v37zM22.6 0v-37h2.4v37z" {...F("wood-dark")} />
+      <path d="M-24 -37h48v26h-48z" {...F("navy")} />
+      <path d="M-22 -35h44v22h-44z" {...F("window")} />
+      <path d="M-22 -19q9 -6 18 -1.6q12 -8 26 -0.6v8.2h-44z" {...F("tree")} />
+      <circle cx="13" cy="-29.4" r="3" {...F("yellow")} />
+      <circle cx="0" cy="-24" r="6.4" fill={WHITE} opacity={0.94} />
+      <path d="M-2 -27.4l5.8 3.4l-5.8 3.4z" {...F("coral")} />
+      <g transform="translate(-12 4) scale(0.8)">
+        <Bench x={0} w={20} />
+      </g>
+      <g transform="translate(12 4) scale(0.8)">
+        <Bench x={0} w={20} />
+      </g>
+      <rect x="-28" y="-40" width="56" height="46" fill="transparent" />
+    </g>
+  );
+}
+
+/** Where to draw a 靜思語: a little stand of rolled slips by the way up to 靜思堂. */
+export const WORD_BOX: Point = { x: 214, y: 336 };
+export function WordBox() {
+  return (
+    <g data-kind="words" style={{ pointerEvents: "auto" }}>
+      <ellipse cx="0" cy="0.6" rx="13" ry="2.6" {...GROUND} />
+      <path d="M-9.6 0l1 -11h2l-0.6 11zM9.6 0l-1 -11h-2l0.6 11z" {...F("wood-dark")} />
+      <path d="M-11 -10.4h22v2.6h-22z" {...F("wood")} />
+      {/* Rolled slips standing in a bamboo tube. */}
+      {[-4.6, -1.6, 1.4, 4.2].map((x, i) => (
+        <g key={x} transform={`rotate(${x * 2.6} ${x} -14)`}>
+          <path d={`M${x - 1.3} -14v-${12 + (i % 2) * 2}h2.6v${12 + (i % 2) * 2}z`} {...F("beige-light")} />
+          <path d={`M${x - 1.3} -22h2.6v1.6h-2.6z`} {...F(i % 2 ? "blue" : "coral")} />
+        </g>
+      ))}
+      <path d="M-6.6 -10.4v-9.4h13.2v9.4z" {...F("bamboo")} />
+      <path d="M2.6 -10.4v-9.4h4v9.4z" {...SHADE} />
+      <path d="M-6.6 -19.8h13.2v1.4h-13.2z" {...F("bamboo-dark")} />
+      <rect x="-14" y="-32" width="28" height="36" fill="transparent" />
+    </g>
+  );
+}
+
 // ---------------------------------------------------------------- variety
 
 /** Part of the day, from the real local clock. */
@@ -2024,7 +2100,10 @@ export interface Villager {
   topic: VillagerTopic;
   /** Walked there and back along the paths, near their own building. */
   route: Point[];
+  /** The same in the computer view, where the paths and buildings lie differently (still in map units). */
+  landRoute: Point[];
 }
+const routeOf = (vl: Villager, land: boolean) => (land ? vl.landRoute : vl.route);
 
 /** A role tag's words and colours (CSS colours; the 懶人包 palette, so colour modes follow). */
 export interface RoleTagStyle {
@@ -2038,15 +2117,12 @@ export const VILLAGERS: Villager[] = [
     name: "環保志工",
     place: "在環保站幫忙",
     tag: { text: "環保志工", bg: "var(--isle-tag-eco)", fg: "#ffffff" },
-    look: { outfit: "vest", hair: "ponytail", hairColor: "#303c44", skin: "#f9dec4", accessories: ["ecobag"] },
+    look: { outfit: "vest", hair: "bob", hairColor: "#303c44", skin: "#f9dec4", accessories: ["ecobag"] },
     scale: 0.96,
     speed: 14,
     topic: "recycle",
-    route: [
-      { x: 152, y: 729 },
-      { x: 180, y: 737 },
-      { x: 206, y: 734 },
-    ],
+    route: [{ x: 186, y: 737 }, { x: 196, y: 731 }, { x: 206, y: 724 }],
+    landRoute: [{ x: 160, y: 716 }, { x: 178, y: 732 }, { x: 196, y: 730 }],
   },
   {
     name: "香積志工",
@@ -2056,25 +2132,19 @@ export const VILLAGERS: Villager[] = [
     scale: 0.96,
     speed: 12,
     topic: "kitchen",
-    route: [
-      { x: 342, y: 733 },
-      { x: 312, y: 727 },
-      { x: 284, y: 717 },
-    ],
+    route: [{ x: 272, y: 708 }, { x: 288, y: 713 }, { x: 300, y: 721 }],
+    landRoute: [{ x: 398, y: 734 }, { x: 372, y: 736 }, { x: 344, y: 732 }],
   },
   {
     name: "小朋友",
     place: "住在大愛屋",
     tag: { text: "小朋友", bg: "var(--tc-blue)", fg: "#ffffff" },
-    look: { outfit: "sport", hair: "short", hairColor: "#303c44", skin: "#eec29d", accessories: ["strawhat", "backpack"] },
+    look: { outfit: "sailor", hair: "mushroom", hairColor: "#303c44", skin: "#eec29d", accessories: ["backpack"] },
     scale: 0.74,
     speed: 18,
     topic: "relief",
-    route: [
-      { x: 222, y: 820 },
-      { x: 224, y: 800 },
-      { x: 222, y: 782 },
-    ],
+    route: [{ x: 172, y: 853 }, { x: 190, y: 849 }, { x: 208, y: 841 }],
+    landRoute: [{ x: 204, y: 824 }, { x: 208, y: 808 }, { x: 206, y: 792 }],
   },
   {
     name: "阿嬤",
@@ -2084,38 +2154,30 @@ export const VILLAGERS: Villager[] = [
     scale: 0.92,
     speed: 9,
     topic: "bridge",
-    route: [
-      { x: 148, y: 534 },
-      { x: 156, y: 534 },
-    ],
+    route: [{ x: 136, y: 552 }, { x: 146, y: 553 }],
+    landRoute: [{ x: 194, y: 512 }, { x: 195, y: 504 }],
   },
   {
     name: "青年志工",
     place: "在功德箱旁幫忙",
     tag: { text: "青年志工", bg: "var(--tc-purple)", fg: "#ffffff" },
-    look: { outfit: "youth", hair: "braids", hairColor: "#303c44", skin: "#f9dec4", accessories: [] },
+    look: { outfit: "youth", hair: "ponytail", hairColor: "#303c44", skin: "#f9dec4", accessories: [] },
     scale: 0.96,
     speed: 10,
     topic: "youth",
-    route: [
-      { x: 318, y: 866 },
-      { x: 332, y: 864 },
-      { x: 344, y: 866 },
-    ],
+    route: [{ x: 346, y: 890 }, { x: 355, y: 890 }, { x: 364, y: 887 }],
+    landRoute: [{ x: 302, y: 878 }, { x: 318, y: 872 }, { x: 334, y: 876 }],
   },
   {
     name: "長照志工",
     place: "陪伴島上的長輩",
     tag: { text: "長照志工", bg: "var(--tc-navy)", fg: "#ffffff" },
-    look: { outfit: "volunteer", hair: "bob", hairColor: "#7a5440", skin: "#f9dec4", accessories: [] },
+    look: { outfit: "volunteer", hair: "bun", hairColor: "#303c44", skin: "#f9dec4", accessories: [] },
     scale: 0.96,
     speed: 11,
     topic: "care",
-    route: [
-      { x: 230, y: 500 },
-      { x: 232, y: 482 },
-      { x: 222, y: 464 },
-    ],
+    route: [{ x: 236, y: 500 }, { x: 234, y: 482 }, { x: 222, y: 466 }],
+    landRoute: [{ x: 226, y: 500 }, { x: 232, y: 484 }, { x: 224, y: 468 }],
   },
   {
     name: "阿公",
@@ -2125,10 +2187,8 @@ export const VILLAGERS: Villager[] = [
     scale: 0.94,
     speed: 8,
     topic: "grandpa",
-    route: [
-      { x: 202, y: 547 },
-      { x: 212, y: 546 },
-    ],
+    route: [{ x: 204, y: 546 }, { x: 214, y: 543 }],
+    landRoute: [{ x: 214, y: 556 }, { x: 220, y: 548 }],
   },
   {
     name: "書軒志工",
@@ -2138,11 +2198,8 @@ export const VILLAGERS: Villager[] = [
     scale: 0.96,
     speed: 10,
     topic: "book",
-    route: [
-      { x: 286, y: 372 },
-      { x: 300, y: 375 },
-      { x: 312, y: 376 },
-    ],
+    route: [{ x: 292, y: 370 }, { x: 306, y: 370 }, { x: 320, y: 369 }],
+    landRoute: [{ x: 372, y: 220 }, { x: 350, y: 216 }, { x: 330, y: 216 }],
   },
 ];
 
@@ -2205,8 +2262,14 @@ export function PlayerTag({ nick, k, color, me = false, lift = 0 }: { nick: stri
   );
 }
 
+/** True when a step of (dx, dy) on the map goes mostly up the screen, so we see the walker's back. */
+export function walksAway(dx: number, dy: number, land: boolean): boolean {
+  const [sx, sy] = land ? [-dy, dx] : [dx, dy];
+  return sy < 0 && -sy > Math.abs(sx) * 1.1;
+}
+
 /** Route point each villager starts on, so they are spread out. */
-const startAt = (i: number) => i % (VILLAGERS[i].route.length - 1);
+const startAt = (i: number) => i % (VILLAGERS[i].route.length - 1); // both routes are the same length
 
 /**
  * The villagers stroll back and forth on their routes. Moved with one rAF
@@ -2235,18 +2298,22 @@ export const Villagers = memo(function Villagers({
   const nodes = useRef<(SVGGElement | null)[]>([]);
   const sizes = useRef<(SVGGElement | null)[]>([]);
   const bodies = useRef<(SVGGElement | null)[]>([]);
-  /** Where each one is on its route; kept when the view changes. */
-  const walkers = useRef<{ at: Point; next: number; dir: 1 | -1; wait: number; face: 1 | -1; moving: boolean }[] | null>(null);
+  /** Where each one is on its route. */
+  const walkersLand = useRef(land);
+  const walkers = useRef<{ at: Point; next: number; dir: 1 | -1; wait: number; face: 1 | -1; moving: boolean; away: boolean }[] | null>(null);
 
   useEffect(() => {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (walkersLand.current !== land) walkers.current = null;
+    walkersLand.current = land;
     const state = (walkers.current ??= VILLAGERS.map((vl, i) => ({
-      at: { ...vl.route[startAt(i)] },
+      at: { ...routeOf(vl, land)[startAt(i)] },
       next: startAt(i) + 1,
       dir: 1 as 1 | -1,
       wait: Math.random() * 2,
       face: 1 as 1 | -1,
       moving: false,
+      away: false,
     })));
     const draw = (i: number) => {
       const s = state[i];
@@ -2257,9 +2324,13 @@ export const Villagers = memo(function Villagers({
       nodes.current[i]?.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
       sizes.current[i]?.setAttribute("transform", `scale(${(k * s.face).toFixed(3)} ${k.toFixed(3)})`);
       // Legs and arms swing while they walk, as the player's do.
-      const body = bodies.current[i]?.firstElementChild;
-      body?.classList.toggle("avatar-walk", s.moving);
-      body?.classList.toggle("avatar-idle", !s.moving);
+      const back = s.moving && s.away;
+      Array.from(bodies.current[i]?.children ?? []).forEach((body, k) => {
+        // The first drawing faces us, the second shows the back.
+        (body as SVGGElement).style.display = (k === 1) === back ? "" : "none";
+        body.classList.toggle("avatar-walk", s.moving);
+        body.classList.toggle("avatar-idle", !s.moving);
+      });
     };
     state.forEach((_, i) => draw(i));
     if (still) return;
@@ -2284,7 +2355,7 @@ export const Villagers = memo(function Villagers({
           }
           return;
         }
-        const goal = vl.route[s.next];
+        const goal = routeOf(vl, land)[s.next];
         const dx = goal.x - s.at.x;
         const dy = goal.y - s.at.y;
         const dist = Math.hypot(dx, dy);
@@ -2292,6 +2363,7 @@ export const Villagers = memo(function Villagers({
         // Face the way they walk on screen.
         const across = land ? -dy : dx;
         if (Math.abs(across) > 0.3) s.face = across > 0 ? 1 : -1;
+        if (dist > 0.3) s.away = walksAway(dx, dy, land);
         s.moving = true;
         if (dist <= stride) {
           s.at = { ...goal };
@@ -2314,7 +2386,7 @@ export const Villagers = memo(function Villagers({
   return (
     <g>
       {VILLAGERS.map((vl, i) => {
-        const p = vl.route[startAt(i)];
+        const p = routeOf(vl, land)[startAt(i)];
         const k = vl.scale * MAP_CHAR_SCALE;
         return (
           <g key={i} ref={(el) => void (nodes.current[i] = el)} transform={at(p, land)}>
@@ -2323,6 +2395,7 @@ export const Villagers = memo(function Villagers({
               <g ref={(el) => void (sizes.current[i] = el)} transform={`scale(${k} ${k})`}>
                 <g ref={(el) => void (bodies.current[i] = el)}>
                   <Avatar look={vl.look} />
+                  <Avatar look={vl.look} back />
                 </g>
               </g>
               {tagK > 0 && (
