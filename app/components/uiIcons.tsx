@@ -37,6 +37,18 @@ export function EyeIcon({ className }: { className?: string }) {
   );
 }
 
+export function GearIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <g fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
+        <circle cx="12" cy="12" r="6.4" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="M12 5.4V3" transform="rotate(0 12 12)" /><path d="M12 5.4V3" transform="rotate(45 12 12)" /><path d="M12 5.4V3" transform="rotate(90 12 12)" /><path d="M12 5.4V3" transform="rotate(135 12 12)" /><path d="M12 5.4V3" transform="rotate(180 12 12)" /><path d="M12 5.4V3" transform="rotate(225 12 12)" /><path d="M12 5.4V3" transform="rotate(270 12 12)" /><path d="M12 5.4V3" transform="rotate(315 12 12)" />
+      </g>
+    </svg>
+  );
+}
+
 export function TrophyIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

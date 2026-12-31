@@ -136,7 +136,7 @@ export function WordsSheet({ daily, play, onPoints, onClose }: { daily: Daily; p
       <div className={`mt-4 flex min-h-64 flex-col items-center justify-center px-5 py-5 text-center ${noteBox}`} aria-live="polite">
         {drawn === null || shaking ? (
           <>
-            <svg viewBox="-15 -34 30 38" className={`h-36 ${shaking ? "words-shake" : ""}`} aria-hidden="true">
+            <svg viewBox="-30 -44 60 50" className={`h-36 ${shaking ? "words-shake" : ""}`} aria-hidden="true">
               <WordBox />
             </svg>
             <p className="mt-3 text-[16px] text-(--hd-navy)">{shaking ? "搖一搖…" : "靜下心，抽一張靜思語"}</p>
@@ -224,13 +224,13 @@ const TOUR: { title: string; body: string; art: ReactNode }[] = [
   },
   {
     title: "累了就休息一下",
-    body: "露天電影院可以看慈濟的影片，靜思堂旁邊可以抽一張靜思語。長照據點可以陪長輩動一動。",
+    body: "露天電影院可以看慈濟的影片，走到紅屋頂的小攤子可以抽一張靜思語。長照據點可以陪長輩動一動。",
     art: scene(
       <>
         <g transform="translate(-32 8) scale(1.7)">
           <Cinema />
         </g>
-        <g transform="translate(58 10) scale(1.9)">
+        <g transform="translate(58 10) scale(1.25)">
           <WordBox />
         </g>
       </>
@@ -254,7 +254,7 @@ export function TourSheet({ mode, onMode, onClose }: { mode: ColorMode; onMode: 
         {last ? (
           <>
             <h3 className="hd-hand text-center text-[24px] text-(--hd-navy)">顏色看得清楚嗎？</h3>
-            <p className="mt-1.5 text-center text-[16px] leading-relaxed">這裡選好，整個島和所有遊戲都會一起換。之後在「大字色彩」也能改。</p>
+            <p className="mt-1.5 text-center text-[16px] leading-relaxed">這裡選好，整個島和所有遊戲都會一起換。之後在「設定」也能改。</p>
             <div className="mt-3 space-y-2">
               {COLOR_MODES.map((m) => (
                 <button key={m.id} type="button" aria-pressed={m.id === mode} onClick={() => onMode(m.id)} className={`hd-press w-full rounded-[20px] px-4 py-2.5 text-left ${m.id === mode ? "bg-(--tc-pink-card)" : "bg-(--tc-cream-card)"}`}>

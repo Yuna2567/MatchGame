@@ -12,7 +12,12 @@ export default function ColorModeModal({
   onChange,
   onClose,
   preview,
+  title = "大字和色彩",
+  footer,
 }: {
+  title?: string;
+  /** Extra rows at the end, e.g. starting the island over. */
+  footer?: ReactNode;
   /** Sample shown under each option; defaults to match-game tiles. */
   preview?: (mode: ColorMode) => ReactNode;
   mode: ColorMode;
@@ -27,7 +32,7 @@ export default function ColorModeModal({
       className="hd-sheet max-h-[85vh] w-full max-w-sm overflow-y-auto px-5 pt-5 pb-5 text-left text-(--tc-text)"
     >
         <h2 id="color-mode-title" className="hd-pill mb-5 ml-0.5 text-[22px]">
-          大字和色彩
+          {title}
         </h2>
         <EasySwitch className="mb-3" />
         <div className="space-y-3">
@@ -70,6 +75,7 @@ export default function ColorModeModal({
         >
           完成
         </button>
+        {footer}
     </Dialog>
   );
 }

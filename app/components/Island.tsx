@@ -87,8 +87,8 @@ import {
   buildingView,
   CINEMA,
   Cinema,
-  WORD_BOX,
   WordBox,
+  wordsAt,
   doorOf,
   walksAway,
   dayPhase,
@@ -107,7 +107,7 @@ import {
   type RoleTagStyle,
   type VillagerTopic,
 } from "./islandArt";
-import { EyeIcon, SpeakerOffIcon, SpeakerOnIcon, TrophyIcon } from "./uiIcons";
+import { GearIcon, SpeakerOffIcon, SpeakerOnIcon, TrophyIcon } from "./uiIcons";
 import {
   BAG_COUNT,
   STAGES,
@@ -188,9 +188,7 @@ const siteName = (i: number) => (i === SUMMIT ? "靜思精舍" : i >= EXTRA_BASE
 const GIVING_SPOT: Point = { x: GIVING.x + 2, y: GIVING.y + 10 };
 /** Where to stand for the cinema and the 靜思語 stand. */
 const CINEMA_SPOT: Point = { x: CINEMA.x, y: CINEMA.y + 14 };
-const WORDS_SPOT: Point = { x: WORD_BOX.x + 4, y: WORD_BOX.y + 11 };
 const CINEMA_TAG: RoleTagStyle = { text: "露天電影院", bg: "var(--tc-navy)", fg: "#ffffff" };
-const WORDS_TAG: RoleTagStyle = { text: "抽靜思語", bg: "var(--isle-tag-eco)", fg: "#ffffff" };
 const GIVE_AMOUNTS = [10, 30, 50, 100];
 
 const BRIDGE_N: Point = { x: 250, y: 566 };
@@ -220,6 +218,8 @@ const BAGS: Point[] = [
 
 /** 阿福 stands beside the desk by the dock, off the main path. */
 const guideAt = (land: boolean): Point => nudge(DESK, 25, 2, land);
+/** In front of the 靜思語 stall. */
+const wordsSpot = (land: boolean): Point => nudge(wordsAt(land), 2, 12, land);
 const GIVING_TAG: RoleTagStyle = { text: "功德箱", bg: "var(--tc-coral)", fg: "#ffffff" };
 const SPEED = 130;
 
@@ -795,7 +795,7 @@ const GUIDE_TIPS = [
   "過關拿到的新衣服和配件，在「換衣服」裡可以穿上。",
   "功德箱在碼頭進來的廣場旁邊，可以把福氣點分享出去。",
   "想看誰的福氣點最多，可以打開「排行榜」。",
-  "字太小或顏色看不清楚，可以到「大字色彩」換一換。",
+  "字太小或顏色看不清楚，可以到「設定」調整。",
   "幫過的忙，隔天還可以再幫一次。",
   "每個遊戲都有挑戰目標，達到了福氣點會多一些。",
   "藍色名牌的是一起玩的朋友，白色名牌的是島上的人。",
@@ -1457,6 +1457,19 @@ export default function Island() {
     setTourDone(true);
     setSheet((x) => (x === "tour" ? null : x));
   };
+  /** Clears the island's progress, after asking. */
+  const askRestart = () => {
+    setSheet(null);
+    setConfirm({
+      title: "重新開始",
+      body: "要從頭再玩一次嗎？印章、福袋、小任務、賀卡和福氣點都會清掉，用福氣點換的衣服也會收回，其他造型會保留。",
+      yes: "清掉重來",
+      run: () => {
+        resetIsland();
+        window.location.reload();
+      },
+    });
+  };
   const showHint = !introSeen && !hintGone && !setup && !tour;
 
   const isUnlocked = useCallback(
@@ -1805,7 +1818,7 @@ export default function Island() {
   );
 
   const goTo = (stop: number | "giving" | "guide" | "cinema" | "words" | "kite-tree") => {
-    const spot = stop === "giving" ? GIVING_SPOT : stop === "cinema" ? CINEMA_SPOT : stop === "words" ? WORDS_SPOT : stop === "guide" ? beside(guideAt(land), 15, 5) : stop === "kite-tree" ? beside(KITE_TREE, 14, 13) : DOORS[stop];
+    const spot = stop === "giving" ? GIVING_SPOT : stop === "cinema" ? CINEMA_SPOT : stop === "words" ? wordsSpot(land) : stop === "guide" ? beside(guideAt(land), 15, 5) : stop === "kite-tree" ? beside(KITE_TREE, 14, 13) : DOORS[stop];
     if (Math.hypot(spot.x - where.x, spot.y - where.y) < 6 && !walk) return arrive(posRef.current, stop);
     walkTo(spot, stop);
   };
@@ -2120,7 +2133,7 @@ export default function Island() {
     DOORS.forEach((d, i) => consider(d, DOOR_REACH, i, `進${siteName(i)}`));
     consider(GIVING_SPOT, DOOR_REACH, "giving", "打開功德箱");
     consider(CINEMA_SPOT, DOOR_REACH, "cinema", "看影片");
-    consider(WORDS_SPOT, DOOR_REACH, "words", "抽靜思語");
+    consider(wordsSpot(land), DOOR_REACH, "words", "抽靜思語");
     consider(guideAt(land), TALK_REACH, "guide", "問阿福");
     villagerAt.current.forEach((at, i) => consider(at, TALK_REACH, { meet: i }, `跟${VILLAGERS[i].name}說話`));
     if (quest?.id === "kite" && !quest.got.includes("kite-down")) consider(beside(KITE_TREE, 0, 10), 40, "kite-tree", "搖搖樹");
@@ -2351,9 +2364,8 @@ export default function Island() {
               <Cinema />
               {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={7} />}
             </g>
-            <g transform={place(WORD_BOX)}>
+            <g transform={place(wordsAt(land))}>
               <WordBox />
-              {tagK > 0 && !anySheet && <RoleTag tag={WORDS_TAG} k={tagK} y={3} />}
             </g>
             <g transform={place(GIVING)}>
               <GivingBox />
@@ -2468,6 +2480,22 @@ export default function Island() {
               </div>
             );
           })}
+
+          {/* The 靜思語 stall has a sign like the buildings, resting on its roof. */}
+          <div
+            className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-full justify-center"
+            style={overMap(seen(wordsAt(land)).x, seen(wordsAt(land)).y - 35)}
+          >
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => goTo("words")}
+              className="hd-sign hd-press pointer-events-auto relative flex min-h-9 items-center px-3.5 py-1 text-[15.5px] whitespace-nowrap"
+              style={SIGN_BLUE}
+            >
+              抽靜思語
+            </button>
+          </div>
 
           {chat && (
             <div
@@ -2656,7 +2684,7 @@ export default function Island() {
             {(
               [
                 ["cinema", "露天電影院", "看慈濟的影片"],
-                ["words", "抽靜思語", "靜思堂旁邊"],
+                ["words", "抽靜思語", "抽一張，讀一句"],
               ] as const
             ).map(([id, name, does]) => (
               <button key={id} type="button" onClick={() => goTo(id)} className="min-h-11 rounded-[16px] px-3 py-1.5 text-left leading-tight transition duration-150 hover:bg-white/70 active:translate-y-px">
@@ -2728,7 +2756,7 @@ export default function Island() {
             { label: "換衣服", icon: <ShirtIcon />, onClick: () => setSheet("closet"), on: sheet === "closet" },
             { label: "排行榜", icon: <TrophyIcon className="h-6 w-6" />, onClick: () => setSheet("board"), on: sheet === "board" },
             { label: "問阿福", icon: <TalkIcon />, onClick: () => setSheet("guide"), on: sheet === "guide" },
-            { label: "大字色彩", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
+            { label: "設定", icon: <GearIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
           ].map((b) => (
             <button
               key={b.label}
@@ -2760,8 +2788,13 @@ export default function Island() {
         <button
           type="button"
           onClick={() => setSheet("places")}
-          className="hd-font hd-btn fixed bottom-[calc(6.4rem+env(safe-area-inset-bottom))] left-1/2 z-20 min-h-14 -translate-x-1/2 px-8 text-[20px] whitespace-nowrap shadow-[0_3px_0_rgb(48_60_68/0.18)] lg:hidden"
+          className="hd-font hd-press fixed inset-x-4 bottom-[calc(6.2rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-16 max-w-sm items-center justify-center gap-2.5 rounded-full border-4 border-white bg-(--tc-yellow) px-6 text-[24px] whitespace-nowrap text-(--tc-ink) shadow-[0_4px_14px_rgb(48_60_68/0.35)] lg:hidden"
         >
+          {/* A map pin, in a colour no sign on the map uses this large. */}
+          <svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0" aria-hidden="true">
+            <path d="M12 22.4C7 16.6 4.4 13 4.4 9.4a7.6 7.6 0 0 1 15.2 0c0 3.6-2.6 7.2-7.6 13z" fill="var(--tc-coral)" />
+            <circle cx="12" cy="9.4" r="3" fill="#ffffff" />
+          </svg>
           要去哪裡？
         </button>
       )}
@@ -2777,7 +2810,7 @@ export default function Island() {
             { label: "換衣服", icon: <ShirtIcon />, onClick: () => setSheet("closet"), on: sheet === "closet" },
             { label: "排行榜", icon: <TrophyIcon className="h-6 w-6" />, onClick: () => setSheet("board"), on: sheet === "board" },
             { label: "問阿福", icon: <TalkIcon />, onClick: () => setSheet("guide"), on: sheet === "guide" },
-            { label: "大字色彩", icon: <EyeIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
+            { label: "設定", icon: <GearIcon className="h-6 w-6" />, onClick: () => setSheet("color"), on: sheet === "color" },
           ].map((b) => (
             <button key={b.label} onClick={b.onClick} className="group flex min-h-12 flex-col items-center justify-center gap-1 py-1">
               <span
@@ -2920,22 +2953,6 @@ export default function Island() {
           <button data-primary onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
             關閉
           </button>
-          <button
-            onClick={() =>
-              setConfirm({
-                title: "重新開始",
-                body: "要從頭再玩一次嗎？印章、福袋、小任務、賀卡和福氣點都會清掉，用福氣點換的衣服也會收回，其他造型會保留。",
-                yes: "清掉重來",
-                run: () => {
-                  resetIsland();
-                  window.location.reload();
-                },
-              })
-            }
-            className="mt-2 min-h-10 w-full py-2 text-sm text-(--hd-text)/55 underline decoration-dotted underline-offset-4 active:text-(--hd-text)"
-          >
-            重新開始
-          </button>
         </Sheet>
       )}
 
@@ -3043,7 +3060,7 @@ export default function Island() {
             { id: "hall", name: "靜思堂", what: "每日好話", go: () => goTo(EXTRA_BASE) },
             { id: "care", name: "長照據點", what: "陪長輩動一動", go: () => goTo(EXTRA_BASE + 1) },
             { id: "cinema", name: "露天電影院", what: "看慈濟的影片", go: () => goTo("cinema") },
-            { id: "words", name: "抽靜思語", what: "靜思堂旁邊", go: () => goTo("words") },
+            { id: "words", name: "抽靜思語", what: "抽一張，讀一句", go: () => goTo("words") },
           ]}
           onGo={() => setSheet(null)}
           onClose={() => setSheet(null)}
@@ -3097,6 +3114,16 @@ export default function Island() {
             setPickedMode(mode);
             writePref(COLOR_MODE_KEY, mode);
           }}
+          title="設定"
+          footer={
+            <div className="mt-6 border-t border-(--tc-text)/15 pt-4">
+              <p className="text-[17px] text-(--tc-blue)">從頭再玩一次</p>
+              <p className="mt-1 text-sm leading-relaxed text-(--tc-text)/75">印章、福袋、小任務、賀卡和福氣點都會清掉。</p>
+              <button type="button" onClick={askRestart} className={`mt-3 w-full ${secondaryBtn}`}>
+                重新開始
+              </button>
+            </div>
+          }
           onClose={() => setSheet(null)}
         />
       )}

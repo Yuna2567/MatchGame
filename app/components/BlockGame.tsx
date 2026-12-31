@@ -675,7 +675,9 @@ export default function BlockGame() {
             <div
               className="relative grid shrink-0 gap-px overflow-hidden rounded-xl p-px"
               style={{
-                gridTemplateColumns: `repeat(${COLS}, 1fr)`,
+                // Fixed tracks: nothing inside a cell (like the 福 mark) may stretch its row or column.
+                gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
                 width: "var(--blk-board-w)",
                 aspectRatio: `${COLS} / ${ROWS}`,
                 background: "var(--block-grid)",

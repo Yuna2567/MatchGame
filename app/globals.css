@@ -448,6 +448,11 @@ body {
   --isle-tile: #d3d3d3;
   --isle-door: #d2baa8;
   --isle-door-dark: #c2a793;
+  --isle-wire: #3f4a52;
+  --isle-shed-in: #7f8c93;
+  --isle-sign-green: #3d8a5f;
+  --isle-lamp: #ffdf8f;
+  --isle-lamp-wall: #f3d9a4;
   --isle-home-wall: #f6ecd2;
   --isle-home-seam: #e2d4b4;
   --isle-home-roof: #a9d3bd;
@@ -509,6 +514,11 @@ body {
   --isle-tile: #d3d3d3;
   --isle-door: #d2baa8;
   --isle-door-dark: #c2a793;
+  --isle-wire: #3f4a52;
+  --isle-shed-in: #7f8c93;
+  --isle-sign-green: #3d8a5f;
+  --isle-lamp: #ffdf8f;
+  --isle-lamp-wall: #f3d9a4;
   --isle-home-wall: #f6ecd2;
   --isle-home-seam: #e2d4b4;
   --isle-home-roof: #a9d3bd;
@@ -562,6 +572,11 @@ body {
   --isle-tile: #cecece;
   --isle-door: #bdbdbd;
   --isle-door-dark: #a8a8a8;
+  --isle-wire: #4a4a4a;
+  --isle-shed-in: #8a8a8a;
+  --isle-sign-green: #666666;
+  --isle-lamp: #fafafa;
+  --isle-lamp-wall: #e4e4e4;
   --isle-home-wall: #ededed;
   --isle-home-seam: #d4d4d4;
   --isle-home-roof: #bcbcbc;

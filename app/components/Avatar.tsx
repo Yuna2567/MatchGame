@@ -597,9 +597,8 @@ function BackHair({ hair, color, skin, hat, hood, ownHood, top }: { hair: HairId
       )}
       {hair === "bun" && (
         <>
-          {/* The low bun, with its blue bow tied under it. */}
-          <F d="M-0.6 9Q-5.2 8 -5.8 11.2Q-5.4 13.4 -0.6 11.4ZM0.6 9Q5.2 8 5.8 11.2Q5.4 13.4 0.6 11.4Z" c={SCRUNCHIE} />
-          <S d="M-0.8 11L-2.4 15.4M0.8 11L2.4 15.4" c={SCRUNCHIE} w={1.5} />
+          {/* The low bun, held by a plain dark blue band. */}
+          <F d={oval(0, 3, 4.6, 4.4)} c={SCRUNCHIE} />
           <F d={oval(0, 5.2, 5.6, 5)} c={dark} />
           <F d={oval(0, 4.7, 5, 4.5)} c={mix(color, "#ffffff", 0.07)} />
         </>
