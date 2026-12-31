@@ -1130,12 +1130,12 @@ const FISH_SPOTS: Point[] = [
   { x: 60, y: 60 },
 ];
 
-/** The six path lanterns, small, for sheets; `fresh` ones pulse. */
+/** One lantern for each stamp the 通關賀卡 needs, for sheets; `fresh` ones pulse. */
 function LanternRow({ lit, fresh = [] }: { lit: number; fresh?: number[] }) {
   return (
-    <div className="flex justify-center gap-2" aria-label={`上山的燈亮了 ${lit} 盞，共 ${STAGES.length} 盞`}>
-      {STAGES.map((s, i) => (
-        <svg key={s.id} viewBox="-8 -24 16 26" className="h-10 w-6" aria-hidden="true">
+    <div className="flex justify-center gap-2" role="img" aria-label={`領賀卡的燈亮了 ${Math.min(lit, CARD_STAMPS)} 盞，共 ${CARD_STAMPS} 盞`}>
+      {Array.from({ length: CARD_STAMPS }, (_, i) => (
+        <svg key={i} viewBox="-8 -24 16 26" className="h-10 w-6" aria-hidden="true">
           {i < lit && <circle cx="0" cy="-15" r="7" fill="var(--tc-yellow)" opacity={0.55} className={fresh.includes(i) ? "isle-lamp-new" : undefined} />}
           <rect x="-0.8" y="-11" width="1.6" height="11.5" rx="0.8" fill={i < lit ? "var(--tc-blue)" : INK} />
           <rect x="-3.6" y="-19" width="7.2" height="8" rx="2.6" fill={i < lit ? CORAL : "var(--tc-pink-card)"} />
@@ -1257,10 +1257,8 @@ export default function Island() {
   const [hintGone, setHintGone] = useState(false);
 
   const summitOpen = cardReady(stamps);
-  /** The card carries the stamps earned so far, and a fuller title once all are in. */
+  /** The card carries the stamps earned so far. */
   const cardStages = STAGES.filter((s) => stamps.includes(s.id));
-  const allDone = cardStages.length === STAGES.length;
-  const cardTitle = allDone ? "全島圓滿" : "闖關成功";
   const northLimit = 0;
 
   const savedSpot = useStored(() => readSession(POS_KEY));
@@ -2112,6 +2110,16 @@ export default function Island() {
     setHintGone(true);
   };
 
+  /** The first-visit how-to. On a phone it hangs under the top bar, clear of the buttons at the bottom. */
+  const hintCard = showHint && (
+    <div className="hd-font hd-note ui-rise flex w-full max-w-sm items-center gap-2 py-2.5 pr-1.5 pl-4 text-[14.5px] leading-snug text-(--hd-navy)" role="status">
+      <span className="flex-1">{land ? "用方向鍵或點地上走路，走到門口按 Enter 就能進去。" : "點地上就會走過去，點招牌會走到門口。"}有問題，找碼頭旁的阿福。</span>
+      <button type="button" onClick={closeHint} aria-label="關閉說明" className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-(--tc-blue) hover:bg-white/70 active:scale-95">
+        <CloseIcon className="h-4 w-4" />
+      </button>
+    </div>
+  );
+
   const missingBags = BAGS.filter((_, i) => !foundBags.includes(i));
   /** 阿福's answer to 「接下來去哪裡」. */
   const stageLeft = STAGES.findIndex((s) => !stamps.includes(s.id));
@@ -2345,8 +2353,9 @@ export default function Island() {
           </div>
         )}
         {/* Who else is here floats over the map, so the bar stays one row. */}
-        <div className="pointer-events-none absolute inset-x-0 top-full mx-auto flex max-w-md px-2.5 pt-1">
+        <div className="pointer-events-none absolute inset-x-0 top-full mx-auto flex max-w-md flex-col items-start gap-1 px-2.5 pt-1">
           <FriendsBar friends={friends} nick={nick} />
+          {hintCard}
         </div>
       </header>
 
@@ -2829,6 +2838,8 @@ export default function Island() {
         </div>
       )}
 
+      {hintCard && <div className="pointer-events-none fixed inset-x-0 bottom-20 z-20 hidden justify-center px-3 lg:right-(--isle-panel) lg:flex">{hintCard}</div>}
+
       <ChatBox friends={friends} nick={nick} hidden={anySheet} easy={easy} />
 
       {/* On a phone: go anywhere from one button, a very big one in 長輩模式. */}
@@ -2995,9 +3006,13 @@ export default function Island() {
               </button>
             ) : (
               <>
-                任選 {CARD_STAMPS} 關過關，就能到靜思精舍領<span className="hd-mark">通關賀卡</span>
-                <br />
-                {cardProgress(stamps, card)}
+                <p className="hd-hand text-[18px]">通關賀卡</p>
+                <LanternRow lit={stamps.length} />
+                <p className="mt-1">
+                  任意三關過關，就可以拿到<span className="hd-mark">通關賀卡</span>。
+                  <br />
+                  {cardProgress(stamps, card)}
+                </p>
               </>
             )}
           </div>
@@ -3015,13 +3030,13 @@ export default function Island() {
             <LanternRow lit={stamps.length} />
           </div>
           <p className={`mt-3 p-4 text-center text-[15px] leading-relaxed text-(--hd-navy) ${noteBox}`}>
-            路旁的燈亮了 <span className="hd-mark">{stamps.length} 盞</span>。
-            <br />
             {card ? (
               "通關賀卡已經領到了，隨時可以再看。"
             ) : (
               <>
-                任選 {CARD_STAMPS} 關過關，再上來領<span className="hd-mark">通關賀卡</span>。
+                任意三關過關，就可以拿到<span className="hd-mark">通關賀卡</span>。
+                <br />
+                {cardProgress(stamps, card)}
               </>
             )}
           </p>
@@ -3054,7 +3069,7 @@ export default function Island() {
             <p className="text-sm tracking-[0.4em]" style={{ color: NAVY }}>
               慈濟島
             </p>
-            <p className="hd-hand mt-1 text-[34px] tracking-widest" style={{ color: CORAL }}>{cardTitle}</p>
+            <p className="hd-hand mt-1 text-[34px] tracking-widest" style={{ color: CORAL }}>闖關成功</p>
             <TitleRule className="mx-auto w-36" />
             {/* The player in front of 靜思精舍, medal on. */}
             <div className="relative mt-2" data-card-scene>
@@ -3069,20 +3084,12 @@ export default function Island() {
                 <Stamp key={s.id} place={s.place} size={52} />
               ))}
             </div>
-            <p className="mt-3 text-[15px] leading-relaxed text-(--hd-navy)">{allDone ? "慈濟島六個地方都玩過了" : `在慈濟島過了 ${cardStages.length} 關`}，把<span className="hd-mark">滿滿的福氣</span>帶回家！</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-(--hd-navy)">在慈濟島過了 {cardStages.length} 關，把<span className="hd-mark">滿滿的福氣</span>帶回家！</p>
             <p className="mx-auto mt-2 w-fit px-4 pt-1 text-xs tabular-nums opacity-60">{new Date().toLocaleDateString("zh-TW")}</p>
           </div>
           </div>
-          <CardActions card={cardRef} nick={nick} title={cardTitle} places={cardStages.map((s) => s.place)} date={new Date().toLocaleDateString("zh-TW")} text={allDone ? "我在慈濟島六個地方都玩過了，領到「全島圓滿」賀卡！換你來島上走走～" : `我在慈濟島過了 ${cardStages.length} 關，領到通關賀卡！換你來島上走走～`} />
-          <p className="mt-3 text-center text-sm">
-            「通關金牌」可以戴了。
-            {!allDone && (
-              <>
-                <br />
-                之後再過關，章會加到賀卡上；六關都過，標題會換成「全島圓滿」。
-              </>
-            )}
-          </p>
+          <CardActions card={cardRef} nick={nick} places={cardStages.map((s) => s.place)} date={new Date().toLocaleDateString("zh-TW")} text={`我在慈濟島過了 ${cardStages.length} 關，領到通關賀卡！換你來島上走走～`} />
+          <p className="mt-3 text-center text-sm">「通關金牌」可以戴了。</p>
         </Sheet>
       )}
 
@@ -3340,16 +3347,6 @@ export default function Island() {
       {confirm && <ConfirmSheet {...confirm} onYes={confirm.run} onClose={() => setConfirm(null)} />}
 
       {/* First visit: one small card, out of the way, with its own ×. The map stays usable behind it. */}
-      {showHint && !anySheet && (
-        <div className="hd-font pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-3 lg:right-(--isle-panel) lg:bottom-20">
-          <div className="hd-note ui-rise flex max-w-sm items-center gap-2 py-2.5 pr-1.5 pl-4 text-[14.5px] leading-snug text-(--hd-navy)" role="status">
-            <span>{land ? "用方向鍵或點地上走路，走到門口按 Enter 就能進去。" : "點地上就會走過去，點招牌會走到門口。"}有問題，找碼頭旁的阿福。</span>
-            <button type="button" onClick={closeHint} aria-label="關閉說明" className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-(--tc-blue) hover:bg-white/70 active:scale-95">
-              <CloseIcon className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

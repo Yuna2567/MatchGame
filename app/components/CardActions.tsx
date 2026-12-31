@@ -9,7 +9,7 @@ import { cardImage } from "../lib/cardImage";
 const FILE_NAME = "慈濟島通關賀卡.png";
 
 /** 分享 and 下載 under the 通關賀卡. The picture is made as the card opens, so both work at one tap. */
-export function CardActions({ card, title, nick, places, date, text }: { title: string; card: RefObject<HTMLElement | null>; nick: string; places: string[]; date: string; text: string }) {
+export function CardActions({ card, nick, places, date, text }: { card: RefObject<HTMLElement | null>; nick: string; places: string[]; date: string; text: string }) {
   const [picture, setPicture] = useState<{ file: File; src: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -19,7 +19,7 @@ export function CardActions({ card, title, nick, places, date, text }: { title: 
   useEffect(() => {
     let gone = false;
     (async () => {
-      const blob = await cardImage(card.current!, { title, nick, places: list.split(","), date });
+      const blob = await cardImage(card.current!, { nick, places: list.split(","), date });
       // A data URL, since a long press can't save a blob one in some apps' browsers.
       const src = await new Promise<string>((done, fail) => {
         const reader = new FileReader();
@@ -32,7 +32,7 @@ export function CardActions({ card, title, nick, places, date, text }: { title: 
     return () => {
       gone = true;
     };
-  }, [card, title, nick, list, date]);
+  }, [card, nick, list, date]);
 
   const url = typeof window === "undefined" ? "" : `${window.location.origin}/`;
   const share = async () => {

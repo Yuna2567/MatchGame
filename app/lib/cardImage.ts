@@ -29,11 +29,11 @@ async function svgPicture(svg: SVGSVGElement, w: number, h: number): Promise<HTM
 }
 
 /** `card` holds the drawings: [data-card-scene] and [data-card-player]. */
-export async function cardImage(card: HTMLElement, { title, nick, places, date }: { title: string; nick: string; places: string[]; date: string }): Promise<Blob> {
+export async function cardImage(card: HTMLElement, { nick, places, date }: { nick: string; places: string[]; date: string }): Promise<Blob> {
   const scene = card.querySelector<SVGSVGElement>("[data-card-scene] svg")!;
   const player = card.querySelector<SVGSVGElement>("svg[data-card-player]")!;
   const family = getComputedStyle(card.querySelector(".hd-hand")!).fontFamily;
-  await document.fonts.load(`40px ${family}`, `慈濟島${title}${nick}${places.join("")}`).catch(() => {});
+  await document.fonts.load(`40px ${family}`, `慈濟島闖關成功${nick}${places.join("")}`).catch(() => {});
 
   const probe = card.appendChild(document.createElement("i"));
   const colour = (name: string) => {
@@ -84,7 +84,7 @@ export async function cardImage(card: HTMLElement, { title, nick, places, date }
   const star = "M0.4 -8.8L-0.3 8.6M-8.6 0.6L8.8 -0.4M-6.2 -5.9L6.4 6.1M-5.8 6.3L6.1 -6";
   for (const [x, y, s] of [[70, 70, 2.4], [W - 70, 70, 2.4], [70, H - 70, 1.8], [W - 70, H - 70, 1.8]]) lines(star, x, y, s, coral, 2.1);
   write("慈濟島", W / 2, 96, 38, blue, 16);
-  write(title, W / 2, 200, 92, coral, 12);
+  write("闖關成功", W / 2, 200, 92, coral, 12);
   lines("M4 8.5C30 6.5 58 5.2 80 4.6c-10 2.4-14 4.6-7 5.2 9 .5 30-2.6 50-3.8 12-.7 22-1.2 33-1.4", W / 2 - 180, 214, 2.25, coral, 1.8);
 
   const { x, y, w, h } = SCENE;
