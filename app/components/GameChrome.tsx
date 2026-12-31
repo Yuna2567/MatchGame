@@ -207,7 +207,7 @@ export function TimeBar({
           <div className={`h-full rounded-full ${low ? "bg-(--g-coral-dark)" : "bg-(--g-blue)"}`} style={{ width: `${share * 100}%` }} />
         </div>
       )}
-      <span className="tc-num w-12 shrink-0 text-right text-sm" aria-hidden="true">
+      <span className="tc-num min-w-12 shrink-0 text-right text-sm whitespace-nowrap" aria-hidden="true">
         {seconds} 秒
       </span>
     </div>

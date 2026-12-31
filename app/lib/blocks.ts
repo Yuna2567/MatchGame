@@ -55,8 +55,13 @@ const SHAPES: number[][][] = [
 
 export const KIND_COUNT = SHAPES.length;
 
-export function emptyBoard(): Board {
-  return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+/** 長輩模式: a small well with big blocks, and only the four easiest pieces. */
+export const EASY_COLS = 6;
+export const EASY_ROWS = 12;
+const EASY_KINDS = [1, 2, 6, 7];
+
+export function emptyBoard(cols = COLS, rows = ROWS): Board {
+  return Array.from({ length: rows }, () => Array(cols).fill(0));
 }
 
 export function shapeOf(kind: number): number[][] {
@@ -64,8 +69,8 @@ export function shapeOf(kind: number): number[][] {
 }
 
 /** All seven kinds in random order, so no kind is starved for long. */
-export function newBag(random: () => number = Math.random): number[] {
-  const bag = Array.from({ length: KIND_COUNT }, (_, i) => i + 1);
+export function newBag(random: () => number = Math.random, easy = false): number[] {
+  const bag = easy ? [...EASY_KINDS] : Array.from({ length: KIND_COUNT }, (_, i) => i + 1);
   for (let i = bag.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [bag[i], bag[j]] = [bag[j], bag[i]];
@@ -77,7 +82,7 @@ export function newBag(random: () => number = Math.random): number[] {
  * A new piece at the top middle, its first filled row on the top row. With
  * `fu`, one of its blocks is a 福 block: a full row it helps to fill scores extra.
  */
-export function spawn(kind: number, fu = false): Piece {
+export function spawn(kind: number, fu = false, cols = COLS): Piece {
   let cells = shapeOf(kind);
   if (fu) {
     // Copy before marking: the shape tables are shared.
@@ -85,7 +90,7 @@ export function spawn(kind: number, fu = false): Piece {
     cells = cells.map((row) => row.map((v) => (v && ++seen === 2 ? 2 : v)));
   }
   const firstRow = cells.findIndex((row) => row.some(Boolean));
-  return { kind, cells, x: Math.floor((COLS - cells.length) / 2), y: -firstRow };
+  return { kind, cells, x: Math.floor((cols - cells.length) / 2), y: -firstRow };
 }
 
 export function rotate(cells: number[][]): number[][] {
@@ -100,7 +105,7 @@ export function fits(board: Board, p: Piece): boolean {
       if (!p.cells[r][c]) continue;
       const x = p.x + c;
       const y = p.y + r;
-      if (x < 0 || x >= COLS || y >= ROWS) return false;
+      if (x < 0 || x >= board[0].length || y >= board.length) return false;
       if (y >= 0 && board[y][x]) return false;
     }
   }
@@ -164,7 +169,7 @@ export function lock(
   );
   const cleared = next.flatMap((row, y) => (row.every(Boolean) ? [y] : []));
   const kept = next.filter((_, y) => !cleared.includes(y));
-  const fresh = Array.from({ length: cleared.length }, () => Array(COLS).fill(0));
+  const fresh = Array.from({ length: cleared.length }, () => Array(board[0].length).fill(0));
   return { board: [...fresh, ...kept], cleared, toppedOut, fuRows: fuRows.filter((y) => cleared.includes(y)) };
 }
 

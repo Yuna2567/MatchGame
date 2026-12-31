@@ -48,6 +48,7 @@ export type HairId =
   | "bun"
   | "twintails"
   | "braids"
+  | "plaits"
   | "curly"
   | "bob";
 export type AccessoryId =
@@ -138,13 +139,14 @@ export const HAIRS: { id: HairId; name: string }[] = [
   { id: "bun", name: "包包頭" },
   { id: "twintails", name: "雙馬尾" },
   { id: "braids", name: "蜈蚣辮" },
+  { id: "plaits", name: "雙辮子" },
   { id: "curly", name: "捲髮" },
   { id: "bob", name: "妹妹頭" },
 ];
 
 /** Haircuts that read as a boy's and as a girl's, for the closet's quick pick and random starter looks. */
 export const BOY_HAIRS: HairId[] = ["short", "buzz", "sidepart", "spiky", "mushroom"];
-export const GIRL_HAIRS: HairId[] = ["long", "ponytail", "bun", "twintails", "braids", "curly", "bob"];
+export const GIRL_HAIRS: HairId[] = ["long", "ponytail", "bun", "twintails", "braids", "plaits", "curly", "bob"];
 
 export const HAIR_COLORS: { color: string; name: string }[] = [
   { color: "#303c44", name: "黑色" },
@@ -395,6 +397,17 @@ function Dot({ x, y, r, c }: { x: number; y: number; r: number; c: string }) {
   return <circle cx={x} cy={y} r={r} fill={c} />;
 }
 
+/** A shirt collar: the neck shows in a small V, and a flap folds down on each side of it. */
+function Collar({ c, c2, skin }: { c: string; c2: string; skin: string }) {
+  return (
+    <>
+      <F d="M-2.9 -38.4H2.9L0 -33.7Z" c={skin} />
+      <F d="M-2.7 -38.3L0 -33.8L-2.5 -31.9L-5.4 -36.2Q-4.4 -37.9 -2.7 -38.3Z" c={c} />
+      <F d="M2.7 -38.3L0 -33.8L2.5 -31.9L5.4 -36.2Q4.4 -37.9 2.7 -38.3Z" c={c2} />
+    </>
+  );
+}
+
 /** The volunteer's name card, pinned on the left side of the chest. */
 function NameCard() {
   return (
@@ -625,8 +638,17 @@ function BackHair({ hair, color, skin, hat, hood, ownHood, top }: { hair: HairId
           <F d={oval(0, 4.7, 5, 4.5)} c={mix(color, "#ffffff", 0.07)} />
         </>
       )}
-      {(hair === "twintails" || hair === "braids") && <S d="M0 -12.4V8.8" c={mix(color, "#ffffff", 0.16)} w={0.5} />}
+      {(hair === "twintails" || hair === "braids" || hair === "plaits") && <S d="M0 -12.4V8.8" c={mix(color, "#ffffff", 0.16)} w={0.5} />}
       {hair === "twintails" && [-1, 1].map((k) => <Dot key={k} x={k * 10.2} y={hat ? 1 : -3.4} r={1.9} c={CORAL} />)}
+      {hair === "plaits" &&
+        [-1, 1].map((k) => (
+          <g key={k}>
+            <Plait pts={[0, 1, 2, 3, 4, 5].map((i) => [k * (7.8 - i * 0.12), 5.6 + i * 2.3, 2.9 - i * 0.18] as [number, number, number])} color={mix(color, "#ffffff", 0.1)} dark={color} line={dark} />
+            <Dot x={k * 7.8} y={4} r={1.7} c={CORAL} />
+            <F d={`M${k * 7.1 - 1.3} 18.4h2.6L${k * 7.1} 22Z`} c={color} />
+            <F d={box(k * 7.1 - 1.6, 17.8, 3.2, 1.5, 0.7)} c={CORAL} />
+          </g>
+        ))}
       {hair === "braids" &&
         [-1, 1].map((k) => (
           <g key={k}>
@@ -723,7 +745,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
 
           {/* Hair behind the head: the darker nape tone. */}
           {boy && look.hair !== "buzz" && <F d={BOY_BACK} c={hairBack} />}
-          {(look.hair === "ponytail" || look.hair === "bun" || look.hair === "twintails" || look.hair === "braids") && !ownHood && (
+          {(look.hair === "ponytail" || look.hair === "bun" || look.hair === "twintails" || look.hair === "braids" || look.hair === "plaits") && !ownHood && (
             <F d="M-10.8 1.4C-11.5 -6.6 -6.4 -11 0 -11S11.5 -6.6 10.8 1.4L10 5.6Q0 7 -10 5.6Z" c={hairBack} />
           )}
           {look.hair === "long" && !ownHood && (
@@ -753,6 +775,18 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
               <S d="M10.4 -1.4Q12 -1.8 13.4 -1.2" c={shade(SCRUNCHIE, 0.82)} w={0.6} />
             </g>
           )}
+          {look.hair === "plaits" &&
+            !ownHood &&
+            !back &&
+            [-1, 1].map((s) => (
+              // 雙辮子: tied under the ears, behind the cheeks, over soft bangs.
+              <g key={s}>
+                <F d={`M${s * 10 - 1.3} 17.4h2.6L${s * 10.2} 21Z`} c={hair} />
+                <Plait pts={[0, 1, 2, 3, 4].map((i) => [s * (10.6 - i * 0.12), 6.6 + i * 2.3, 2.9 - i * 0.18] as [number, number, number])} color={hair} dark={hairShade} line={hairBack} />
+                <Dot x={s * 10.3} y={4.6} r={1.7} c={CORAL} />
+                <F d={box(s * 10 - 1.6, 16.8, 3.2, 1.5, 0.7)} c={CORAL} />
+              </g>
+            ))}
           {look.hair === "braids" &&
             !ownHood &&
             !back &&
@@ -842,13 +876,11 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
             <F d="M-1.7 -28.4h3.4l1 4.6l-2.7 -1.5l-2.7 1.5z" c={shade(outfit.top, 0.8)} />
           </>
         )}
-        {(id === "apron" || id === "vest") && <F d="M-4.6 -36.9L-0.3 -33.6L-3.2 -31.9L-6 -35.3ZM4.6 -36.9L0.3 -33.6L3.2 -31.9L6 -35.3Z" c={id === "vest" ? shade(outfit.top, 0.86) : WHITE} />}
+        {(id === "apron" || id === "vest") && <Collar c={id === "vest" ? shade(outfit.top, 0.86) : WHITE} c2={id === "vest" ? shade(outfit.top, 0.8) : "#ececec"} skin={skinShade} />}
         {POLOS.includes(id) && (
           <>
             <F d="M-0.2 -34.4V-30.6H0.2V-34.4Z" c={topShade} />
-            {/* White collar, two flaps folded down from the neck. */}
-            <F d="M0 -34.3L-3.4 -37Q-5.1 -36.9 -5.5 -36Q-4.2 -33.8 -2.2 -33.2Z" c={WHITE} />
-            <F d="M0 -34.3L3.4 -37Q5.1 -36.9 5.5 -36Q4.2 -33.8 2.2 -33.2Z" c="#ececec" />
+            <Collar c={WHITE} c2="#ececec" skin={skinShade} />
             <F d="M-9.45 -22.8Q0 -21.6 9.45 -22.8L9.5 -21Q0 -19.8 -9.5 -21Z" c={INK} />
             <F d={box(-1.2, -22.6, 2.4, 1.9, 0.4)} c="#6e7a84" />
           </>
@@ -896,6 +928,8 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
         {id === "suit" && (
           <>
             <F d="M-3.5 -36.6H3.5L0 -27.6Z" c="#cfe0f0" />
+            <F d="M-2.5 -38.2H2.5L0 -35Z" c={skinShade} />
+            <F d="M-2.4 -38.1L0 -35L-1.7 -33.4L-3.6 -36.4ZM2.4 -38.1L0 -35L1.7 -33.4L3.6 -36.4Z" c="#e6f0f9" />
             <F d="M-0.9 -34.8H0.9L1.3 -29.4L0 -28L-1.3 -29.4Z" c="#3a5480" />
             <F d={box(-1.3, -31.4, 2.6, 0.6, 0.2)} c="#e3bd5b" />
             <F d="M-3.5 -36.6L0 -27.4L-1.6 -27.2L-5.2 -32.6L-3.8 -33.2L-5.4 -35.2ZM3.5 -36.6L0 -27.4L1.6 -27.2L5.2 -32.6L3.8 -33.2L5.4 -35.2Z" c={topShade} />
@@ -970,7 +1004,8 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
           <>
             <path d="M-9.7 -31.8h19.4M-9.5 -26.6h19M-9.4 -22.2h18.8M-4.4 -35.2v14.2M4.4 -35.2v14.2" stroke={shade(top, 0.8)} strokeWidth={1} />
             <path d="M-9.7 -29.2h19.4M-1.6 -35v14.2M1.6 -35v14.2" stroke={WHITE} strokeOpacity={0.45} strokeWidth={0.45} />
-            <F d="M-3.6 -36.6L0 -33L3.6 -36.6L4.4 -33.4L1.4 -32.2L0 -33L-1.4 -32.2L-4.4 -33.4Z" c="#f6e0d6" />
+            <F d="M-0.35 -34V-20.8H0.35V-34Z" c={shade(top, 0.72)} />
+            <Collar c={mix(top, "#ffffff", 0.35)} c2={mix(top, "#ffffff", 0.2)} skin={skinShade} />
           </>
         )}
         {id === "hoodie" && (

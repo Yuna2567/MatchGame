@@ -85,8 +85,8 @@ export const REQUESTS: BoxRequest[] = [
 ];
 
 /** A request that isn't the same as the last one. Event handlers only. */
-export function pickRequest(last: BoxRequest | null, random: () => number = Math.random): BoxRequest {
-  const pool = REQUESTS.filter((r) => r !== last);
+export function pickRequest(last: BoxRequest | null, easy = false, random: () => number = Math.random): BoxRequest {
+  const pool = REQUESTS.filter((r) => r !== last && (!easy || r.more.length === 1));
   return pool[Math.floor(random() * pool.length)];
 }
 
@@ -119,6 +119,14 @@ export function makeSlip(
   }
   const order = (id: ReliefItemId) => RELIEF_ITEMS.findIndex((i) => i.id === id);
   return lines.sort((a, b) => order(a.id) - order(b.id));
+}
+
+/** 長輩模式: two of what the box is for and one other thing, every time. */
+export function easySlip(request: BoxRequest, random: () => number = Math.random): SlipLine[] {
+  const main = request.more[0];
+  const rest = RELIEF_ITEMS.filter((i) => i.id !== main);
+  const other = rest[Math.floor(random() * rest.length)].id;
+  return RELIEF_ITEMS.filter((i) => i.id === main || i.id === other).map((i) => ({ id: i.id, need: i.id === main ? 2 : 1, have: 0 }));
 }
 
 export const slipDone = (slip: SlipLine[]) => slip.every((l) => l.have >= l.need);

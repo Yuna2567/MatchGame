@@ -34,6 +34,8 @@ import { QUESTIONS } from "../lib/questions";
 import { rankFor } from "../lib/rank";
 import { earnStamp } from "../lib/island";
 import { earnRoundPoints } from "../lib/points";
+import { readEasy } from "../lib/easy";
+import { GameBoardModal, GameRank } from "./GameBoard";
 import { COLOR_MODE_KEY, readPref, writePref } from "../lib/prefs";
 import { sound } from "../lib/sound";
 
@@ -317,13 +319,56 @@ function trimToCount<T extends { layer: number }>(allPositions: T[], usedTotal: 
   return allPositions.filter((_, idx) => !toRemove.has(idx));
 }
 
-function buildLevelBoard(level: number, seed: number): { tiles: BoardTile[]; shape: BoardShape } {
+function buildLevelBoard(level: number, seed: number, easy: boolean): { tiles: BoardTile[]; shape: BoardShape } {
   random = seededRandom(seed);
   try {
-    return generateLevelBoard(level);
+    return easy ? simpleBoard(easyPlan(level), level) : level <= WARM_UP.length ? simpleBoard(WARM_UP[level - 1], level) : generateLevelBoard(level - WARM_UP.length);
   } finally {
     random = Math.random;
   }
+}
+
+/** A small board laid out by hand: how many kinds of tile, and how many tiles on each layer. */
+interface SimplePlan {
+  types: number;
+  layers: number[];
+}
+/** The first levels, gentle on purpose. After them the generated boards start. */
+const WARM_UP: SimplePlan[] = [
+  { types: 3, layers: [9] },
+  { types: 4, layers: [10, 2] },
+  { types: 5, layers: [11, 4] },
+  { types: 6, layers: [12, 5, 1] },
+];
+/**
+ * 長輩模式: never more than three kinds. Seven tray slots can't fill up with
+ * three kinds (two of each is six), so a level can't be lost.
+ */
+const easyPlan = (level: number): SimplePlan =>
+  level <= 3 ? { types: 3, layers: [9] } : level <= 8 ? { types: 3, layers: [15, 3] } : { types: 3, layers: [18, 7, 2] };
+
+function simpleBoard({ types, layers }: SimplePlan, level: number): { tiles: BoardTile[]; shape: BoardShape } {
+  const { cols0, rows0 } = levelShape(level);
+  const spots = layers.flatMap((count, layer) => {
+    const odd = layer % 2;
+    // Tidy rows from the middle out, so every picture is easy to find.
+    const cols = odd ? cols0 - 1 : cols0;
+    const rows = odd ? rows0 - 1 : rows0;
+    const perRow = layer === 0 && count <= 12 ? (count <= 9 ? 3 : 4) : cols;
+    const need = Math.ceil(count / perRow);
+    const cells = Array.from({ length: need * perRow }, (_, n) => ({
+      i: (n % perRow) + Math.floor((cols - perRow) / 2),
+      j: Math.floor(n / perRow) + Math.floor((rows - need) / 2),
+    }));
+    const kept = layer === 0 ? cells.slice(0, count) : shuffle(cells).slice(0, count);
+    return kept.map(({ i, j }) => ({ layer, x: 2 * i + 1 + odd, y: 2 * j + 1 + odd }));
+  });
+  const kinds = shuffle(TILE_DEFS).slice(0, types);
+  const faces = shuffle(spots.map((_, n) => kinds[Math.floor(n / 3) % types].id));
+  return {
+    tiles: spots.map((p, n) => ({ uid: `t${level}-${uidCounter++}`, type: faces[n], ...p })),
+    shape: { cols0, rows0 },
+  };
 }
 
 function generateLevelBoard(level: number): { tiles: BoardTile[]; shape: BoardShape } {
@@ -455,9 +500,13 @@ export default function MatchGame() {
   const [entryBoard, setEntryBoard] = useState<BoardData | null>(null);
   const [showRegister, setShowRegister] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  /** 遊戲排行榜 by nickname; the one above is for the sign-up campaign. */
+  const [showRanks, setShowRanks] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [seed, setSeed] = useState(0);
+  /** The board now on show is a 長輩模式 one. */
+  const [boardEasy, setBoardEasy] = useState(false);
   const [toolsUsed, setToolsUsed] = useState(0);
   const [result, setResult] = useState<LevelResult | null>(null);
   /** 福氣點 from the level that just ended. */
@@ -478,7 +527,9 @@ export default function MatchGame() {
     const incoming = parseChallenge(window.location.search, TILE_DEFS.length);
     const initialLevel = incoming?.level ?? 1;
     const initialSeed = incoming?.seed ?? randomSeed();
-    const initial = buildLevelBoard(initialLevel, initialSeed);
+    const initialEasy = incoming?.easy ?? readEasy();
+    const initial = buildLevelBoard(initialLevel, initialSeed, initialEasy);
+    setBoardEasy(initialEasy);
     setChallenge(incoming);
     setLevel(initialLevel);
     setSeed(initialSeed);
@@ -550,8 +601,9 @@ export default function MatchGame() {
     play(sound.click);
   }
 
-  function startLevel(nextLevel: number, resetScore: boolean, nextSeed: number = randomSeed()) {
-    const next = buildLevelBoard(nextLevel, nextSeed);
+  function startLevel(nextLevel: number, resetScore: boolean, nextSeed: number = randomSeed(), easy: boolean = readEasy()) {
+    const next = buildLevelBoard(nextLevel, nextSeed, easy);
+    setBoardEasy(easy);
     setSeed(nextSeed);
     setToolsUsed(0);
     setResult(null);
@@ -583,7 +635,7 @@ export default function MatchGame() {
       leaveChallenge();
       startLevel(level + 1, false);
     } else if (challenge) {
-      startLevel(challenge.level, true, challenge.seed);
+      startLevel(challenge.level, true, challenge.seed, challenge.easy);
     } else {
       startLevel(1, true);
     }
@@ -827,6 +879,7 @@ export default function MatchGame() {
 
   const entryModals = (
     <>
+      {showRanks && <GameBoardModal game="match" onClose={() => setShowRanks(false)} />}
       {showLeaderboard && (
         <LeaderboardModal
           board={entryBoard}
@@ -886,7 +939,7 @@ export default function MatchGame() {
               openTutorial();
             }}
             onColorMode={() => setShowColorMode(true)}
-            onLeaderboard={openLeaderboard}
+            onLeaderboard={() => setShowRanks(true)}
             onPrivacy={() => setShowPrivacy(true)}
           />
           {colorModeModal}
@@ -1108,11 +1161,12 @@ export default function MatchGame() {
               entryBoard={entryBoard}
               onRegister={() => setShowRegister(true)}
               onLeaderboard={openLeaderboard}
+              easy={boardEasy}
               newStamp={newStamp && gameStatus === "won"}
               points={gained}
             />
           )}
-          {showShare && <ShareModal challenge={{ level, seed, result }} onClose={() => setShowShare(false)} />}
+          {showShare && <ShareModal challenge={{ level, seed, easy: boardEasy, result }} onClose={() => setShowShare(false)} />}
           {rewardFor && rewardMethod === null && (
             <RewardChoiceModal
               title={rewardFor === "revive" ? "復活，繼續挑戰" : `再得 1 次「${POWER_NAMES[rewardFor]}」`}
@@ -1328,7 +1382,9 @@ function ResultModal({
   onLeaderboard,
   newStamp,
   points,
+  easy,
 }: {
+  easy: boolean;
   newStamp: boolean;
   points: number;
   status: "won" | "lost";
@@ -1367,6 +1423,7 @@ function ResultModal({
         <p className="mt-1 text-sm text-(--g-text)">{won ? "恭喜清空本關所有方塊" : "收集欄已經放滿了"}</p>
         {newStamp && <StampEarned place="靜思書軒" />}
         <PointsGained n={points} />
+        <GameRank game="match" score={score} easy={easy} />
         {rows && result && rival ? (
           <div className="mt-3 rounded-3xl bg-(--g-tint) p-3">
             <p className="text-lg text-(--g-coral)">{OUTCOME_TEXT[compareResults(result, rival)]}</p>

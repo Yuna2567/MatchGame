@@ -284,10 +284,10 @@
  * fill the window's height, not so big that a narrow window shows too little
  * of it. A camera (a transform set from Island.tsx) slides it left and right.
  */
+.isle-stage {
+  background: var(--isle-sea-deep);
+}
 @media (min-width: 1024px) {
-  .isle-stage {
-    background: var(--isle-sea-deep);
-  }
   .isle-cam {
     /* The island's short side (500 map units) fills most of the window's height. */
     --cam-h: min(calc(100dvh * 0.9), calc(100vw * 500 / 720));

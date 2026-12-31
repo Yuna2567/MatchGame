@@ -12,6 +12,7 @@ import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs
 import StampEarned from "./StampEarned";
 import { PointsGained, PointsToast } from "./PointsGained";
 import StampPopup from "./StampPopup";
+import { MoveIcon } from "./uiIcons";
 import { roundSeconds, useEasy } from "../lib/easy";
 import { REVIVE_SECONDS, ReviveBox } from "./Revive";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
@@ -26,17 +27,20 @@ import {
   STREAK,
   STREAK_BONUS,
   binName,
+  easyRound,
   nextRound,
   pickPraise,
   rollChallenge,
   rightAnswer,
   rightWords,
   tipOf,
+  type BinId,
   type Question,
 } from "../lib/recycle";
 import { sound } from "../lib/sound";
+import { bestKey } from "../lib/board";
+import { GameRank, RankButton } from "./GameBoard";
 
-const BEST_KEY = "recyclegame:best";
 /** What was asked lately, so the next round brings something else. */
 const RECENT_KEY = "recyclegame:recent";
 function readRecent(): string[] {
@@ -72,7 +76,10 @@ interface Feedback {
 const noSubscribe = () => () => {};
 
 export default function RecycleGame() {
-  const seconds = roundSeconds(ROUND_SECONDS, useEasy());
+  const easy = useEasy();
+  const recordKey = bestKey("recycle", easy);
+  const seconds = roundSeconds(ROUND_SECONDS, easy);
+  const newQuestions = easy ? easyRound : nextRound;
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(noSubscribe, () => readColorMode() ?? "normal", () => "normal");
@@ -82,7 +89,7 @@ export default function RecycleGame() {
   const [muted, setMuted] = useState(false);
   /** The pause sheet is open; the clock waits. */
   const [paused, setPaused] = useState(false);
-  const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(BEST_KEY)) || 0, () => 0);
+  const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(recordKey)) || 0, () => 0);
   const [newRecord, setNewRecord] = useState<number | null>(null);
   const best = Math.max(savedBest, newRecord ?? 0);
   const [newBest, setNewBest] = useState(false);
@@ -122,9 +129,9 @@ export default function RecycleGame() {
 
   const finish = useCallback(() => {
     play(sound.win);
-    const previous = Number(readPref(BEST_KEY)) || 0;
+    const previous = Number(readPref(recordKey)) || 0;
     if (score > previous) {
-      writePref(BEST_KEY, String(score));
+      writePref(recordKey, String(score));
       setNewRecord(score);
       setNewBest(previous > 0);
     } else {
@@ -134,7 +141,7 @@ export default function RecycleGame() {
     paidRef.current = right;
     setGained((g) => ({ n: points, id: g.id + 1, quit: false }));
     setScreen("over");
-  }, [play, score, right]);
+  }, [play, score, right, recordKey]);
   // The clock calls the latest finish(), which knows the final score.
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -183,7 +190,7 @@ export default function RecycleGame() {
     paidRef.current = 0;
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     if (!shown.current.length) shown.current = readRecent();
-    setQueue(nextRound(shown.current));
+    setQueue(newQuestions(shown.current));
     setScore(0);
     setRight(0);
     setAsked(0);
@@ -225,7 +232,7 @@ export default function RecycleGame() {
 
   const advance = () => {
     setFeedback(null);
-    setQueue((list) => (list.length > 1 ? list.slice(1) : nextRound(shown.current)));
+    setQueue((list) => (list.length > 1 ? list.slice(1) : newQuestions(shown.current)));
   };
 
   const answer = (picked: string) => {
@@ -274,7 +281,7 @@ export default function RecycleGame() {
     }
     // Maybe start a short challenge for the next few items.
     const challenge =
-      !eventRef.current && count >= EVENT_FROM && count - lastEventAt.current >= EVENT_GAP ? rollChallenge(EVENT_CHANCE) : null;
+      !easy && !eventRef.current && count >= EVENT_FROM && count - lastEventAt.current >= EVENT_GAP ? rollChallenge(EVENT_CHANCE) : null;
     if (challenge) {
       lastEventAt.current = count;
       setEvent(challenge === "chain" ? { kind: "chain", done: 0 } : { kind: "speed", ms: SPEED_MS });
@@ -283,11 +290,11 @@ export default function RecycleGame() {
     const extra = extras.length ? extras.join("・") : null;
     const big = bonus || extraPoints >= CHAIN_BONUS;
     setFeedback({ right: ok, q, picked, bonus, label, extra });
-    feedbackTimer.current = setTimeout(advance, ok ? (big ? 900 : extra ? 600 : RIGHT_PAUSE_MS) : WRONG_PAUSE_MS);
+    feedbackTimer.current = setTimeout(advance, ok ? (big ? 900 : extra ? 600 : RIGHT_PAUSE_MS) : easy ? WRONG_PAUSE_MS * 1.6 : WRONG_PAUSE_MS);
   };
 
   /** What can be picked for this question, in order. */
-  const choices = !q ? [] : q.kind === "bin" ? BINS.map((b) => b.id as string) : q.kind === "find" ? q.options.map((o) => o.id as string) : q.kind === "yesno" ? ["對", "不對"] : q.options;
+  const choices = !q ? [] : q.kind === "bin" ? (q.bins ?? BINS.map((b) => b.id)).map((id) => id as string) : q.kind === "find" ? q.options.map((o) => o.id as string) : q.kind === "yesno" ? ["對", "不對"] : q.options;
 
   // Number keys pick the choices in order, on a computer keyboard.
   const answerRef = useRef((i: number) => void i);
@@ -395,17 +402,28 @@ export default function RecycleGame() {
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始遊戲
         </button>
+        <RankButton game="recycle" />
         <div className="relative mt-8 rounded-3xl bg-(--g-tint) p-4 pt-6 text-sm leading-relaxed text-(--g-text) lg:p-5 lg:pt-7">
           <TitlePill className="absolute -top-3.5 left-4 text-base">怎麼玩</TitlePill>
           <ul className="tc-list space-y-1">
-            <li>題目有四種：丟哪一桶、找出來、對不對、先做什麼。</li>
-            <li>看清楚題目，點下面<Mark>正確的答案</Mark>，答對一題 {POINTS} 分。</li>
-            <li>連續答對 {STREAK} 題，再加 {STREAK_BONUS} 分。</li>
-            <li>
-              偶爾會有「連續題」：接下來 {CHAIN_LEN} 題全對，加 {CHAIN_BONUS} 分。
-            </li>
-            <li>還有「快問快答」：{SPEED_MS / 1000} 秒內答對的題目<Mark>分數加倍</Mark>。</li>
-            <li>答錯會告訴你正確答案，看說明的時候不扣時間。</li>
+            {easy ? (
+              <>
+                <li>看畫面上是什麼東西。</li>
+                <li>下面有兩個桶子，點<Mark>對的那一個</Mark>。</li>
+                <li>答錯沒關係，會告訴你正確答案。</li>
+              </>
+            ) : (
+              <>
+                <li>題目有四種：丟哪一桶、找出來、對不對、先做什麼。</li>
+                <li>看清楚題目，點下面<Mark>正確的答案</Mark>，答對一題 {POINTS} 分。</li>
+                <li>連續答對 {STREAK} 題，再加 {STREAK_BONUS} 分。</li>
+                <li>
+                  偶爾會有「連續題」：接下來 {CHAIN_LEN} 題全對，加 {CHAIN_BONUS} 分。
+                </li>
+                <li>還有「快問快答」：{SPEED_MS / 1000} 秒內答對的題目<Mark>分數加倍</Mark>。</li>
+                <li>答錯會告訴你正確答案，看說明的時候不扣時間。</li>
+              </>
+            )}
           </ul>
           <p className="mt-2 hidden items-center gap-1.5 text-(--g-muted) lg:flex">
             電腦可以按 <Kbd>1</Kbd>–<Kbd>5</Kbd> 選答案，<Kbd>Esc</Kbd> 暫停
@@ -432,6 +450,7 @@ export default function RecycleGame() {
         </p>
         {newStamp && <StampEarned place="環保站" />}
         <PointsGained n={gained.n} />
+        <GameRank game="recycle" score={score} easy={easy} />
         {newBest ? (
           <p className="mx-auto mt-3 w-fit"><span className="tc-pill text-sm">新紀錄！</span></p>
         ) : (
@@ -454,7 +473,7 @@ export default function RecycleGame() {
                       </b>
                     ) : (
                       <>
-                        <b>{m.item.name}</b> → {binName(m.item.bin)}
+                        <b>{m.item.name}</b>要放{binName(m.item.bin)}
                       </>
                     )}
                     <br />
@@ -504,7 +523,7 @@ export default function RecycleGame() {
         <ul className="space-y-1.5 rounded-3xl bg-white p-4">
           {choices.map((c, i) => (
             <KeyRow key={c} keys={[NUMBER_KEYS[i]]}>
-              {q.kind === "bin" ? BINS[i].name : q.kind === "find" ? q.options[i].name : c}
+              {q.kind === "bin" ? binName(c as BinId) : q.kind === "find" ? q.options[i].name : c}
             </KeyRow>
           ))}
         </ul>
@@ -564,7 +583,7 @@ export default function RecycleGame() {
         )}
         {feedback?.right && (
           <div className="absolute top-3 flex flex-col items-center gap-1" role="status">
-            <p className="rounded-full bg-(--g-navy) px-4 py-1.5 text-lg text-(--g-on-navy)">✓ {feedback.label}</p>
+            <p className="rounded-full bg-(--g-navy) px-4 py-1.5 text-lg text-(--g-on-navy) flex items-center gap-1.5"><MoveIcon id="tick" className="h-5 w-5" />{feedback.label}</p>
             {feedback.extra && (
               <p className="rounded-full bg-white px-3 py-0.5 text-sm text-(--g-coral)">{feedback.extra}</p>
             )}
@@ -586,7 +605,7 @@ export default function RecycleGame() {
           const isAnswer = feedback && !feedback.right && rightAnswer(feedback.q) === c;
           const isWrongPick = feedback && !feedback.right && feedback.picked === c;
           const words = q.kind === "yesno" || q.kind === "first";
-          const bin = q.kind === "bin" ? BINS[i] : null;
+          const bin = q.kind === "bin" ? BINS.find((b) => b.id === c)! : null;
           const thing = q.kind === "find" ? q.options[i] : null;
           return (
             <button
@@ -594,7 +613,7 @@ export default function RecycleGame() {
               onClick={() => answer(c)}
               disabled={!!feedback}
               className={`relative flex flex-col items-center justify-center rounded-3xl transition active:scale-95 lg:flex-1 lg:py-4 ${
-                q.kind === "first" ? "min-h-13 w-full px-9 py-3 lg:min-h-28" : words ? "min-h-20 w-[47%] py-3 lg:min-h-28" : "w-[31%] py-2 lg:w-auto"
+                easy ? "w-[47%] py-5" : q.kind === "first" ? "min-h-13 w-full px-9 py-3 lg:min-h-28" : words ? "min-h-20 w-[47%] py-3 lg:min-h-28" : "w-[31%] py-2 lg:w-auto"
               } ${
                 isAnswer
                   ? "bg-white ring-4 ring-(--g-navy)"
@@ -604,9 +623,9 @@ export default function RecycleGame() {
               }`}
             >
               <Kbd className="absolute top-1.5 left-1.5 text-(--g-muted)">{NUMBER_KEYS[i]}</Kbd>
-              {bin && <BinArt id={bin.id} className="h-12 w-12 lg:h-20 lg:w-20" />}
+              {bin && <BinArt id={bin.id} className={easy ? "h-24 w-24" : "h-12 w-12 [@media(min-height:700px)]:h-16 [@media(min-height:700px)]:w-16 lg:h-20 lg:w-20"} />}
               {thing && <ItemArt id={thing.id} className="h-16 w-16 lg:h-24 lg:w-24" />}
-              <span className={words ? `text-lg text-(--g-text) ${q.kind === "yesno" ? "text-2xl" : ""}` : "mt-1 text-sm text-(--g-text) lg:text-base"}>
+              <span className={words ? `text-lg text-(--g-text) ${q.kind === "yesno" ? "text-2xl" : ""}` : easy ? "mt-2 text-xl text-(--g-text)" : "mt-1 text-sm text-(--g-text) lg:text-base"}>
                 {bin?.name ?? thing?.name ?? c}
               </span>
             </button>

@@ -41,8 +41,9 @@ import { BAMBOO_GOAL_COINS, earnStamp } from "../lib/island";
 import { earnRoundPoints } from "../lib/points";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
 import { sound } from "../lib/sound";
+import { bestKey } from "../lib/board";
+import { GameRank, RankButton } from "./GameBoard";
 
-const BEST_KEY = "bamboogame:best";
 
 type Screen = "start" | "playing" | "over";
 
@@ -86,7 +87,9 @@ const PETALS: [number, number, number, number][] = [
 const noSubscribe = () => () => {};
 
 export default function BambooGame() {
-  const pace = useEasy() ? EASY_PACE : 1;
+  const easy = useEasy();
+  const recordKey = bestKey("bamboo", easy);
+  const pace = easy ? EASY_PACE : 1;
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(noSubscribe, () => readColorMode() ?? "normal", () => "normal");
@@ -95,7 +98,7 @@ export default function BambooGame() {
   const [showColorMode, setShowColorMode] = useState(false);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
-  const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(BEST_KEY)) || 0, () => 0);
+  const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(recordKey)) || 0, () => 0);
   const [newRecord, setNewRecord] = useState<number | null>(null);
   const best = Math.max(savedBest, newRecord ?? 0);
   const [newBest, setNewBest] = useState(false);
@@ -136,9 +139,9 @@ export default function BambooGame() {
     const w = worldRef.current;
     const reached = w.saved >= BAMBOO_GOAL_COINS;
     play(reached ? sound.win : sound.match);
-    const previous = Number(readPref(BEST_KEY)) || 0;
+    const previous = Number(readPref(recordKey)) || 0;
     if (w.saved > previous) {
-      writePref(BEST_KEY, String(w.saved));
+      writePref(recordKey, String(w.saved));
       setNewRecord(w.saved);
       setNewBest(previous > 0);
     } else {
@@ -154,7 +157,7 @@ export default function BambooGame() {
       bestCombo: w.bestCombo,
     });
     setScreen("over");
-  }, [play]);
+  }, [play, recordKey]);
 
   // Leaving the tab pauses the round; the player taps to carry on.
   useEffect(() => {
@@ -255,11 +258,11 @@ export default function BambooGame() {
 
   const start = () => {
     paidRef.current = 0;
-    worldRef.current = newWorld(Math.random);
+    worldRef.current = newWorld(Math.random, easy);
     tubeRef.current = 0.5;
     setScene({ sky: SKIES[Math.floor(Math.random() * SKIES.length)], petals: Math.random() < 0.5 });
     targetRef.current = null;
-    setView(START_VIEW);
+    setView({ ...START_VIEW, tubeW: tubeWidth(worldRef.current) });
     setResult(null);
     setNewBest(false);
     setNewStamp(false);
@@ -388,17 +391,22 @@ export default function BambooGame() {
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始存錢
         </button>
+        <RankButton game="bamboo" />
         <div className="bb-note relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
           <TitlePill className="absolute -top-3.5 left-4 text-base">怎麼玩</TitlePill>
           <ul className="tc-list space-y-1">
             <li>手指在畫面上左右滑，竹筒會跟著走；電腦可以用方向鍵。</li>
             <li><Mark>接住掉下來的</Mark> 1 元、5 元、10 元；紅包一個 {REDBAG_VALUE} 元。</li>
-            <li>接到亮亮的星星，竹筒會變寬一下，或東西掉得慢一點。</li>
-            <li>越到後面掉得越快，中間也可能下錢幣雨、起風。</li>
-            <li><Mark>葉子不是錢</Mark>，接到不扣錢，只是連續會斷掉。</li>
-            <li>
-              連續接到 {COMBO_STEP} 枚，多存 {COMBO_BONUS} 元。
-            </li>
+            {!easy && (
+              <>
+                <li>接到亮亮的星星，竹筒會變寬一下，或東西掉得慢一點。</li>
+                <li>越到後面掉得越快，中間也可能下錢幣雨、起風。</li>
+                <li><Mark>葉子不是錢</Mark>，接到不扣錢，只是連續會斷掉。</li>
+                <li>
+                  連續接到 {COMBO_STEP} 枚，多存 {COMBO_BONUS} 元。
+                </li>
+              </>
+            )}
             <li>
               {Math.round(ROUND_SECONDS / pace)} 秒內存到 {BAMBOO_GOAL_COINS} 元，就能拿到竹林小屋的印章。
             </li>
@@ -448,6 +456,7 @@ export default function BambooGame() {
         {short > 0 && <p className="mt-3 text-sm">再多 {short} 元就有 {BAMBOO_GOAL_COINS} 元了。</p>}
         {short <= 0 && !newStamp && <p className="mt-3 text-sm">存到 {BAMBOO_GOAL_COINS} 元了，做得好。</p>}
         <PointsGained n={gained.n} />
+        <GameRank game="bamboo" score={result.saved} easy={easy} />
         {newBest ? (
           <p className="mt-3"><span className="tc-pill text-sm">新紀錄！</span></p>
         ) : (

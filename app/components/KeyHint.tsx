@@ -1,6 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { MoveIcon, type MoveId } from "./uiIcons";
+
+/** Arrow keys are named by these characters and drawn as strokes. */
+const ARROW_KEYS: Record<string, MoveId> = { "←": "left", "→": "right", "↑": "up", "↓": "down" };
 
 /**
  * Small keyboard-key label (a flat white chip), shown on computers only (lg and up): phones have
@@ -12,7 +16,7 @@ export function Kbd({ children, className = "" }: { children: ReactNode; classNa
       aria-hidden="true"
       className={`hidden min-w-[1.6em] items-center justify-center rounded-md bg-white px-1 font-sans text-[11px] leading-[1.6] font-bold lg:inline-flex ${className}`}
     >
-      {children}
+      {typeof children === "string" && ARROW_KEYS[children] ? <MoveIcon id={ARROW_KEYS[children]} className="my-[0.2em] h-3 w-3" /> : children}
     </kbd>
   );
 }

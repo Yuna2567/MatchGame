@@ -122,7 +122,8 @@ import {
   unseenStamps,
   type StampId,
 } from "../lib/island";
-import { syncBoard, type IslandBoard } from "../lib/board";
+import { readBest, syncBoard, syncGameBoard } from "../lib/board";
+import { BoardRows, scoreUnit, type BoardState } from "./GameBoard";
 import { NAME_MAX, isGoodName, nameProblem, tidyName } from "../lib/names";
 import { randomNick } from "../lib/presence";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
@@ -270,7 +271,7 @@ const CAM_PAD = 48;
  * many map units across, so signs and people stay readable; it slides
  * sideways to follow the player.
  */
-const PHONE_VIEW_W = 420;
+const PHONE_VIEW_W = 290;
 
 /** Keyboard walking: arrow keys or WASD. */
 const MOVE_KEYS: Record<string, Point> = {
@@ -678,60 +679,52 @@ function Closet({
   );
 }
 
-/** 島上排行榜, by 福氣點 earned. Saves the player's own row as it opens. */
-function BoardSheet({ nick, look, earned, onRename, onClose }: { nick: string; look: Look; earned: number; onRename: () => void; onClose: () => void }) {
-  const [board, setBoard] = useState<IslandBoard | "error" | null>(null);
+/** 島上排行榜: one tab by 福氣點 earned, and one for every game. Each is read when its tab is opened. */
+function BoardSheet({ nick, look, earned, easy, onRename, onClose }: { nick: string; look: Look; earned: number; easy: boolean; onRename: () => void; onClose: () => void }) {
+  const [tab, setTab] = useState<"points" | StampId>("points");
+  const [boards, setBoards] = useState<Partial<Record<"points" | StampId, BoardState>>>({});
+  const board = boards[tab] ?? null;
   useEffect(() => {
     let gone = false;
-    syncBoard(nick, look, earned)
-      .then((b) => !gone && setBoard(b))
-      .catch(() => !gone && setBoard("error"));
+    const put = (b: BoardState) => !gone && setBoards((all) => ({ ...all, [tab]: b }));
+    (tab === "points" ? syncBoard(nick, look, earned) : syncGameBoard(tab, easy)).then(put).catch(() => put("error"));
     return () => {
       gone = true;
     };
-  }, [nick, look, earned]);
+  }, [tab, nick, look, earned, easy]);
+  const unit = tab === "points" ? "點" : scoreUnit(tab);
+  const place = board && board !== "error" && board.mine ? `第 ${board.mine.place} 名，` : "";
   return (
     <Sheet title="排行榜" onClose={onClose}>
-      <div className={`mt-4 flex items-center gap-3 p-3.5 ${noteBox}`}>
+      <div className="mt-4 grid grid-cols-3 gap-1.5" role="group" aria-label="看哪一個排行榜">
+        {[{ id: "points" as const, game: "福氣點" }, ...STAGES].map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            aria-pressed={tab === x.id}
+            onClick={() => setTab(x.id)}
+            className={`min-h-11 px-1 text-[15px] whitespace-nowrap ${x.id === "points" ? "col-span-3" : ""} ${tab === x.id ? "hd-picked" : "hd-option text-(--hd-navy)"}`}
+          >
+            {x.game}
+          </button>
+        ))}
+      </div>
+      <div className={`mt-3 flex items-center gap-3 p-3.5 ${noteBox}`}>
         <svg viewBox="-22 -72 44 46" className="hd-portrait h-14 w-14 shrink-0 bg-white!" aria-hidden="true">
           <Avatar look={look} />
         </svg>
         <div className="min-w-0 flex-1 leading-snug">
           <p className="truncate text-[17px] text-(--hd-navy)">{nick}</p>
           <p className="text-sm text-(--hd-text)/75 tabular-nums">
-            {board && board !== "error" && board.mine ? `第 ${board.mine.place} 名，` : ""}累積 {earned} 福氣點
+            {tab === "points" ? `${place}累積 ${earned} 福氣點` : readBest(tab, easy) > 0 ? `${place}最高 ${readBest(tab, easy)} ${unit}` : "還沒玩過這一個"}
           </p>
         </div>
         <button type="button" onClick={onRename} className="hd-btn-2 min-h-10 shrink-0 px-3.5 text-sm">改名字</button>
       </div>
-      {board === null ? (
-        <p className="py-8 text-center text-sm text-(--hd-text)/75" role="status">讀取中</p>
-      ) : board === "error" ? (
-        <p className="py-8 text-center text-sm text-(--hd-text)/75" role="alert">現在連不上排行榜，等一下再打開看看。</p>
-      ) : board.rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-(--hd-text)/75">還沒有人上榜。去玩一局、撿個福袋，就是第一名。</p>
-      ) : (
-        <ol className="mt-3 space-y-1.5">
-          {board.rows.map((r) => (
-            <li key={r.place} className={`flex items-center gap-2.5 py-1.5 pr-4 pl-2.5 ${r.mine ? "hd-note" : "hd-card"}`}>
-              <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] tabular-nums ${r.place <= 3 ? "bg-(--tc-coral) text-white" : "text-(--hd-navy)"}`}
-              >
-                {r.place}
-              </span>
-              <svg viewBox="-22 -72 44 46" className="h-10 w-10 shrink-0" aria-hidden="true">
-                <Avatar look={r.look} />
-              </svg>
-              <span className="min-w-0 flex-1 truncate text-[16px] text-(--hd-navy)">
-                {r.nick}
-                {r.mine && <span className="ml-1 text-xs text-(--hd-coral-text)">你</span>}
-              </span>
-              <span className="shrink-0 text-[15px] text-(--hd-navy) tabular-nums">{r.points} 點</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <p className="mt-3 text-center text-xs leading-relaxed text-(--hd-text)/75">依照累積拿到的福氣點排名，換衣服或投竹筒都不會扣名次。</p>
+      <BoardRows board={board} unit={unit} empty={tab === "points" ? "還沒有人上榜。去玩一局、撿個福袋，就是第一名。" : "還沒有人上榜，去玩一局就是第一名。"} />
+      <p className="mt-3 text-center text-xs leading-relaxed text-(--hd-text)/75">
+        {tab === "points" ? "依照累積拿到的福氣點排名，換衣服或投竹筒都不會扣名次。" : easy ? "這是長輩模式的排名，和一般模式分開算。" : "用每個人最高的一次成績排名。"}
+      </p>
       <button data-primary onClick={onClose} className={`mt-4 w-full ${primaryBtn}`}>關閉</button>
     </Sheet>
   );
@@ -1509,6 +1502,9 @@ export default function Island() {
   // right under a fixed stage. It is moved straight on the element, outside React.
   const camRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
+  /** The finger (or mouse) on the map now, and whether it has slid far enough not to be a tap. */
+  const drag = useRef<{ x: number; y: number; cam: number; moved: boolean; onMap: boolean } | null>(null);
+  const slid = useRef(false);
   const cam = useRef({ y: 0, target: 0, raf: 0, last: 0 });
   const panelOpenRef = useRef(panelOpen);
   useEffect(() => {
@@ -2258,7 +2254,7 @@ export default function Island() {
     >
       {/* Top bar: progress at a glance. */}
       <header className="hd-paper hd-bar-top sticky top-0 z-30 lg:hidden">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-1.5 px-2.5 pt-1.5 min-[360px]:px-3.5">
+        <div className="mx-auto flex max-w-md items-center justify-between gap-1.5 px-2.5 py-1 min-[360px]:px-3.5">
           <h1 className="hd-hand flex shrink-0 items-center gap-0.5 text-[23px] tracking-[0.06em] min-[360px]:text-[26px]" style={{ color: NAVY }}>
             慈濟島
             <Sparkle className="h-2.5 w-2.5 -translate-y-2 min-[360px]:h-3 min-[360px]:w-3" />
@@ -2269,25 +2265,26 @@ export default function Island() {
             aria-label={`集章冊，已蓋 ${stamps.length} 個章`}
           >
             <span className="hd-chip hd-chip-pink flex h-8 items-center gap-1.5 pr-2.5 pl-2 transition duration-150 group-active:translate-y-px">
-              <span className="flex items-center gap-[3px]">
-                {STAGES.map((s) => (
-                  <span
-                    key={s.id}
-                    className={`h-[10px] w-[10px] rounded-full ${stamps.includes(s.id) ? "bg-(--tc-coral)" : "bg-white"}`}
-                  />
-                ))}
-              </span>
+              <span className="text-[13px] text-(--hd-navy)">集章</span>
               <span className="text-[14px] text-(--hd-navy) tabular-nums">
                 {stamps.length}/{STAGES.length}
               </span>
             </span>
           </button>
-          <span className="flex shrink-0 items-center gap-0.5 text-[14px] text-(--hd-navy) tabular-nums" aria-label={`福袋 ${foundBags.length} 個`}>
+          <span className={`shrink-0 items-center gap-0.5 text-[14px] text-(--hd-navy) tabular-nums ${easy ? "hidden" : "hidden min-[375px]:flex"}`} aria-label={`福袋 ${foundBags.length} 個`}>
             <svg viewBox="-10 -12 20 22" className="h-5 w-5" aria-hidden="true">
               <Bag />
             </svg>
             {foundBags.length}/{BAG_COUNT}
           </span>
+          <button
+            type="button"
+            onClick={() => setSheet("closet")}
+            aria-label={`福氣點 ${points} 點，去換衣服`}
+            className="flex h-10 shrink-0 items-center transition duration-150 active:translate-y-px"
+          >
+            <PointsPill points={points} />
+          </button>
           <button
             onClick={() => setMuted((m) => !m)}
             aria-label={muted ? "開啟音效" : "關閉音效"}
@@ -2323,7 +2320,8 @@ export default function Island() {
             </div>
           </div>
         )}
-        <div className="mx-auto flex max-w-md items-start justify-between gap-2 px-2.5 pb-1.5 min-[360px]:px-3.5">
+        {/* Who else is here floats over the map, so the bar stays one row. */}
+        <div className="pointer-events-none absolute inset-x-0 top-full mx-auto flex max-w-md px-2.5 pt-1">
           <FriendsBar
             total={friends.total}
             nick={nick}
@@ -2338,20 +2336,40 @@ export default function Island() {
             onQuiet={friends.toggleQuiet}
             canType={friends.canType}
           />
-          <button
-            type="button"
-            onClick={() => setSheet("closet")}
-            aria-label={`福氣點 ${points} 點，去換衣服`}
-            className="flex h-10 shrink-0 items-center transition duration-150 active:translate-y-px"
-          >
-            <PointsPill points={points} />
-          </button>
         </div>
       </header>
 
       <div>
       {/* On a computer: a full-screen stage of sea; the camera slides the map under it. */}
-      <main ref={stageRef} className="isle-stage mx-auto w-full max-w-md overflow-x-clip pb-20 lg:fixed lg:inset-0 lg:max-w-none lg:overflow-hidden lg:pb-0">
+      <main ref={stageRef} onPointerDownCapture={(e) => {
+          if (e.isPrimary) drag.current = { x: e.clientX, y: e.clientY, cam: cam.current.y, moved: false, onMap: false };
+        }}
+        onPointerMove={(e) => {
+          // On a phone the map is wider than the screen: a finger slides it sideways, the page scrolls it up and down.
+          const d = drag.current;
+          if (!d || !e.isPrimary || (e.pointerType === "mouse" && e.buttons === 0)) return;
+          if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9) d.moved = true;
+          const map = mapRef.current;
+          if (!d.moved || isDesk() || !map) return;
+          const over = Math.max(0, map.offsetWidth - (stageRef.current?.clientWidth ?? window.innerWidth));
+          cam.current.y = cam.current.target = Math.min(Math.max(d.cam - (e.clientX - d.x), 0), over);
+          camApply();
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+        onClickCapture={(e) => {
+          // A slide that ends on a sign isn't a tap on it.
+          if (!slid.current) return;
+          slid.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onPointerUpCapture={() => {
+          slid.current = !!drag.current?.moved;
+          if (slid.current) setTimeout(() => (slid.current = false), 60);
+        }}
+        className="isle-stage mx-auto w-full max-w-md touch-pan-y overflow-x-clip pb-28 lg:fixed lg:inset-0 lg:max-w-none lg:overflow-hidden lg:pb-0">
         <div ref={camRef} className="isle-cam relative">
         <SeaAround tint={colorMode === "mono" ? null : SEA_TINT[phase]} land={land} />
         <div
@@ -2361,8 +2379,15 @@ export default function Island() {
             aspectRatio: land ? `${MAP_H} / ${MAP_W}` : `${MAP_W} / ${MAP_H}`,
             ...(land ? null : { width: `${(MAP_W / PHONE_VIEW_W) * 100}%`, maxWidth: "none" }),
           }}
-          onPointerDown={onMapTap}
-          onPointerUp={dropPanelFocus}
+          onPointerUp={(e) => {
+            dropPanelFocus(e);
+            const d = drag.current;
+            drag.current = null;
+            if (d && !d.moved && d.onMap) onMapTap(e);
+          }}
+          onPointerDown={() => {
+            if (drag.current) drag.current.onMap = true;
+          }}
         >
           {/* Still background, drawn once with the sketchy filter. */}
           <svg viewBox={viewBoxOf(land)} className="absolute inset-0 h-full w-full" aria-hidden="true">
@@ -2384,7 +2409,7 @@ export default function Island() {
             ))}
             <g transform={place(CINEMA)}>
               <Cinema />
-              {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={7} />}
+              {tagK > 0 && !anySheet && <RoleTag tag={CINEMA_TAG} k={tagK} y={land ? 7 : -40 - 17 * tagK} />}
             </g>
             <g transform={place(wordsAt(land))}>
               <WordBox />
@@ -2805,12 +2830,12 @@ export default function Island() {
         </div>
       )}
 
-      {/* 長輩模式 on a phone: go anywhere from one big button. */}
-      {easy && !anySheet && prompt === null && (
+      {/* On a phone: go anywhere from one button, a very big one in 長輩模式. */}
+      {!anySheet && prompt === null && (
         <button
           type="button"
           onClick={() => setSheet("places")}
-          className="hd-font hd-press fixed inset-x-4 bottom-[calc(6.2rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-16 max-w-sm items-center justify-center gap-2.5 rounded-full border-4 border-white bg-(--tc-yellow) px-6 text-[24px] whitespace-nowrap text-(--tc-ink) shadow-[0_4px_14px_rgb(48_60_68/0.35)] lg:hidden"
+          className={`hd-font hd-press fixed bottom-[calc(6.2rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-center rounded-full border-4 border-white bg-(--tc-yellow) ${easy ? "inset-x-4 mx-auto min-h-16 max-w-sm gap-2.5 px-6 text-[24px]" : "left-1/2 min-h-14 -translate-x-1/2 gap-2 pr-6 pl-5 text-[19px]"} whitespace-nowrap text-(--tc-ink) shadow-[0_4px_14px_rgb(48_60_68/0.35)] lg:hidden`}
         >
           {/* A map pin, in a colour no sign on the map uses this large. */}
           <svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0" aria-hidden="true">
@@ -3056,7 +3081,8 @@ export default function Island() {
       )}
 
       {sheet === "board" && nick && (
-        <BoardSheet nick={nick} look={look} earned={earned} onRename={() => setSheet("closet")} onClose={() => setSheet(null)} />
+        <BoardSheet
+          easy={easy} nick={nick} look={look} earned={earned} onRename={() => setSheet("closet")} onClose={() => setSheet(null)} />
       )}
 
       {sheet === "giving" && (

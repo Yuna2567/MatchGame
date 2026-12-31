@@ -47,7 +47,7 @@ export default function ColorModeModal({
               >
                 <span className="flex items-center justify-between text-[17px] text-(--tc-blue)">
                   {option.name}
-                  {selected && <span className="rounded-full bg-(--tc-blue) px-2.5 py-0.5 text-xs text-white">✓ 使用中</span>}
+                  {selected && <span className="rounded-full bg-(--tc-blue) px-2.5 py-0.5 text-xs text-white">使用中</span>}
                 </span>
                 <span className="mt-1 block text-sm leading-relaxed text-(--tc-text)/75">{option.description}</span>
                 {preview ? (

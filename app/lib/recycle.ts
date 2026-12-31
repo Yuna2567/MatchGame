@@ -112,7 +112,7 @@ const itemOf = (id: ItemId) => ITEMS.find((x) => x.id === id)!;
  * bin; yesno: is this right; first: what to do before recycling it.
  */
 export type Question =
-  | { kind: "bin"; key: string; item: Item }
+  | { kind: "bin"; key: string; item: Item; /** 長輩模式: only these bins to pick from. */ bins?: BinId[] }
   | { kind: "find"; key: string; item: Item; bin: BinId; options: Item[] }
   | { kind: "yesno"; key: string; item: Item; text: string; yes: boolean; tip: string }
   | { kind: "first"; key: string; item: Item; text: string; options: string[]; answer: string; tip: string };
@@ -190,6 +190,22 @@ export function nextRound(recent: string[] = [], random: () => number = Math.ran
     out.push(...from.splice(Math.max(0, at), 1));
   }
   return out;
+}
+
+/** Everyday things that are easy to tell, for 長輩模式. */
+const EASY_ITEMS: ItemId[] = [
+  "pet_bottle", "shampoo", "milk_jug", "dish_soap", "soda_can", "food_can", "milk_can", "soy_bottle", "jam_jar", "glass_bottle",
+  "newspaper", "carton_box", "notebook", "magazine", "tissue", "used_mask", "diaper",
+];
+
+/** 長輩模式: only 「丟哪一桶」, with two bins to pick from. */
+export function easyRound(recent: string[] = [], random: () => number = Math.random): Question[] {
+  const lately = new Set(recent.slice(-8));
+  const items = mix(EASY_ITEMS.map(itemOf), random);
+  return [...items.filter((x) => !lately.has(x.id)), ...items.filter((x) => lately.has(x.id))].map((item) => {
+    const other = mix(BINS.filter((b) => b.id !== item.bin), random)[0].id;
+    return { kind: "bin", key: item.id, item, bins: BINS.map((b) => b.id).filter((id) => id === item.bin || id === other) };
+  });
 }
 
 /** The right answer to a question, as answer() gets it: a bin, an item, or words. */

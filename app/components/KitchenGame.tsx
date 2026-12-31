@@ -28,6 +28,7 @@ import {
   SHELF_COLS,
   SPECIAL_BONUS,
   ingredientName,
+  easyOrder,
   makeOrder,
   mealScore,
   missing,
@@ -39,8 +40,9 @@ import {
 } from "../lib/kitchen";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
 import { sound } from "../lib/sound";
+import { bestKey } from "../lib/board";
+import { GameRank, RankButton } from "./GameBoard";
 
-const BEST_KEY = "kitchengame:best";
 /** How long the "served" stamp stays up; the clock stops meanwhile. */
 const SERVE_PAUSE_MS = 650;
 const START_BOX: IngredientId[] = ["rice", "greens", "tofu", "mushroom"];
@@ -71,7 +73,9 @@ function CheckMark({ className }: { className?: string }) {
 }
 
 export default function KitchenGame() {
-  const seconds = roundSeconds(ROUND_SECONDS, useEasy());
+  const easy = useEasy();
+  const recordKey = bestKey("kitchen", easy);
+  const seconds = roundSeconds(ROUND_SECONDS, easy);
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(noSubscribe, () => readColorMode() ?? "normal", () => "normal");
@@ -81,7 +85,7 @@ export default function KitchenGame() {
   const [muted, setMuted] = useState(false);
   /** The pause sheet is open; the clock waits. */
   const [paused, setPaused] = useState(false);
-  const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(BEST_KEY)) || 0, () => 0);
+  const savedBest = useSyncExternalStore(noSubscribe, () => Number(readPref(recordKey)) || 0, () => 0);
   const [newRecord, setNewRecord] = useState<number | null>(null);
   const best = Math.max(savedBest, newRecord ?? 0);
   const [newBest, setNewBest] = useState(false);
@@ -118,9 +122,9 @@ export default function KitchenGame() {
 
   const finish = useCallback(() => {
     play(sound.win);
-    const previous = Number(readPref(BEST_KEY)) || 0;
+    const previous = Number(readPref(recordKey)) || 0;
     if (score > previous) {
-      writePref(BEST_KEY, String(score));
+      writePref(recordKey, String(score));
       setNewRecord(score);
       setNewBest(previous > 0);
     } else {
@@ -130,7 +134,7 @@ export default function KitchenGame() {
     paidRef.current = meals;
     setGained((g) => ({ n: points, id: g.id + 1, quit: false }));
     setScreen("over");
-  }, [play, score, meals]);
+  }, [play, score, meals, recordKey]);
   // The clock calls the latest finish(), which knows the final count.
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -170,7 +174,7 @@ export default function KitchenGame() {
   );
 
   const nextOrder = (done: number, prev: Order | null) => {
-    const next = makeOrder(done, prev, planRef.current);
+    const next = easy ? easyOrder(prev) : makeOrder(done, prev, planRef.current);
     setOrder(next);
     setInBox([]);
     setClean(true);
@@ -219,6 +223,7 @@ export default function KitchenGame() {
     setScreen("start");
   };
 
+  const keyActions = useRef<{ tap: (id: IngredientId) => void; serve: () => void }>({ tap: () => {}, serve: () => {} });
   const shakeIt = (target: Shake["target"]) => setShake((s) => ({ target, n: (s?.n ?? 0) + 1 }));
 
   const tap = (id: IngredientId) => {
@@ -232,7 +237,10 @@ export default function KitchenGame() {
     } else if (result === "already") {
       setNote(`${ingredientName(id)}已經放了`);
     } else {
-      setInBox([...inBox, id]);
+      const now = [...inBox, id];
+      setInBox(now);
+      // 長輩模式: a full box goes out by itself.
+      if (easy && missing(order, now).length === 0) serveTimer.current = setTimeout(() => keyActions.current.serve(), 450);
       setNote(null);
       play(sound.click);
     }
@@ -265,7 +273,6 @@ export default function KitchenGame() {
   };
 
   // Keyboard: 1–9 and 0 take the shelf ingredients in order, Enter / Space serves.
-  const keyActions = useRef({ tap, serve });
   useEffect(() => {
     keyActions.current = { tap, serve };
   });
@@ -372,17 +379,19 @@ export default function KitchenGame() {
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始做便當
         </button>
+        <RankButton game="kitchen" />
         <div className="kit-card relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
           <TitlePill className="absolute -top-3.5 left-4 text-base">怎麼玩</TitlePill>
           <ul className="tc-list space-y-1">
             <li>點單上寫什麼，就從架子上<Mark>拿什麼</Mark>放進便當。</li>
-            <li>先放哪樣都可以，放齊了按「<Mark>出餐</Mark>」。</li>
-            <li>
+            {easy && <li>要放的食材會<Mark>框起來</Mark>，照著點就好；放齊了會自己出餐。</li>}
+            {!easy && <li>先放哪樣都可以，放齊了按「<Mark>出餐</Mark>」。</li>}
+            {!easy && <li>
               便當有大有小，一份 {MEAL_POINTS} 到 {BIG_POINTS} 分；沒拿錯又做得快，再加 {QUICK_BONUS} 分。
-            </li>
-            <li>
+            </li>}
+            {!easy && <li>
               偶爾有「特別點單」，多 {SPECIAL_BONUS} 分；人多的時候會連來幾份急單，每份多 {RUSH_BONUS} 分。
-            </li>
+            </li>}
             <li>一局做好 {KITCHEN_GOAL_MEALS} 份，可以拿到香積廚房的印章。</li>
           </ul>
           <ul className="kit-soft mt-3 hidden space-y-1.5 pt-1 lg:block">
@@ -417,6 +426,7 @@ export default function KitchenGame() {
         </div>
         {short > 0 && <p className="kit-soft mt-3 text-sm">再多 {short} 份就有印章了</p>}
         <PointsGained n={gained.n} />
+        <GameRank game="kitchen" score={score} easy={easy} />
         {newBest ? (
           <p className="mt-3"><span className="tc-pill text-sm">新紀錄！</span></p>
         ) : (
@@ -533,16 +543,18 @@ export default function KitchenGame() {
           <div key={r} className="kit-shelf grid grid-cols-5 gap-1 px-0.5 pb-2 lg:gap-2 lg:px-1">
             {row.map((ing, c) => {
               const shaking = shake?.target === ing.id;
+              // 長輩模式 lights up what this order still needs.
+              const wanted = easy && !!order && !served && missing(order, inBox).includes(ing.id);
               return (
                 <button
                   key={ing.id}
                   onClick={() => tap(ing.id)}
-                  className="kit-btn relative flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center px-0.5 py-1 lg:min-h-[6rem]"
+                  className={`kit-btn relative flex min-h-[4.25rem] min-w-0 flex-col items-center justify-center px-0.5 py-1 [@media(min-height:700px)]:min-h-[6rem] lg:min-h-[6rem] ${wanted ? "z-10 ring-4 ring-(--tc-coral)" : easy ? "opacity-45" : ""}`}
                 >
                   <Kbd className="kit-soft absolute top-1.5 left-1.5">{NUMBER_KEYS[r * SHELF_COLS + c]}</Kbd>
                   <span key={shaking ? shake.n : "still"} className={`flex flex-col items-center ${shaking ? "kit-shake" : ""}`}>
-                    <IngredientArt id={ing.id} className="h-9 w-9 lg:h-12 lg:w-12" />
-                    <span className="mt-0.5 text-[12px] leading-none whitespace-nowrap lg:mt-1 lg:text-sm">{ing.name}</span>
+                    <IngredientArt id={ing.id} className="h-9 w-9 [@media(min-height:700px)]:h-12 [@media(min-height:700px)]:w-12 lg:h-12 lg:w-12" />
+                    <span className="mt-0.5 text-[12px] [@media(min-height:700px)]:text-[14px] leading-none whitespace-nowrap lg:mt-1 lg:text-sm">{ing.name}</span>
                   </span>
                 </button>
               );

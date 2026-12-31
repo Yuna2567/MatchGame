@@ -201,6 +201,13 @@ const Tap = ({ x, y }: { x: number; y: number }) => (
     <path d="M-2.6 0a2.6 2.6 0 0 1 5.2 0v5.4l4.4 1.2q2.6 0.8 2.2 3.4l-0.8 4.4h-9.6l-4.6 -6.4q-1 -2 0.8 -2.4l2.4 1z" fill="var(--tc-blue)" />
   </g>
 );
+/** An arrow key, its arrow drawn as a stroke. */
+const ArrowKey = ({ x, y, turn }: { x: number; y: number; turn: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect x="-5.5" y="-5.5" width="11" height="11" rx="2.6" fill="var(--tc-blue)" />
+    <path transform={`rotate(${turn})`} d="M0 3V-2.6M-2.5 -0.4L0 -3l2.5 2.6" fill="none" stroke="#ffffff" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </g>
+);
 const Key = ({ x, y, w = 11, children }: { x: number; y: number; w?: number; children: string }) => (
   <g transform={`translate(${x} ${y})`}>
     <rect x={-w / 2} y="-5.5" width={w} height="11" rx="2.6" fill="var(--tc-blue)" />
@@ -213,11 +220,6 @@ const MiniSign = ({ y }: { y: number }) => (
     <path d="M-8 0h16" stroke="#ffffff" strokeWidth={2.4} strokeLinecap="round" />
   </g>
 );
-const MiniKid = () => (
-  <g transform="translate(-7 15) scale(0.46)">
-    <Avatar look={VILLAGERS[1].look} />
-  </g>
-);
 const Slide = () => <path d="M0 -13V13M-5 -8L0 -13.6L5 -8M-5 8L0 13.6L5 8" fill="none" stroke="var(--tc-blue)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />;
 
 /** How to get about, by touch on a phone and by keyboard or mouse on a computer. */
@@ -226,12 +228,12 @@ function HowTo() {
     <>
       <ul className="mt-3 space-y-2 lg:hidden">
         <HowRow act="點地上" does="走到那裡"><path d="M-20 12Q-4 2 20 8" fill="none" style={{ stroke: "var(--isle-path)" }} strokeWidth={9} /><Tap x={0} y={-3} /></HowRow>
-        <HowRow act="點招牌" does="走到門口，打開那個地方"><MiniSign y={-9} /><Tap x={4} y={-3} /></HowRow>
-        <HowRow act="點島上的人" does="走過去跟他說話"><MiniKid /><Tap x={8} y={-3} /></HowRow>
-        <HowRow act="手指上下滑" does="看看島上其他地方"><Slide /></HowRow>
+        <HowRow act="點招牌，或島上的人" does="走過去，打開那裡或跟他說話"><MiniSign y={-9} /><Tap x={4} y={-3} /></HowRow>
+        <HowRow act="按「要去哪裡？」" does="從清單選，自動走過去"><rect x="-17" y="-8" width="34" height="16" rx="8" fill="var(--tc-yellow)" /><path d="M0 7C-3.4 2.6 -5 0.6 -5 -1.8a5 5 0 0 1 10 0C5 0.6 3.4 2.6 0 7z" fill="var(--tc-coral)" /><circle cy="-1.8" r="1.9" fill="#ffffff" /></HowRow>
+        <HowRow act="手指滑動" does="看看島上其他地方"><Slide /></HowRow>
       </ul>
       <ul className="mt-3 hidden space-y-2 lg:block">
-        <HowRow act="方向鍵，或 W A S D" does="走路"><Key x={0} y={-6}>↑</Key><Key x={-12.4} y={6.4}>←</Key><Key x={0} y={6.4}>↓</Key><Key x={12.4} y={6.4}>→</Key></HowRow>
+        <HowRow act="方向鍵，或 W A S D" does="走路"><ArrowKey x={0} y={-6} turn={0} /><ArrowKey x={-12.4} y={6.4} turn={-90} /><ArrowKey x={0} y={6.4} turn={180} /><ArrowKey x={12.4} y={6.4} turn={90} /></HowRow>
         <HowRow act="走近後按 Enter" does="進門，或跟島上的人說話"><Key x={0} y={0} w={32}>Enter</Key></HowRow>
         <HowRow act="用滑鼠點招牌" does="自動走到門口"><MiniSign y={-7} /><path d="M2 -5l0 16l4 -3.8l3 6l3 -1.4l-3 -5.8h5.4z" fill="var(--tc-blue)" /></HowRow>
         <HowRow act="滾動滑鼠滾輪" does="看看島上其他地方"><Slide /></HowRow>

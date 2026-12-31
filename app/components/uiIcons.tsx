@@ -66,3 +66,23 @@ export function InfoIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Moves drawn as plain rounded strokes, for buttons and key hints (never text symbols). */
+export type MoveId = "left" | "right" | "up" | "down" | "rotate" | "swap" | "drop" | "tick";
+const MOVES: Record<MoveId, string> = {
+  left: "M19 12H5.5M11 5.5L4.8 12l6.2 6.5",
+  right: "M5 12h13.5M13 5.5l6.2 6.5-6.2 6.5",
+  up: "M12 19V5.5M5.5 11L12 4.8l6.5 6.2",
+  down: "M12 5v13.5M5.5 13l6.5 6.2 6.5-6.2",
+  rotate: "M18.8 9.2A7.6 7.6 0 1 0 19.6 13.2M19.4 4.4v5h-5",
+  swap: "M4.5 8.5h14M14.8 4.6l4 3.9-4 3.9M19.5 15.8h-14M9.2 11.9l-4 3.9 4 3.9",
+  drop: "M12 3.8v10.4M6.4 9.2L12 14.8l5.6-5.6M5.4 19.6h13.2",
+  tick: "M5 12.6l4.8 4.8L19.2 7.2",
+};
+export function MoveIcon({ id, className }: { id: MoveId; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={MOVES[id]} />
+    </svg>
+  );
+}

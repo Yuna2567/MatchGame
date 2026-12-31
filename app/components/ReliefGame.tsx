@@ -24,6 +24,7 @@ import {
   ROUND_SECONDS,
   URGENT_BONUS,
   itemName,
+  easySlip,
   makeSlip,
   pack,
   pickRequest,
@@ -34,8 +35,9 @@ import {
   type SlipLine,
 } from "../lib/relief";
 import { sound } from "../lib/sound";
+import { bestKey } from "../lib/board";
+import { GameRank, RankButton } from "./GameBoard";
 
-const BEST_KEY = "reliefgame:best";
 /** A full box: flaps close, then it rides off to the truck. The clock waits meanwhile. */
 const CLOSE_MS = 450;
 const SHIP_MS = 950;
@@ -53,7 +55,9 @@ type Phase = "open" | "closing" | "shipping";
 const noSubscribe = () => () => {};
 
 export default function ReliefGame() {
-  const seconds = roundSeconds(ROUND_SECONDS, useEasy());
+  const easy = useEasy();
+  const recordKey = bestKey("relief", easy);
+  const seconds = roundSeconds(ROUND_SECONDS, easy);
   const [screen, setScreen] = useState<Screen>("start");
   // Saved settings live in this browser only, so the server renders defaults.
   const savedMode = useSyncExternalStore<ColorMode>(
@@ -69,7 +73,7 @@ export default function ReliefGame() {
   const [paused, setPaused] = useState(false);
   const savedBest = useSyncExternalStore(
     noSubscribe,
-    () => Number(readPref(BEST_KEY)) || 0,
+    () => Number(readPref(recordKey)) || 0,
     () => 0
   );
   const [newRecord, setNewRecord] = useState<number | null>(null);
@@ -119,9 +123,9 @@ export default function ReliefGame() {
 
   const finish = useCallback(() => {
     play(sound.win);
-    const previous = Number(readPref(BEST_KEY)) || 0;
+    const previous = Number(readPref(recordKey)) || 0;
     if (score > previous) {
-      writePref(BEST_KEY, String(score));
+      writePref(recordKey, String(score));
       setNewRecord(score);
       setNewBest(previous > 0);
     } else {
@@ -131,7 +135,7 @@ export default function ReliefGame() {
     paidRef.current = boxes;
     setGained((g) => ({ n: points, id: g.id + 1, quit: false }));
     setScreen("over");
-  }, [play, score, boxes]);
+  }, [play, score, boxes, recordKey]);
   // The clock calls the latest finish(), which knows the final count.
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -186,9 +190,9 @@ export default function ReliefGame() {
   const start = () => {
     paidRef.current = 0;
     clearTimers();
-    const req = pickRequest(null);
+    const req = pickRequest(null, easy);
     setRequest(req);
-    setSlip(makeSlip(0, req));
+    setSlip(easy ? easySlip(req) : makeSlip(0, req));
     setShelf(START_SHELF);
     setRestockNote(false);
     lastRestock.current = 0;
@@ -271,14 +275,14 @@ export default function ReliefGame() {
     timers.current.push(
       setTimeout(() => setPhase("shipping"), CLOSE_MS),
       setTimeout(() => {
-        const req = pickRequest(request);
-        const nextSlip = makeSlip(done, req);
+        const req = pickRequest(request, easy);
+        const nextSlip = easy ? easySlip(req) : makeSlip(done, req);
         setRequest(req);
         setSlip(nextSlip);
         setInBox([]);
         setBoxNo((n) => n + 1);
         setPhase("open");
-        const restock = done >= RESTOCK_FROM && done - lastRestock.current >= 3 && Math.random() < RESTOCK_CHANCE;
+        const restock = !easy && done >= RESTOCK_FROM && done - lastRestock.current >= 3 && Math.random() < RESTOCK_CHANCE;
         setRestockNote(restock);
         if (restock) {
           lastRestock.current = done;
@@ -286,7 +290,7 @@ export default function ReliefGame() {
           setRestockNo((n) => n + 1);
           timers.current.push(setTimeout(() => setRestockNote(false), 2200));
         }
-        if (done >= URGENT_FROM && !wasUrgent && Math.random() < URGENT_CHANCE) {
+        if (!easy && done >= URGENT_FROM && !wasUrgent && Math.random() < URGENT_CHANCE) {
           const ms = urgentMs(nextSlip);
           setRush({ ms, total: ms });
         }
@@ -401,21 +405,31 @@ export default function ReliefGame() {
         <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
           開始打包
         </button>
+        <RankButton game="relief" />
         <div className="rf-note rf-sketch-alt relative mt-8 p-4 pt-6 text-sm leading-relaxed lg:p-5 lg:pt-7">
           <TitlePill className="absolute -top-3.5 left-4 text-base">怎麼玩</TitlePill>
           <ul className="tc-list space-y-1">
-            <li>看清單，點架子上的東西<Mark>放進箱子</Mark>。</li>
-            <li>清單上沒有的、或數量已經夠了，就放不進去。</li>
-            <li>東西裝齊，箱子會自己封好送上車。</li>
-            <li>
-              每放一件 {ITEM_POINTS} 分，裝好一箱再加 {BOX_BONUS} 分。
-            </li>
-            <li><Mark>每箱有自己的需要</Mark>，像寒流多帶環保毛毯、停水多帶飲用水。</li>
-            <li>
-              偶爾來個急件，在小時鐘走完前裝好，多加 {URGENT_BONUS} 分。
-            </li>
-            <li>物資到貨時，架子上的東西會換位置。</li>
-            <li>越後面的清單越長。</li>
+            {easy ? (
+              <>
+                <li>要裝的東西會<Mark>框起來</Mark>，照著點就好。</li>
+                <li>東西裝齊，箱子會自己封好送上車。</li>
+              </>
+            ) : (
+              <>
+                <li>看清單，點架子上的東西<Mark>放進箱子</Mark>。</li>
+                <li>清單上沒有的、或數量已經夠了，就放不進去。</li>
+                <li>東西裝齊，箱子會自己封好送上車。</li>
+                <li>
+                  每放一件 {ITEM_POINTS} 分，裝好一箱再加 {BOX_BONUS} 分。
+                </li>
+                <li><Mark>每箱有自己的需要</Mark>，像寒流多帶環保毛毯、停水多帶飲用水。</li>
+                <li>
+                  偶爾來個急件，在小時鐘走完前裝好，多加 {URGENT_BONUS} 分。
+                </li>
+                <li>物資到貨時，架子上的東西會換位置。</li>
+                <li>越後面的清單越長。</li>
+              </>
+            )}
           </ul>
           <p className="mt-2 text-(--tc-coral)">{goalLine}</p>
           <ul className="rf-muted mt-3 hidden space-y-1.5 pt-1 lg:block">
@@ -448,6 +462,7 @@ export default function ReliefGame() {
         {newStamp && <StampEarned place="物資倉庫" />}
         {!newStamp && boxes < RELIEF_GOAL_BOXES && <p className="rf-muted mt-2 text-sm">{goalLine}</p>}
         <PointsGained n={gained.n} />
+        <GameRank game="relief" score={score} easy={easy} />
         {newBest ? (
           <p className="mt-3"><span className="tc-pill text-sm">新紀錄！</span></p>
         ) : (
@@ -570,12 +585,15 @@ export default function ReliefGame() {
         aria-label="物資架"
         className={`rf-shelf rf-sketch mt-2 grid grid-cols-5 gap-x-0.5 px-1.5 pt-1.5 lg:gap-x-2 lg:px-4 lg:pt-3 ${restockNo > 0 ? "rf-restock" : ""}`}
       >
-        {shelf.map((id, i) => (
+        {shelf.map((id, i) => {
+          // 長輩模式 lights up what this box still needs.
+          const wanted = easy && phase === "open" && slip.some((l) => l.id === id && l.have < l.need);
+          return (
           <button
             key={id}
             onClick={() => tap(id)}
             disabled={phase !== "open"}
-            className={`rf-btn relative flex min-h-[72px] [@media(min-height:700px)]:min-h-[96px] min-w-0 flex-col items-center justify-end pb-1.5 ${i < 5 ? "rf-plank" : "rf-plank mb-1.5 lg:mb-3"}`}
+            className={`rf-btn relative flex min-h-[72px] [@media(min-height:700px)]:min-h-[96px] min-w-0 flex-col items-center justify-end pb-1.5 ${i < 5 ? "rf-plank" : "rf-plank mb-1.5 lg:mb-3"} ${wanted ? "z-10 rounded-2xl ring-4 ring-(--tc-coral)" : easy ? "opacity-45" : ""}`}
           >
             <Kbd className="rf-muted absolute top-1 left-1">{NUMBER_KEYS[i]}</Kbd>
             <span key={shake?.id === id ? shake.n : 0} className={shake?.id === id ? "rf-shake block" : "block"}>
@@ -583,7 +601,8 @@ export default function ReliefGame() {
             </span>
             <span className="rf-tag mt-0.5 px-1 text-[13px] leading-tight whitespace-nowrap lg:mt-1 lg:px-3 lg:py-0.5 lg:text-[17px]">{itemName(id)}</span>
           </button>
-        ))}
+          );
+        })}
       </section>
       </div>
       {stampOpen && <StampPopup id="relief" onContinue={() => setStampOpen(false)} />}

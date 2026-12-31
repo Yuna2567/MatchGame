@@ -8,6 +8,11 @@ export const ROUND_SECONDS = 45;
 export const TUBE_W = 0.24;
 /** Width of the bank while the 竹筒變寬 bonus is on. */
 export const TUBE_W_WIDE = 0.34;
+/** 長輩模式: a very wide bank, slow coins that never speed up, and no leaves. */
+export const TUBE_W_EASY = 0.44;
+const EASY_GAP = 1.25;
+const EASY_SPEED = 0.3;
+const EASY_JUMP = 0.4;
 /** Height of the bank's mouth; a drop is caught when it reaches this line. */
 export const CATCH_Y = 0.78;
 /** A little extra reach on each side, so near misses still count. */
@@ -134,6 +139,7 @@ export interface World {
   effects: Effect[];
   banner: Banner | null;
   lastCall: boolean;
+  easy: boolean;
 }
 
 export type GameEvent =
@@ -147,8 +153,9 @@ export type GameEvent =
  * Picks 2–3 gentle moments for the round, spread out so they don't overlap.
  * Without a random source (e.g. during render) the round has none.
  */
-function makePlan(random?: () => number): World["plan"] {
+function makePlan(random?: () => number, easy = false): World["plan"] {
   if (!random) return [];
+  if (easy) return [{ at: 14, kind: "redbag" }, { at: 30, kind: "redbag" }];
   const kinds: PlannedKind[] = ["rain", "wind", "redbag"];
   for (let i = kinds.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -159,7 +166,7 @@ function makePlan(random?: () => number): World["plan"] {
   return slots.map((s, i) => ({ at: s + (random() * 2 - 1) * 2.5, kind: kinds[i] }));
 }
 
-export function newWorld(random?: () => number): World {
+export function newWorld(random?: () => number, easy = false): World {
   return {
     t: 0,
     drops: [],
@@ -171,10 +178,11 @@ export function newWorld(random?: () => number): World {
     combo: 0,
     bestCombo: 0,
     caught: { coin1: 0, coin5: 0, coin10: 0, redbag: 0, leaf: 0, sparkle: 0 },
-    plan: makePlan(random),
+    plan: makePlan(random, easy),
     effects: [],
     banner: null,
     lastCall: false,
+    easy,
   };
 }
 
@@ -188,7 +196,7 @@ export const fallSpeed = (t: number) => lerp(SPEED_START, SPEED_END, ramp(t));
 export const hasEffect = (w: Pick<World, "effects">, kind: EffectKind) => w.effects.some((e) => e.kind === kind);
 
 /** The bank's width right now. */
-export const tubeWidth = (w: Pick<World, "effects">) => (hasEffect(w, "wide") ? TUBE_W_WIDE : TUBE_W);
+export const tubeWidth = (w: Pick<World, "effects" | "easy">) => (w.easy ? TUBE_W_EASY : hasEffect(w, "wide") ? TUBE_W_WIDE : TUBE_W);
 
 /** Keeps the bank's centre inside the play area. */
 export const clampTube = (x: number, width: number = TUBE_W) => clamp(x, width / 2, 1 - width / 2);
@@ -203,6 +211,12 @@ function pickCoin(random: () => number, rain: boolean): CoinKind {
     if (r < 0) return COINS[i].kind;
   }
   return "coin1";
+}
+
+/** 長輩模式: more of the bigger coins, nothing else. */
+function easyCoin(random: () => number): CoinKind {
+  const r = random();
+  return r < 0.2 ? "coin1" : r < 0.7 ? "coin5" : "coin10";
 }
 
 export function pickKind(random: () => number, t = 0, effects: Effect[] = []): DropKind {
@@ -228,6 +242,7 @@ function leafX(d: Drop) {
 export function step(w: World, dt: number, tubeX: number, random: () => number = Math.random): { world: World; events: GameEvent[] } {
   const events: GameEvent[] = [];
   const t = w.t + dt;
+  const { easy } = w;
   let { nextId, spawnIn, lastX, saved, combo, bestCombo, banner, lastCall } = w;
   const caught = { ...w.caught };
   const pops = w.pops.map((p) => ({ ...p, age: p.age + dt })).filter((p) => p.age < POP_SECONDS);
@@ -248,7 +263,7 @@ export function step(w: World, dt: number, tubeX: number, random: () => number =
   while (plan.length > 0 && plan[0].at <= t) {
     const { kind } = plan.shift()!;
     if (kind === "redbag") {
-      addDrop("redbag", clamp(lastX + (random() * 2 - 1) * 0.35, 0.12, 0.88), fallSpeed(t) * 0.85);
+      addDrop("redbag", clamp(lastX + (random() * 2 - 1) * 0.35, 0.12, 0.88), easy ? EASY_SPEED : fallSpeed(t) * 0.85);
     } else {
       effects = [...effects.filter((e) => e.kind !== kind), { kind, until: t + EFFECT_SECONDS[kind] }];
       if (kind === "rain") spawnIn = Math.min(spawnIn, 0.15);
@@ -260,7 +275,7 @@ export function step(w: World, dt: number, tubeX: number, random: () => number =
     say(BANNER_TEXT.last);
   }
 
-  const width = tubeWidth({ effects });
+  const width = tubeWidth({ effects, easy });
   const reach = width / 2 + CATCH_SLACK;
   const pace = hasEffect({ effects }, "slow") ? 0.55 : 1;
 
@@ -303,17 +318,17 @@ export function step(w: World, dt: number, tubeX: number, random: () => number =
   spawnIn -= dt;
   if (spawnIn <= 0 && t < ROUND_SECONDS - 1) {
     const rain = hasEffect({ effects }, "rain");
-    const kind = pickKind(random, t, effects);
+    const kind = easy ? easyCoin(random) : pickKind(random, t, effects);
     // Coin rain falls all over; otherwise each drop stays within reach of the last.
-    const x = rain ? 0.1 + random() * 0.8 : clamp(lastX + (random() * 2 - 1) * MAX_JUMP, 0.08, 0.92);
+    const x = rain ? 0.1 + random() * 0.8 : clamp(lastX + (random() * 2 - 1) * (easy ? EASY_JUMP : MAX_JUMP), 0.08, 0.92);
     const kindPace = kind === "leaf" ? 0.7 : kind === "sparkle" ? 0.8 : rain ? 0.85 + random() * 0.1 : 0.92 + random() * 0.16;
-    addDrop(kind, x, fallSpeed(t) * kindPace);
+    addDrop(kind, x, easy ? EASY_SPEED : fallSpeed(t) * kindPace);
     if (!rain) lastX = x;
-    spawnIn += rain ? 0.24 : spawnGap(t) * (0.85 + random() * 0.3);
+    spawnIn += rain ? 0.24 : (easy ? EASY_GAP : spawnGap(t)) * (0.85 + random() * 0.3);
   }
 
   return {
-    world: { t, drops, pops, nextId, spawnIn, lastX, saved, combo, bestCombo, caught, plan, effects, banner, lastCall },
+    world: { t, drops, pops, nextId, spawnIn, lastX, saved, combo, bestCombo, caught, plan, effects, banner, lastCall, easy },
     events,
   };
 }

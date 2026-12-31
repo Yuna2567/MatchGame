@@ -5,7 +5,9 @@
 //
 // Bump VERSION whenever board generation or the tile list changes: an old
 // seed would otherwise silently produce a different board than the sender's.
-const VERSION = "1";
+// 長輩模式 builds its own boards, so its links carry VERSION_EASY.
+const VERSION = "2";
+const VERSION_EASY = "2e";
 const PARAM = "c";
 const MAX_LEVEL = 200;
 
@@ -18,6 +20,8 @@ export interface LevelResult {
 export interface Challenge {
   level: number;
   seed: number;
+  /** The board is a 長輩模式 one. */
+  easy: boolean;
   /** null when the sender is asking for help rather than showing a win. */
   result: LevelResult | null;
   /** Index into TILE_DEFS. */
@@ -42,7 +46,7 @@ export function seededRandom(seed: number): () => number {
 
 export function challengeUrl(origin: string, c: Challenge): string {
   const value = [
-    VERSION,
+    c.easy ? VERSION_EASY : VERSION,
     c.level,
     c.seed.toString(36),
     c.result ? c.result.tools : "x",
@@ -61,16 +65,17 @@ function parseIntIn(text: string, min: number, max: number, radix = 10): number 
 /** Reads a challenge from a query string; anything malformed is ignored. */
 export function parseChallenge(search: string, blessingCount: number): Challenge | null {
   const parts = (new URLSearchParams(search).get(PARAM) ?? "").split(".");
-  if (parts.length !== 6 || parts[0] !== VERSION) return null;
+  if (parts.length !== 6 || (parts[0] !== VERSION && parts[0] !== VERSION_EASY)) return null;
+  const easy = parts[0] === VERSION_EASY;
   const level = parseIntIn(parts[1], 1, MAX_LEVEL);
   const seed = parseIntIn(parts[2], 0, 0xffffffff, 36);
   const blessing = parseIntIn(parts[5], 0, blessingCount - 1);
   if (level === null || seed === null || blessing === null) return null;
-  if (parts[3] === "x" && parts[4] === "x") return { level, seed, blessing, result: null };
+  if (parts[3] === "x" && parts[4] === "x") return { level, seed, easy, blessing, result: null };
   const tools = parseIntIn(parts[3], 0, 999);
   const seconds = parseIntIn(parts[4], 0, 86400);
   if (tools === null || seconds === null) return null;
-  return { level, seed, blessing, result: { tools, seconds } };
+  return { level, seed, easy, blessing, result: { tools, seconds } };
 }
 
 /** Fewer tools wins; equal tools are decided by time. */

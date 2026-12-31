@@ -86,7 +86,7 @@ export default function ShareModal({
           onClick={handleCopy}
           className={`w-full py-3 text-base ${canShare ? "tc-btn-3 mt-2" : "tc-btn mt-4"}`}
         >
-          {status === "copied" ? "✓ 已複製，貼給朋友吧" : "複製訊息和連結"}
+          {status === "copied" ? "已複製，貼給朋友吧" : "複製訊息和連結"}
         </button>
         {status === "manual" && (
           <textarea

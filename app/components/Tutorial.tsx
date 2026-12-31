@@ -79,7 +79,7 @@ export default function Tutorial({
                   <TileFace type="praying_hands" />
                 </span>
               ))}
-              <span className="ml-1 text-base font-bold text-(--g-text)">→ 消除，+30 分</span>
+              <span className="ml-1 text-base font-bold text-(--g-text)">就消除，+30 分</span>
             </div>
           )}
           <div className="mt-4 flex items-center gap-2">

@@ -7,6 +7,8 @@ import { TILE_DEFS, type ColorMode } from "./icons";
 import { BackToIsland, BarIcons, BarScore, GameBar, GamePage, PauseButton, PauseSheet } from "./GameChrome";
 import {
   COLS,
+  EASY_COLS,
+  EASY_ROWS,
   LINES_PER_LEVEL,
   ROWS,
   dropped,
@@ -33,11 +35,13 @@ import { ReviveBox } from "./Revive";
 import { EASY_FALL, useEasy } from "../lib/easy";
 import { PointsGained } from "./PointsGained";
 import { Kbd, KeyRow } from "./KeyHint";
+import { MoveIcon } from "./uiIcons";
 import { Mark, Sparkle, TitlePill, Wavy } from "./gameDeco";
 import { earnRoundPoints } from "../lib/points";
 import { sound } from "../lib/sound";
+import { bestKey } from "../lib/board";
+import { GameRank, RankButton } from "./GameBoard";
 
-const BEST_KEY = "blockgame:best";
 /** How long a landed piece can still slide before it locks. */
 const LOCK_DELAY_MS = 500;
 /** Moves that restart the lock delay, so a piece can't be stalled forever. */
@@ -63,15 +67,19 @@ interface Game {
   held: number | null;
   /** 換一個 works once per piece, so it can't be used to stall forever. */
   canSwap: boolean;
+  /** 長輩模式: the small well, easy pieces, and it never gets faster. */
+  easy: boolean;
   /** Pieces brought in so far, so the 福 block doesn't turn up right away. */
   pieces: number;
 }
 
-function newGame(random: () => number = Math.random): Game {
-  const queue = [...newBag(random), ...newBag(random)];
+function newGame(random: () => number = Math.random, easy = false): Game {
+  const queue = [...newBag(random, easy), ...newBag(random, easy)];
+  const cols = easy ? EASY_COLS : COLS;
   return {
-    board: emptyBoard(),
-    piece: spawn(queue.shift()!),
+    easy,
+    board: emptyBoard(cols, easy ? EASY_ROWS : ROWS),
+    piece: spawn(queue.shift()!, false, cols),
     queue,
     score: 0,
     lines: 0,
@@ -85,12 +93,18 @@ function newGame(random: () => number = Math.random): Game {
   };
 }
 
+/** Takes the next kind from the queue, topping it up when it runs low. */
+function nextKind(g: Game): number {
+  if (g.queue.length < 7) g.queue.push(...newBag(Math.random, g.easy));
+  return g.queue.shift()!;
+}
+
 /** A soft tint for the well that changes with the level (normal colours only). */
 const TONES = 5;
 const toneFor = (level: number) => ((level - 1) % TONES) + 1;
 const BLOCK_STYLE = `
 /* Board width: fits a phone beside the side column, and grows on a computer. */
-:root { --blk-board-w: min(calc(100vw - 140px), calc((100dvh - 230px) / 2), 270px); }
+:root { --blk-board-w: min(calc(100vw - 140px), calc((100dvh - 296px) / 2), 270px); }
 @media (min-width: 1024px) {
   :root { --blk-board-w: min(calc((100dvh - 190px) / 2), 360px); }
 }
@@ -254,7 +268,9 @@ function ControlButton({
 }
 
 export default function BlockGame() {
-  const slower = useEasy() ? EASY_FALL : 1;
+  const easy = useEasy();
+  const recordKey = bestKey("blocks", easy);
+  const slower = easy ? EASY_FALL : 1;
   const [screen, setScreen] = useState<Screen>("start");
   const [colorMode, setColorMode] = useState<ColorMode>("normal");
   const [showColorMode, setShowColorMode] = useState(false);
@@ -275,6 +291,8 @@ export default function BlockGame() {
   /** Full rows a 福 block just helped to clear, for a short burst on the board. */
   const [burst, setBurst] = useState<{ rows: number[]; n: number } | null>(null);
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A finger on the board: where it last counted, and which piece it holds. */
+  const swipe = useRef<{ x: number; y: number; y0: number; t: number; piece: number; moved: boolean } | null>(null);
   const [, setFrame] = useState(0);
   // Placeholder until the first start: random numbers can't be drawn while
   // the page is prerendered, and this game is never shown anyway.
@@ -296,8 +314,8 @@ export default function BlockGame() {
   useEffect(() => {
     const mode = readColorMode();
     if (mode) setColorMode(mode);
-    setBest(Number(readPref(BEST_KEY)) || 0);
-  }, []);
+    setBest(Number(readPref(recordKey)) || 0);
+  }, [recordKey]);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -310,9 +328,9 @@ export default function BlockGame() {
   const endGame = useCallback(() => {
     const g = game.current;
     play(sound.lose);
-    const previous = Number(readPref(BEST_KEY)) || 0;
+    const previous = Number(readPref(recordKey)) || 0;
     if (g.score > previous) {
-      writePref(BEST_KEY, String(g.score));
+      writePref(recordKey, String(g.score));
       setBest(g.score);
       setNewBest(previous > 0);
     } else {
@@ -321,7 +339,7 @@ export default function BlockGame() {
     setGained(earnRoundPoints("blocks", g.lines, { paid: paidRef.current }));
     paidRef.current = g.lines;
     go("over");
-  }, [go, play]);
+  }, [go, play, recordKey]);
 
   /** Locks the current piece, clears rows and brings in the next one. */
   const settle = useCallback(() => {
@@ -360,8 +378,7 @@ export default function BlockGame() {
     } else {
       play(sound.click);
     }
-    if (g.queue.length < 7) g.queue.push(...newBag());
-    g.piece = spawn(g.queue.shift()!, rollFu(g.pieces));
+    g.piece = spawn(nextKind(g), rollFu(g.pieces), g.board[0].length);
     g.pieces += 1;
     g.fallMs = 0;
     g.groundedMs = 0;
@@ -379,9 +396,8 @@ export default function BlockGame() {
   /** 復活: the upper half of the board is emptied and the round goes on. */
   const revive = useCallback(() => {
     const g = game.current;
-    g.board = g.board.map((row, y) => (y < ROWS / 2 ? row.map(() => 0) : row));
-    if (g.queue.length < 7) g.queue.push(...newBag());
-    g.piece = spawn(g.queue.shift()!, rollFu(g.pieces));
+    g.board = g.board.map((row, y) => (y < g.board.length / 2 ? row.map(() => 0) : row));
+    g.piece = spawn(nextKind(g), rollFu(g.pieces), g.board[0].length);
     g.pieces += 1;
     g.fallMs = 0;
     g.groundedMs = 0;
@@ -405,10 +421,9 @@ export default function BlockGame() {
         if (!g.canSwap) return;
         const current = g.piece.kind;
         if (g.held === null) {
-          if (g.queue.length < 7) g.queue.push(...newBag());
-          g.piece = spawn(g.queue.shift()!);
+          g.piece = spawn(nextKind(g), false, g.board[0].length);
         } else {
-          g.piece = spawn(g.held);
+          g.piece = spawn(g.held, false, g.board[0].length);
         }
         g.held = current;
         g.canSwap = false;
@@ -465,14 +480,14 @@ export default function BlockGame() {
       if (below) {
         g.groundedMs = 0;
         g.fallMs += dt;
-        if (g.fallMs >= fallInterval(levelFor(g.lines), g.lines % LINES_PER_LEVEL) * slower) {
+        if (g.fallMs >= (g.easy ? fallInterval(1) : fallInterval(levelFor(g.lines), g.lines % LINES_PER_LEVEL)) * slower) {
           g.fallMs = 0;
           g.piece = below;
           redraw();
         }
       } else {
         g.groundedMs += dt;
-        if (g.groundedMs >= LOCK_DELAY_MS) settle();
+        if (g.groundedMs >= LOCK_DELAY_MS * (g.easy ? 2 : 1)) settle();
       }
       if (screenRef.current === "playing") raf = requestAnimationFrame(tick);
     });
@@ -526,7 +541,7 @@ export default function BlockGame() {
   );
 
   const start = () => {
-    game.current = newGame();
+    game.current = newGame(Math.random, easy);
     setBlessing(null);
     setBurst(null);
     setNewBest(false);
@@ -572,14 +587,14 @@ export default function BlockGame() {
     />
   );
 
-  const controls = (keys: boolean) => (
+  const controls = (
     <>
-      <ControlButton label="左移" icon="◀" onPress={() => act("left")} repeat keyHint={keys ? "←" : undefined} />
-      <ControlButton label="右移" icon="▶" onPress={() => act("right")} repeat keyHint={keys ? "→" : undefined} />
-      <ControlButton label="旋轉" icon="↻" onPress={() => act("rotate")} keyHint={keys ? "↑" : undefined} />
-      <ControlButton label="加速" icon="▼" onPress={() => act("down")} repeat keyHint={keys ? "↓" : undefined} />
-      <ControlButton label="換一個" icon="⇄" onPress={() => act("swap")} keyHint={keys ? "C" : undefined} />
-      <ControlButton label="到底" icon="⤓" onPress={() => act("drop")} wide keyHint={keys ? "Space" : undefined} />
+      <ControlButton label="左移" icon={<MoveIcon id="left" className="h-7 w-7" />} onPress={() => act("left")} repeat keyHint="←" />
+      <ControlButton label="右移" icon={<MoveIcon id="right" className="h-7 w-7" />} onPress={() => act("right")} repeat keyHint="→" />
+      <ControlButton label="旋轉" icon={<MoveIcon id="rotate" className="h-7 w-7" />} onPress={() => act("rotate")} keyHint="↑" />
+      <ControlButton label="加速" icon={<MoveIcon id="down" className="h-7 w-7" />} onPress={() => act("down")} repeat keyHint="↓" />
+      <ControlButton label="換一個" icon={<MoveIcon id="swap" className="h-7 w-7" />} onPress={() => act("swap")} keyHint="C" />
+      <ControlButton label="到底" icon={<MoveIcon id="drop" className="h-7 w-7" />} onPress={() => act("drop")} wide keyHint="Space" />
     </>
   );
 
@@ -608,13 +623,15 @@ export default function BlockGame() {
             <button data-enter onClick={start} className="tc-btn mt-6 w-full py-4 text-xl">
               開始遊戲
             </button>
+            <RankButton game="blocks" />
             <div className="relative mt-8 rounded-3xl bg-(--g-tint) p-4 pt-6 text-sm leading-relaxed text-(--g-text) lg:p-5 lg:pt-7">
               <TitlePill className="absolute -top-3.5 left-4 text-base">怎麼玩</TitlePill>
               <ul className="tc-list space-y-1">
                 <li>方塊會從上面慢慢掉下來。</li>
-                <li>用下方按鈕左右移動、旋轉，讓它擺進空位。</li>
+                <li>用按鈕左右移動、旋轉，讓它擺進空位。</li>
+                <li className="lg:hidden">也可以直接在盤面上<Mark>用手指滑</Mark>：左右滑是移動，點一下是旋轉，快速往下滑就到底。</li>
                 <li><Mark>一整行排滿</Mark>就會消除並得分，一次消越多行分數越高。</li>
-                <li>每消 10 行升一級，方塊會掉得更快，盤面的底色也會換。</li>
+                {!easy && <li>每消 10 行升一級，方塊會掉得更快，盤面的底色也會換。</li>}
                 <li>偶爾會有帶「福」字的方塊，用它湊滿一行，<Mark>多 {FU_BONUS} 分</Mark>。</li>
                 <li>不想要現在這個方塊，可以按「換一個」先收起來，之後再換回來用。每個方塊只能換一次。</li>
                 <li>方塊堆到最上面就結束。</li>
@@ -673,14 +690,48 @@ export default function BlockGame() {
 
           <div className="flex justify-center gap-3 lg:gap-8">
             <div
-              className="relative grid shrink-0 gap-px overflow-hidden rounded-xl p-px"
+              className="relative grid shrink-0 touch-none gap-px overflow-hidden rounded-xl p-px"
               style={{
                 // Fixed tracks: nothing inside a cell (like the 福 mark) may stretch its row or column.
-                gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
-                gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
+                gridTemplateColumns: `repeat(${g.board[0].length}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${g.board.length}, minmax(0, 1fr))`,
                 width: "var(--blk-board-w)",
-                aspectRatio: `${COLS} / ${ROWS}`,
+                aspectRatio: `${g.board[0].length} / ${g.board.length}`,
                 background: "var(--block-grid)",
+              }}
+              onPointerDown={(e) => {
+                if (e.pointerType === "mouse" || screen !== "playing") return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                swipe.current = { x: e.clientX, y: e.clientY, y0: e.clientY, t: e.timeStamp, piece: g.pieces, moved: false };
+              }}
+              onPointerMove={(e) => {
+                const w = swipe.current;
+                // A new piece ends the swipe, so it isn't pushed along by accident.
+                if (!w || w.piece !== game.current.pieces) return;
+                const cell = e.currentTarget.clientWidth / g.board[0].length;
+                while (Math.abs(e.clientX - w.x) >= cell) {
+                  const dir = Math.sign(e.clientX - w.x);
+                  act(dir < 0 ? "left" : "right");
+                  w.x += dir * cell;
+                  w.y = e.clientY;
+                  w.moved = true;
+                }
+                if (e.clientY - w.y >= cell * 1.2) {
+                  w.moved = true;
+                  // Slow drags lower the piece; a quick flick is dealt with on release.
+                  if (e.timeStamp - w.t > 220) act("down");
+                  w.y += cell;
+                }
+              }}
+              onPointerUp={(e) => {
+                const w = swipe.current;
+                swipe.current = null;
+                if (!w || w.piece !== game.current.pieces) return;
+                if (e.timeStamp - w.t <= 260 && e.clientY - w.y0 > 60) act("drop");
+                else if (!w.moved && e.timeStamp - w.t < 350) act("rotate");
+              }}
+              onPointerCancel={() => {
+                swipe.current = null;
               }}
               role="img"
               aria-label={`遊戲盤面，分數 ${g.score}`}
@@ -732,7 +783,7 @@ export default function BlockGame() {
                 </div>
               )}
               {screen === "over" && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-(--g-card)/95 p-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center gap-3 overflow-y-auto bg-(--g-card)/95 p-4 text-center [justify-content:safe_center] max-lg:fixed max-lg:top-16 max-lg:z-20 max-lg:bg-(--g-card) max-lg:px-8 max-lg:pb-8 max-lg:[&>*]:max-w-sm">
                   <p className="tc-title text-3xl">遊戲結束</p>
                   <p className="text-(--g-text)">
                     得分 <b className="tc-num text-4xl font-normal">{g.score}</b>
@@ -742,6 +793,7 @@ export default function BlockGame() {
                   </p>
                   {newStamp && <StampEarned place="大愛屋" />}
                   <PointsGained n={gained} />
+                  <GameRank game="blocks" score={g.score} easy={easy} />
                   {newBest ? (
                     <p className="tc-pill text-sm">新紀錄！</p>
                   ) : (
@@ -775,11 +827,18 @@ export default function BlockGame() {
               <Stat label="等級" value={level} className="hidden lg:block" />
               <Stat label="消除行數" value={g.lines} className="lg:col-span-2" />
               {/* On a computer the buttons sit beside the board, each with its key. */}
-              <div className="col-span-2 mt-2 hidden grid-cols-2 gap-1.5 lg:grid">{controls(true)}</div>
+              <div className="col-span-2 mt-2 hidden grid-cols-2 gap-1.5 lg:grid">{controls}</div>
             </aside>
           </div>
 
-          <div className="mt-3 grid grid-cols-6 gap-1.5 lg:hidden">{controls(false)}</div>
+          <div className="mt-3 grid grid-cols-3 gap-2 lg:hidden [&>button]:min-h-14">
+            <ControlButton label="左移" icon={<MoveIcon id="left" className="h-7 w-7" />} onPress={() => act("left")} repeat />
+            <ControlButton label="旋轉" icon={<MoveIcon id="rotate" className="h-7 w-7" />} onPress={() => act("rotate")} />
+            <ControlButton label="右移" icon={<MoveIcon id="right" className="h-7 w-7" />} onPress={() => act("right")} repeat />
+            <ControlButton label="換一個" icon={<MoveIcon id="swap" className="h-7 w-7" />} onPress={() => act("swap")} />
+            <ControlButton label="加速" icon={<MoveIcon id="down" className="h-7 w-7" />} onPress={() => act("down")} repeat />
+            <ControlButton label="到底" icon={<MoveIcon id="drop" className="h-7 w-7" />} onPress={() => act("drop")} wide />
+          </div>
         </div>
       </GamePage>
       {screen === "paused" && !stampPopup && (

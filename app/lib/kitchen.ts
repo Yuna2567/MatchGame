@@ -141,6 +141,14 @@ export function makeOrder(mealsDone: number, prev: Order | null, plan: RoundPlan
   }
 }
 
+/** 長輩模式: always a small lunchbox, no rush and no special orders. */
+export function easyOrder(prev: Order | null, rng: () => number = Math.random): Order {
+  for (let tries = 0; ; tries++) {
+    const order = makeOrder(0, prev, { rushAt: Infinity }, rng);
+    if (!prev || !sameOrder(order, prev) || tries > 10) return order;
+  }
+}
+
 export type TapResult = "add" | "already" | "wrong";
 
 export function tapResult(order: Order, inBox: IngredientId[], id: IngredientId): TapResult {

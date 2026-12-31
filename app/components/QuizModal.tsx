@@ -36,7 +36,7 @@ export default function QuizModal({
         </h2>
         <div className="mt-4 space-y-2.5">
           {question.options.map((option, i) => {
-            const mark = !answered ? null : i === question.answer ? "✓ 正確答案" : i === picked ? "✕ 你的答案" : null;
+            const mark = !answered ? null : i === question.answer ? "正確答案" : i === picked ? "你的答案" : null;
             return (
               <button
                 key={option}
