@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, type MutableRefObject, type ReactNode } from "react";
+import { CARD_STAMPS } from "../lib/island";
 import { Avatar, type Look } from "./Avatar";
 
 // Artwork for 慈濟島 in a 500×1000 map, drawn like a Tzu Chi 懶人包
@@ -925,7 +926,7 @@ function CareCentre() {
  * roof with lifted eaves, a gabled porch edged in dark red on four white
  * columns, dark red doors, wooden shutters, low red railings and small pines.
  */
-/** Once every lantern is lit the lamps are on: warm windows and two lit lanterns on the porch. The walls keep their own grey. */
+/** Once the 通關賀卡 can be collected the lamps are on: warm windows and two lit lanterns on the porch. The walls keep their own grey. */
 function Abode({ open }: { open: boolean }) {
   return (
     <g>
@@ -1407,7 +1408,7 @@ function BuildingAt({ i, p, lit }: { i: number; p: Point; lit: number }) {
         </g>
         <g data-kind="building" data-stop={i}>
           <g transform={`scale(${ABODE_SCALE})`}>
-            <Abode open={lit >= LANTERNS.length} />
+            <Abode open={lit >= CARD_STAMPS} />
           </g>
           <rect x="-66" y="-70" width="132" height="80" fill="transparent" />
         </g>
@@ -2184,7 +2185,7 @@ export function LanternFlare({ index, land = false }: { index: number; land?: bo
   );
 }
 
-/** Once every lantern is lit: small lights drifting up around the Abode. */
+/** Once the 通關賀卡 can be collected: small lights drifting up around the Abode. */
 export function AbodeLights({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none">

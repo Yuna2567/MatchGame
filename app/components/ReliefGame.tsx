@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ShareButton } from "./ShareDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "../relief/relief.css";
 import ColorModeModal from "./ColorModeModal";
@@ -472,9 +473,12 @@ export default function ReliefGame() {
         <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
-        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
-          回慈濟島
-        </Link>
+        <div className="mt-3 grid w-full grid-cols-2 gap-3">
+          <ShareButton path="/relief" className="tc-btn-2 min-h-11 py-2.5" text={boxes > 0 ? `我在慈濟島玩「物資打包」，打包了 ${boxes} 箱！換你來幫忙～` : "我在慈濟島玩「物資打包」，一起來打包物資吧～"} />
+          <Link href="/" className="tc-btn-2 min-h-11 py-2.5">
+            回慈濟島
+          </Link>
+        </div>
       </div>,
       "lg:max-w-lg",
       <GameBar left={<BackToIsland />} center={<h1 className="tc-title text-xl">物資打包</h1>} right={barIcons} />

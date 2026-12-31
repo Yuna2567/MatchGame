@@ -313,7 +313,7 @@ const TOUR: { title: string; body: string; art: ReactNode }[] = [
   { title: "怎麼操作", body: "", art: null },
   {
     title: "進房子玩遊戲",
-    body: "點招牌就會走到門口。六個地方各有一個遊戲，過關就蓋章。蓋滿六個章，上山到靜思精舍領通關賀卡。",
+    body: "點招牌就會走到門口。六個地方各有一個遊戲，過關就蓋章。任選三關蓋到章，就能上山到靜思精舍領通關賀卡。",
     art: scene(<PlaceArt i={4} />),
   },
   {

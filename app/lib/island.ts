@@ -98,12 +98,15 @@ export function receiveCard() {
   writePref(CARD_KEY, "1");
 }
 
-/**
- * How many stops are open: every stage from the start, plus the summit once
- * all the stamps are in. STAGES.length + 1 means the summit is open too.
- */
-export function openStages(stamps: StampId[]): number {
-  return STAGES.every((s) => stamps.includes(s.id)) ? STAGES.length + 1 : STAGES.length;
+/** Any this many stamps open 靜思精舍 and its 通關賀卡; the rest are for whoever wants to see it all. */
+export const CARD_STAMPS = 3;
+export const cardReady = (stamps: StampId[]) => stamps.length >= CARD_STAMPS;
+
+/** What the stamps so far mean for the card, in one line. `card`: already received. */
+export function cardProgress(stamps: StampId[], card: boolean): string {
+  if (stamps.length >= STAGES.length) return card ? "六關都過了，賀卡換成「全島圓滿」了" : "六關都過了！去靜思精舍領賀卡吧";
+  if (card) return `賀卡上有 ${stamps.length} 個章了`;
+  return cardReady(stamps) ? "可以去靜思精舍領通關賀卡了" : `再過 ${CARD_STAMPS - stamps.length} 關，就能領通關賀卡`;
 }
 
 const LOOK_KEY = "island:look";

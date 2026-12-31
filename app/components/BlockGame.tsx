@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ShareButton } from "./ShareDialog";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import ColorModeModal from "./ColorModeModal";
 import { TILE_DEFS, type ColorMode } from "./icons";
@@ -803,9 +804,12 @@ export default function BlockGame() {
                   <button data-enter onClick={start} className="tc-btn min-h-12 w-full py-3 text-lg">
                     再玩一次
                   </button>
-                  <Link href="/" className="tc-btn-2 min-h-11 w-full py-2.5">
-                    回慈濟島
-                  </Link>
+                  <div className="grid w-full grid-cols-2 gap-3">
+                    <ShareButton path="/blocks" className="tc-btn-2 min-h-11 py-2.5" text={g.lines > 0 ? `我在慈濟島玩「福氣方塊」，消了 ${g.lines} 行，得到 ${g.score} 分！換你試試看～` : "我在慈濟島玩「福氣方塊」，一起來排方塊吧～"} />
+                    <Link href="/" className="tc-btn-2 min-h-11 py-2.5">
+                      回慈濟島
+                    </Link>
+                  </div>
                 </div>
               )}
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ShareButton } from "./ShareDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import ColorModeModal from "./ColorModeModal";
 import { BinArt, ItemArt } from "./recycleIcons";
@@ -489,9 +490,12 @@ export default function RecycleGame() {
         <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
-        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
-          回慈濟島
-        </Link>
+        <div className="mt-3 grid w-full grid-cols-2 gap-3">
+          <ShareButton path="/recycle" className="tc-btn-2 min-h-11 py-2.5" text={right > 0 ? `我在慈濟島玩「環保小達人」，答對 ${right} 題！換你來分類看看～` : "我在慈濟島玩「環保小達人」，一起來分類回收吧～"} />
+          <Link href="/" className="tc-btn-2 min-h-11 py-2.5">
+            回慈濟島
+          </Link>
+        </div>
         </div>
       </div>,
       twoCols ? "lg:max-w-4xl" : "lg:max-w-md",

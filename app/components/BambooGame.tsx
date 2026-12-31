@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ShareButton } from "./ShareDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "../bamboo/bamboo.css";
 import ColorModeModal from "./ColorModeModal";
@@ -466,9 +467,12 @@ export default function BambooGame() {
         <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
-        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
-          回慈濟島
-        </Link>
+        <div className="mt-3 grid w-full grid-cols-2 gap-3">
+          <ShareButton path="/bamboo" className="tc-btn-2 min-h-11 py-2.5" text={result.saved > 0 ? `我在慈濟島玩「竹筒歲月」，存了 ${result.saved} 元！換你來接接看～` : "我在慈濟島玩「竹筒歲月」，一起來接錢幣吧～"} />
+          <Link href="/" className="tc-btn-2 min-h-11 py-2.5">
+            回慈濟島
+          </Link>
+        </div>
       </div>,
       "lg:max-w-xl",
       <GameBar left={<BackToIsland />} center={<h1 className="tc-title text-xl">竹筒歲月</h1>} right={barIcons} />

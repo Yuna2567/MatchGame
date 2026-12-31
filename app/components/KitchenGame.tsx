@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ShareButton } from "./ShareDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import "../kitchen/kitchen.css";
 import ColorModeModal from "./ColorModeModal";
@@ -436,9 +437,12 @@ export default function KitchenGame() {
         <button data-enter onClick={start} className="tc-btn mt-4 min-h-12 w-full py-3 text-lg">
           再玩一次
         </button>
-        <Link href="/" className="tc-btn-2 mt-3 min-h-11 w-full py-2.5">
-          回慈濟島
-        </Link>
+        <div className="mt-3 grid w-full grid-cols-2 gap-3">
+          <ShareButton path="/kitchen" className="tc-btn-2 min-h-11 py-2.5" text={meals > 0 ? `我在慈濟島玩「蔬食便當」，做好 ${meals} 份便當！換你來幫忙～` : "我在慈濟島玩「蔬食便當」，一起來做便當吧～"} />
+          <Link href="/" className="tc-btn-2 min-h-11 py-2.5">
+            回慈濟島
+          </Link>
+        </div>
       </div>,
       "lg:max-w-md",
       <GameBar left={<BackToIsland />} center={<h1 className="tc-title text-xl">蔬食便當</h1>} right={barIcons} />

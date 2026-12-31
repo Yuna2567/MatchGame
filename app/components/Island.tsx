@@ -20,6 +20,7 @@ import { DEFAULT_LOOK,
 } from "./Avatar";
 import ColorModeModal from "./ColorModeModal";
 import { CloseIcon } from "./GameChrome";
+import { CardActions } from "./CardActions";
 import { ChatBox } from "./ChatBox";
 import { FriendsBar, OtherPlayersLayer, WaveBubbles, usePresence } from "./OtherPlayers";
 import type { ColorMode } from "./icons";
@@ -115,7 +116,9 @@ import {
   STAGES,
   collectBag,
   markStampsSeen,
-  openStages,
+  CARD_STAMPS,
+  cardProgress,
+  cardReady,
   readBags,
   readCard,
   readStamps,
@@ -1253,7 +1256,11 @@ export default function Island() {
   /** The one-line how-to on a first visit, until it is closed. */
   const [hintGone, setHintGone] = useState(false);
 
-  const summitOpen = openStages(stamps) > STAGES.length;
+  const summitOpen = cardReady(stamps);
+  /** The card carries the stamps earned so far, and a fuller title once all are in. */
+  const cardStages = STAGES.filter((s) => stamps.includes(s.id));
+  const allDone = cardStages.length === STAGES.length;
+  const cardTitle = allDone ? "全島圓滿" : "闖關成功";
   const northLimit = 0;
 
   const savedSpot = useStored(() => readSession(POS_KEY));
@@ -1796,6 +1803,7 @@ export default function Island() {
 
   /** Map units per screen pixel, so tags on the map stay one size on any screen. */
   const [tagK, setTagK] = useState(0);
+  const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -2109,11 +2117,11 @@ export default function Island() {
   const stageLeft = STAGES.findIndex((s) => !stamps.includes(s.id));
   const nextHint: Hint = quest
     ? { text: `你正在${questById(quest.id).title}：${questStep(quest)}。`, go: () => leadOn() }
-    : stageLeft >= 0
-      ? { text: `可以去${STAGES[stageLeft].place}玩「${STAGES[stageLeft].game}」，${STAGES[stageLeft].goal}就能蓋章。`, go: () => goTo(stageLeft) }
-      : card
-        ? { text: "六個地方都過關了，試試看每個遊戲的挑戰目標，或去找島上的人聊聊。" }
-        : { text: "六盞燈都亮了，上山到靜思精舍領通關賀卡吧。", go: () => goTo(SUMMIT) };
+    : summitOpen && !card
+      ? { text: "已經可以領通關賀卡了，上山到靜思精舍走走吧。", go: () => goTo(SUMMIT) }
+      : stageLeft >= 0
+        ? { text: `可以去${STAGES[stageLeft].place}玩「${STAGES[stageLeft].game}」，${STAGES[stageLeft].goal}就能蓋章。`, go: () => goTo(stageLeft) }
+        : { text: "六個地方都過關了，試試看每個遊戲的挑戰目標，或去找島上的人聊聊。" };
 
   const pct = (n: number, of: number) => `${(n / of) * 100}%`;
   const view = viewSize(land);
@@ -2987,7 +2995,9 @@ export default function Island() {
               </button>
             ) : (
               <>
-                每蓋一個章，上山路旁就亮一盞燈。{STAGES.length} 盞燈都亮了，到靜思精舍領<span className="hd-mark">通關賀卡</span>
+                任選 {CARD_STAMPS} 關過關，就能到靜思精舍領<span className="hd-mark">通關賀卡</span>
+                <br />
+                {cardProgress(stamps, card)}
               </>
             )}
           </div>
@@ -3005,17 +3015,13 @@ export default function Island() {
             <LanternRow lit={stamps.length} />
           </div>
           <p className={`mt-3 p-4 text-center text-[15px] leading-relaxed text-(--hd-navy) ${noteBox}`}>
-            {summitOpen ? (
-              <>
-                上山的 <span className="hd-mark">{STAGES.length} 盞燈</span>都亮了。
-                <br />
-                {card ? "通關賀卡已經領到了，隨時可以再看。" : "可以領通關賀卡了。"}
-              </>
+            路旁的燈亮了 <span className="hd-mark">{stamps.length} 盞</span>。
+            <br />
+            {card ? (
+              "通關賀卡已經領到了，隨時可以再看。"
             ) : (
               <>
-                路旁的燈亮了 <span className="hd-mark">{stamps.length} 盞</span>。
-                <br />
-                六個地方都玩過、燈全亮了，再上來領<span className="hd-mark">通關賀卡</span>。
+                任選 {CARD_STAMPS} 關過關，再上來領<span className="hd-mark">通關賀卡</span>。
               </>
             )}
           </p>
@@ -3039,7 +3045,7 @@ export default function Island() {
       {sheet === "card" && (
         <Sheet title="通關賀卡" onClose={() => setSheet(null)}>
           {/* Like a 懶人包 sheet: a pink card, a coral title, drawn asterisks and a wavy line. */}
-          <div className="ui-rise mt-4">
+          <div ref={cardRef} className="ui-rise mt-4">
           <div className="hd-note relative overflow-hidden px-4 pt-5 pb-6 text-center">
             <Sparkle className="absolute top-3 left-3 h-3.5 w-3.5" />
             <Sparkle className="absolute top-3 right-3 h-3.5 w-3.5" />
@@ -3048,29 +3054,35 @@ export default function Island() {
             <p className="text-sm tracking-[0.4em]" style={{ color: NAVY }}>
               慈濟島
             </p>
-            <p className="hd-hand mt-1 text-[34px] tracking-widest" style={{ color: CORAL }}>闖關成功</p>
+            <p className="hd-hand mt-1 text-[34px] tracking-widest" style={{ color: CORAL }}>{cardTitle}</p>
             <TitleRule className="mx-auto w-36" />
             {/* The player in front of 靜思精舍, medal on. */}
-            <div className="relative mt-2">
+            <div className="relative mt-2" data-card-scene>
               <StageArt i={SUMMIT} className="h-52" />
-              <svg viewBox="-36 -80 72 84" className="absolute bottom-0 left-[17%] h-28 -translate-x-1/2" aria-hidden="true">
+              <svg data-card-player viewBox="-36 -80 72 84" className="absolute bottom-0 left-[17%] h-28 -translate-x-1/2" aria-hidden="true">
                 <Avatar look={{ ...look, accessories: toggleAccessory(look.accessories.filter((a) => a !== "medal"), "medal") }} />
               </svg>
             </div>
             <p className="hd-hand mt-2 text-[20px] text-(--hd-navy)">{nick}</p>
-            <div className="mt-2 grid grid-cols-3 justify-items-center gap-2">
-              {STAGES.map((s) => (
+            <div className="mx-auto mt-2 flex max-w-72 flex-wrap justify-center gap-x-9 gap-y-2">
+              {cardStages.map((s) => (
                 <Stamp key={s.id} place={s.place} size={52} />
               ))}
             </div>
-            <p className="mt-3 text-[15px] leading-relaxed text-(--hd-navy)">慈濟島六個地方都玩過了，把<span className="hd-mark">滿滿的福氣</span>帶回家！</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-(--hd-navy)">{allDone ? "慈濟島六個地方都玩過了" : `在慈濟島過了 ${cardStages.length} 關`}，把<span className="hd-mark">滿滿的福氣</span>帶回家！</p>
             <p className="mx-auto mt-2 w-fit px-4 pt-1 text-xs tabular-nums opacity-60">{new Date().toLocaleDateString("zh-TW")}</p>
           </div>
           </div>
-          <p className="mt-3 text-center text-sm">可以截圖留念。另外，「通關金牌」可以戴了。</p>
-          <button data-primary onClick={() => setSheet(null)} className={`mt-4 w-full ${primaryBtn}`}>
-            好
-          </button>
+          <CardActions card={cardRef} nick={nick} title={cardTitle} places={cardStages.map((s) => s.place)} date={new Date().toLocaleDateString("zh-TW")} text={allDone ? "我在慈濟島六個地方都玩過了，領到「全島圓滿」賀卡！換你來島上走走～" : `我在慈濟島過了 ${cardStages.length} 關，領到通關賀卡！換你來島上走走～`} />
+          <p className="mt-3 text-center text-sm">
+            「通關金牌」可以戴了。
+            {!allDone && (
+              <>
+                <br />
+                之後再過關，章會加到賀卡上；六關都過，標題會換成「全島圓滿」。
+              </>
+            )}
+          </p>
         </Sheet>
       )}
 
@@ -3278,7 +3290,7 @@ export default function Island() {
               <LanternRow lit={stamps.length} fresh={newLamps} />
             </div>
             <p className="hd-chip mt-2 px-4 py-1 text-sm tabular-nums" style={{ color: NAVY }}>
-              {summitOpen ? "上山的燈全亮了！去靜思精舍領賀卡吧" : `上山路旁亮了 ${stamps.length} 盞燈，還有 ${STAGES.length - stamps.length} 盞`}
+              {cardProgress(stamps, card)}
             </p>
           </div>
           <button
