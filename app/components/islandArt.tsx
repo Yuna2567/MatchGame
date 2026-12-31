@@ -1931,25 +1931,34 @@ export function QuestItem({ kind, item, x, y, ground = true }: { kind: QuestThin
   );
 }
 
-/** Where the 功德箱 stands, by the main path at the entrance square. */
+/** Where the big bamboo bank (投竹筒) stands, by the main path at the entrance square. */
 export const GIVING: Point = { x: 312, y: 912 };
 
-/** A wooden donation box on a small cloth-covered table, with a heart on the front. */
+/** A tall bamboo coin bank on a small cloth-covered table, after the bamboo tubes of 竹筒歲月. */
 export function GivingBox() {
   return (
     <g data-kind="giving" style={{ pointerEvents: "auto" }}>
       <ellipse cx="0" cy="0.6" rx="17" ry="3" {...GROUND} />
-      <path d="M-14 0v-10h28v10z" {...F("white")} />
-      <path d="M9 0v-10h5v10z" {...SHADE} />
-      <path d="M-15.4 -9.4v-3h30.8v3z" {...F("coral")} />
-      <path d="M-9.4 -12.4v-14h18.8v14z" fill="#c99a6b" />
-      <path d="M5.6 -12.4v-14h3.8v14z" {...SHADE} />
-      <path d="M-10.8 -26v-3.2h21.6v3.2z" fill="#a97b50" />
-      <path d="M-4.4 -27.1h8.8v1.1h-8.8z" fill="#5f4430" />
-      <g transform="translate(-0.6 -18.6) scale(0.62)">
-        <QuestArt kind="heart" />
-      </g>
-      <rect x="-20" y="-34" width="40" height="38" fill="transparent" />
+      <path d="M-14 0v-9h28v9z" {...F("white")} />
+      <path d="M9 0v-9h5v9z" {...SHADE} />
+      <path d="M-15.4 -8.4v-3h30.8v3z" {...F("coral")} />
+      {/* The tube, its joints, and the cut top with a coin slot. */}
+      <path d="M-8.6 -11.4v-25h17.2v25z" {...F("tree")} />
+      <path d="M4.6 -11.4v-25h4v25z" {...F("tree-dark")} />
+      <path d="M-9.4 -14.6h18.8v1.8h-18.8zM-9.4 -34.4h18.8v1.8h-18.8z" {...F("tree-dark")} />
+      <ellipse cx="0" cy="-36.4" rx="8.6" ry="2.9" {...F("bamboo")} />
+      <path d="M-4.6 -37.1h9.2v1.4h-9.2z" {...F("ink")} />
+      {/* A coin on its way in. */}
+      <circle cx="0" cy="-42" r="3.4" {...F("yellow")} />
+      <circle cx="0" cy="-42" r="2.1" {...S("yellow-dark", 0.7)} />
+      {/* Paper label. */}
+      <path d="M-4.4 -31.4h8.8v15.4h-8.8z" {...F("white")} />
+      {["竹", "筒"].map((c, k) => (
+        <text key={c} x="0" y={-25 + k * 7} textAnchor="middle" fontSize="6.4" fontWeight="800" style={v("coral-dark")}>
+          {c}
+        </text>
+      ))}
+      <rect x="-20" y="-46" width="40" height="50" fill="transparent" />
     </g>
   );
 }
@@ -2220,7 +2229,7 @@ export const VILLAGERS: Villager[] = [
   },
   {
     name: "青年志工",
-    place: "在功德箱旁幫忙",
+    place: "在竹筒旁邊幫忙",
     tag: { text: "青年志工", bg: "var(--tc-purple)", fg: "#ffffff" },
     look: { outfit: "youth", hair: "bun", hairColor: "#303c44", skin: "#f9dec4", accessories: [] },
     scale: 0.96,

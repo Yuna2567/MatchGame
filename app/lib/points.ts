@@ -8,7 +8,7 @@ const POINTS_KEY = "island:points";
 const OWNED_KEY = "island:owned";
 /** Everything ever earned; spending and giving don't lower it. The 排行榜 goes by this. */
 const EARNED_KEY = "island:earned";
-/** 福氣點 put in the 功德箱. */
+/** 福氣點 put in the 大竹筒. */
 const GIVEN_KEY = "island:given";
 export const POINTS_KEYS = [POINTS_KEY, OWNED_KEY, EARNED_KEY, GIVEN_KEY];
 
@@ -99,7 +99,7 @@ export function spendPoints(n: number): boolean {
   return true;
 }
 
-/** Puts 福氣點 in the 功德箱 (game points only, never money); false if short. */
+/** Puts 福氣點 in the 大竹筒 (game points only, never money); false if short. */
 export function givePoints(n: number): boolean {
   if (!(n > 0) || !spendPoints(n)) return false;
   writePref(GIVEN_KEY, String(readGiven() + n));

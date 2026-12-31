@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import {
+import { DEFAULT_LOOK,
   ACCESSORIES,
   Avatar,
   BOY_HAIRS,
@@ -184,7 +184,7 @@ const DOORS_BY_VIEW: Record<"tall" | "land", Point[]> = {
 const SUMMIT = STAGES.length;
 const siteName = (i: number) => (i === SUMMIT ? "靜思精舍" : i >= EXTRA_BASE ? EXTRAS[i - EXTRA_BASE].name : STAGES[i].place);
 
-/** Where to stand to use the 功德箱. */
+/** Where to stand to use the 大竹筒. */
 const GIVING_SPOT: Point = { x: GIVING.x + 2, y: GIVING.y + 10 };
 /** Where to stand for the cinema and the 靜思語 stand. */
 const CINEMA_SPOT: Point = { x: CINEMA.x, y: CINEMA.y + 14 };
@@ -220,7 +220,7 @@ const BAGS: Point[] = [
 const guideAt = (land: boolean): Point => nudge(DESK, 25, 2, land);
 /** In front of the 靜思語 stall. */
 const wordsSpot = (land: boolean): Point => nudge(wordsAt(land), 2, 12, land);
-const GIVING_TAG: RoleTagStyle = { text: "功德箱", bg: "var(--tc-coral)", fg: "#ffffff" };
+const GIVING_TAG: RoleTagStyle = { text: "投竹筒", bg: "var(--tc-coral)", fg: "#ffffff" };
 const SPEED = 130;
 
 const LOOK_KEY = "island:look";
@@ -290,7 +290,7 @@ const TALK_REACH = 46;
 const TALK_NEAR = 38;
 
 type Need = StampId | "bags" | "card" | `quest:${QuestId}`;
-/** Where a walk ends: a building (SITES index), the 功德箱, 阿福, the kite tree, an errand item to pick up, or an islander to talk to. */
+/** Where a walk ends: a building (SITES index), the 大竹筒, 阿福, the kite tree, an errand item to pick up, or an islander to talk to. */
 type Stop = number | "giving" | "guide" | "cinema" | "words" | "kite-tree" | { pick: string } | { meet: number } | null;
 /** What Enter and E would do right here. */
 type Near = { stop: Exclude<Stop, null>; label: string };
@@ -441,10 +441,30 @@ function Closet({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(look);
+  // The last look with nothing unpaid in it, to go back to when the player decides not to buy.
+  const [settled, setSettled] = useState(look);
   const [name, setName] = useState(nick);
   const [nameError, setNameError] = useState<string | null>(null);
   const [tab, setTab] = useState<ClosetTab>("衣服");
   const nameBox = useRef<HTMLInputElement>(null);
+  /** `d` without things tried on but not bought: what they replaced comes back. */
+  const without = (d: Look, items: ShopItem[]) =>
+    items.reduce<Look>((now, item) => {
+      if (item.key.startsWith("outfit:")) {
+        const before = OUTFITS.find((o) => o.id === settled.outfit);
+        const mine = before && (!before.price || owned.includes(`outfit:${before.id}` as ItemKey));
+        return { ...now, outfit: mine ? before.id : DEFAULT_LOOK.outfit };
+      }
+      const id = item.key.slice("accessory:".length) as AccessoryId;
+      const kept = toggleAccessory(settled.accessories, id);
+      const accessories = settled.accessories
+        .filter((a) => a !== id && !kept.includes(a))
+        .reduce((worn, a) => {
+          const back = worn.includes(a) ? worn : toggleAccessory(worn, a);
+          return worn.every((w) => back.includes(w)) ? back : worn;
+        }, now.accessories.filter((a) => a !== id));
+      return { ...now, accessories };
+    }, d);
   const done = () => {
     const problem = nameProblem(name);
     if (problem) {
@@ -452,9 +472,12 @@ function Closet({
       nameBox.current?.focus();
       return;
     }
-    onDone(draft, tidyName(name));
+    onDone(without(draft, toBuy), tidyName(name));
   };
-  const set = (patch: Partial<Look>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<Look>) => {
+    if (toBuy.length === 0) setSettled(draft);
+    setDraft((d) => ({ ...d, ...patch }));
+  };
   const lockText = (need: Need | undefined) => (need && !isUnlocked(need) ? UNLOCK_TEXT[need] : undefined);
   /** The price line for an item not bought yet; tapping it still tries it on. */
   const priceNote = (key: ItemKey, price: number | undefined) => {
@@ -625,17 +648,17 @@ function Closet({
               {item.name}
               <span className="ml-1.5 whitespace-nowrap text-(--hd-coral-text) tabular-nums">{item.price} 點</span>
             </span>
-            {points >= item.price ? (
-              <button
-                type="button"
-                onClick={() => onBuy(item)}
-                className="hd-btn min-h-10 shrink-0 px-5 py-2 text-[15px]"
-              >
-                換取
+            <span className="flex shrink-0 items-center gap-1.5">
+              {points < item.price && <span className="px-1 text-xs text-(--hd-coral-text) tabular-nums">還差 {item.price - points} 點</span>}
+              <button type="button" aria-label={`不換${item.name}`} onClick={() => setDraft((d) => without(d, [item]))} className="hd-btn-2 min-h-11 px-4 py-2 text-[15px]">
+                不換
               </button>
-            ) : (
-              <span className="shrink-0 px-2 text-xs text-(--hd-coral-text) tabular-nums">還差 {item.price - points} 點</span>
-            )}
+              {points >= item.price && (
+                <button type="button" aria-label={`換取${item.name}`} onClick={() => onBuy(item)} className="hd-btn min-h-11 px-4 py-2 text-[15px]">
+                  換取
+                </button>
+              )}
+            </span>
           </div>
         ))}
         <div className="grid grid-cols-2 gap-3">
@@ -645,10 +668,9 @@ function Closet({
           <button
             data-primary
             onClick={done}
-            disabled={toBuy.length > 0}
             className={primaryBtn}
           >
-            {toBuy.length > 0 ? "換取後才能穿" : first ? "出發" : "完成"}
+            {toBuy.length > 0 ? (first ? "不換，出發" : "不換，完成") : first ? "出發" : "完成"}
           </button>
         </div>
       </div>
@@ -709,25 +731,25 @@ function BoardSheet({ nick, look, earned, onRename, onClose }: { nick: string; l
           ))}
         </ol>
       )}
-      <p className="mt-3 text-center text-xs leading-relaxed text-(--hd-text)/75">依照累積拿到的福氣點排名，換衣服或放進功德箱都不會扣名次。</p>
+      <p className="mt-3 text-center text-xs leading-relaxed text-(--hd-text)/75">依照累積拿到的福氣點排名，換衣服或投竹筒都不會扣名次。</p>
       <button data-primary onClick={onClose} className={`mt-4 w-full ${primaryBtn}`}>關閉</button>
     </Sheet>
   );
 }
 
-/** The 功德箱: gives 福氣點, never money. */
+/** The 大竹筒: gives 福氣點, never money. */
 function GivingSheet({ points, given, onGive, onClose }: { points: number; given: number; onGive: (n: number) => void; onClose: () => void }) {
   const [thanked, setThanked] = useState(0);
   return (
-    <Sheet title="功德箱" onClose={onClose}>
+    <Sheet title="投竹筒" onClose={onClose}>
       <div className={`mt-4 flex flex-col items-center p-4 text-center ${noteBox}`}>
-        <svg viewBox="-22 -34 44 38" className="h-28" aria-hidden="true">
+        <svg viewBox="-22 -47 44 51" className="h-28" aria-hidden="true">
           <GivingBox />
         </svg>
         <p className="hd-hand mt-2 text-[20px] text-(--hd-navy)" role="status">
-          {thanked ? `感恩你，放進了 ${thanked} 點` : "把福氣點分享出去"}
+          {thanked ? `感恩你，投進了 ${thanked} 點` : "每天一點點，也能幫助人"}
         </p>
-        <p className="mt-1 text-sm text-(--hd-text)/75 tabular-nums">你一共放了 {given} 點，手上還有 {points} 點</p>
+        <p className="mt-1 text-sm text-(--hd-text)/75 tabular-nums">你一共投了 {given} 點，手上還有 {points} 點</p>
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2">
         {GIVE_AMOUNTS.map((n) => (
@@ -793,7 +815,7 @@ const GREETINGS: Record<DayPhase, string[]> = {
 const GUIDE_TIPS = [
   "點點看樹、花、海和小船，常常會有小驚喜。",
   "過關拿到的新衣服和配件，在「換衣服」裡可以穿上。",
-  "功德箱在碼頭進來的廣場旁邊，可以把福氣點分享出去。",
+  "碼頭進來的廣場旁邊有一個大竹筒，可以把福氣點投進去分享。",
   "想看誰的福氣點最多，可以打開「排行榜」。",
   "字太小或顏色看不清楚，可以到「設定」調整。",
   "幫過的忙，隔天還可以再幫一次。",
@@ -1036,7 +1058,7 @@ const VILLAGER_LINES: Record<VillagerTopic, string[]> = {
     "新年快樂！我有拿到紅包喔。",
     "我的竹筒快存滿了。",
     "福袋好像藏在很遠的地方耶。",
-    "我家在大愛屋，屋頂是紅色的那間。",
+    "我家在大愛屋，屋頂是綠色的那間。",
   ],
   book: [
     "書軒很安靜，坐下來翻一翻書吧。",
@@ -1045,8 +1067,8 @@ const VILLAGER_LINES: Record<VillagerTopic, string[]> = {
     "外面的小桌子曬得到太陽，很舒服。",
   ],
   youth: [
-    "功德箱就在旁邊，放一點福氣點也很好。",
-    "我的辮子是早上自己編的。",
+    "大竹筒就在旁邊，投一點福氣點也很好。",
+    "我的包頭是早上自己梳的。",
     "有空的時候，多陪長輩聊聊天。",
     "今天也一起加油。",
   ],
@@ -2131,7 +2153,7 @@ export default function Island() {
       if (d < bestD) [best, bestD] = [{ stop, label }, d];
     };
     DOORS.forEach((d, i) => consider(d, DOOR_REACH, i, `進${siteName(i)}`));
-    consider(GIVING_SPOT, DOOR_REACH, "giving", "打開功德箱");
+    consider(GIVING_SPOT, DOOR_REACH, "giving", "投竹筒");
     consider(CINEMA_SPOT, DOOR_REACH, "cinema", "看影片");
     consider(wordsSpot(land), DOOR_REACH, "words", "抽靜思語");
     consider(guideAt(land), TALK_REACH, "guide", "問阿福");

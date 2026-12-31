@@ -17,7 +17,7 @@ export const DAILY_TEXT: Record<DailyId, string> = {
   word: "到靜思堂看今天的好話",
   care: "到長照據點陪長輩動一動",
   help: "幫島上的人一個忙",
-  give: "在功德箱分享福氣點",
+  give: "投竹筒，分享福氣點",
   talk: `跟 ${TALK_GOAL} 位島民說話`,
 };
 

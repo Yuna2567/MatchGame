@@ -180,10 +180,70 @@ const Mark = () => (
   </g>
 );
 
+/** One line of the 「怎麼操作」 step: what to press, and what happens. */
+function HowRow({ act, does, children }: { act: ReactNode; does: string; children: ReactNode }) {
+  return (
+    <li className={`flex items-center gap-3 px-3 py-2.5 ${cardBox}`}>
+      <svg viewBox="-20 -20 40 40" className="h-14 w-14 shrink-0 rounded-2xl bg-white" aria-hidden="true">
+        {children}
+      </svg>
+      <span className="leading-snug">
+        <b className="block text-[18px] font-normal text-(--hd-navy)">{act}</b>
+        <span className="mt-0.5 block text-[15.5px]">{does}</span>
+      </span>
+    </li>
+  );
+}
+/** A fingertip touching the screen at (x, y). */
+const Tap = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <circle r="5.6" fill="none" stroke="var(--tc-coral)" strokeWidth={1.8} />
+    <path d="M-2.6 0a2.6 2.6 0 0 1 5.2 0v5.4l4.4 1.2q2.6 0.8 2.2 3.4l-0.8 4.4h-9.6l-4.6 -6.4q-1 -2 0.8 -2.4l2.4 1z" fill="var(--tc-blue)" />
+  </g>
+);
+const Key = ({ x, y, w = 11, children }: { x: number; y: number; w?: number; children: string }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect x={-w / 2} y="-5.5" width={w} height="11" rx="2.6" fill="var(--tc-blue)" />
+    <text y="2.9" textAnchor="middle" fontSize="8" fontWeight="700" fill="#ffffff">{children}</text>
+  </g>
+);
+const MiniSign = ({ y }: { y: number }) => (
+  <g transform={`translate(0 ${y})`}>
+    <rect x="-14" y="-6" width="28" height="12" rx="6" fill="var(--tc-coral)" />
+    <path d="M-8 0h16" stroke="#ffffff" strokeWidth={2.4} strokeLinecap="round" />
+  </g>
+);
+const MiniKid = () => (
+  <g transform="translate(-7 15) scale(0.46)">
+    <Avatar look={VILLAGERS[1].look} />
+  </g>
+);
+const Slide = () => <path d="M0 -13V13M-5 -8L0 -13.6L5 -8M-5 8L0 13.6L5 8" fill="none" stroke="var(--tc-blue)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />;
+
+/** How to get about, by touch on a phone and by keyboard or mouse on a computer. */
+function HowTo() {
+  return (
+    <>
+      <ul className="mt-3 space-y-2 lg:hidden">
+        <HowRow act="點地上" does="走到那裡"><path d="M-20 12Q-4 2 20 8" fill="none" style={{ stroke: "var(--isle-path)" }} strokeWidth={9} /><Tap x={0} y={-3} /></HowRow>
+        <HowRow act="點招牌" does="走到門口，打開那個地方"><MiniSign y={-9} /><Tap x={4} y={-3} /></HowRow>
+        <HowRow act="點島上的人" does="走過去跟他說話"><MiniKid /><Tap x={8} y={-3} /></HowRow>
+        <HowRow act="手指上下滑" does="看看島上其他地方"><Slide /></HowRow>
+      </ul>
+      <ul className="mt-3 hidden space-y-2 lg:block">
+        <HowRow act="方向鍵，或 W A S D" does="走路"><Key x={0} y={-6}>↑</Key><Key x={-12.4} y={6.4}>←</Key><Key x={0} y={6.4}>↓</Key><Key x={12.4} y={6.4}>→</Key></HowRow>
+        <HowRow act="走近後按 Enter" does="進門，或跟島上的人說話"><Key x={0} y={0} w={32}>Enter</Key></HowRow>
+        <HowRow act="用滑鼠點招牌" does="自動走到門口"><MiniSign y={-7} /><path d="M2 -5l0 16l4 -3.8l3 6l3 -1.4l-3 -5.8h5.4z" fill="var(--tc-blue)" /></HowRow>
+        <HowRow act="滾動滑鼠滾輪" does="看看島上其他地方"><Slide /></HowRow>
+      </ul>
+    </>
+  );
+}
+
 const TOUR: { title: string; body: string; art: ReactNode }[] = [
   {
     title: "歡迎來到慈濟島",
-    body: "我是阿福，帶你認識這座島。手機點一下地上，就會走過去；電腦可以用方向鍵走路，走近後按 Enter。",
+    body: "我是阿福，帶你認識這座島。先教你怎麼走路，再告訴你島上有什麼好玩的。",
     art: scene(
       <>
         <path d="M-120 14Q-40 -6 0 8T120 4" fill="none" style={{ stroke: "var(--isle-path)" }} strokeWidth={14} strokeLinecap="round" />
@@ -193,6 +253,7 @@ const TOUR: { title: string; body: string; art: ReactNode }[] = [
       </>
     ),
   },
+  { title: "怎麼操作", body: "", art: null },
   {
     title: "進房子玩遊戲",
     body: "點招牌就會走到門口。六個地方各有一個遊戲，過關就蓋章。蓋滿六個章，上山到靜思精舍領通關賀卡。",
@@ -210,13 +271,13 @@ const TOUR: { title: string; body: string; art: ReactNode }[] = [
   },
   {
     title: "福氣點可以做什麼",
-    body: "玩遊戲、幫忙、找福袋，都會得到福氣點。可以在「換衣服」換新衣服，也可以放進功德箱分享出去。",
+    body: "玩遊戲、幫忙、找福袋，都會得到福氣點。可以在「換衣服」換新衣服，也可以投進大竹筒分享出去。",
     art: scene(
       <>
         <g transform="translate(-44 8) scale(2.4)">
           <Bag />
         </g>
-        <g transform="translate(36 10) scale(2)">
+        <g transform="translate(36 10) scale(1.75)">
           <GivingBox />
         </g>
       </>
@@ -267,11 +328,16 @@ export function TourSheet({ mode, onMode, onClose }: { mode: ColorMode; onMode: 
               ))}
             </div>
           </>
+        ) : at === 1 ? (
+          <>
+            <h3 className="hd-hand text-center text-[24px] text-(--hd-navy)">{step.title}</h3>
+            <HowTo />
+          </>
         ) : (
           <>
             <div className="relative">
               {step.art}
-              {at === 1 && (
+              {at === 2 && (
                 <span className="absolute top-2 right-2">
                   <Stamp place="香積廚房" size={58} />
                 </span>
