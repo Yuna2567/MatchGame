@@ -20,7 +20,7 @@ export const VIDEO_IDS = [
   "akC0DDSCsMc", "KxjL7Z-Vx9c", "2ffzmm2ikFs", "L35ZyO4aS2g",
 ];
 
-/** On the cinema's programme, with their YouTube titles. The first is this week's pick: put news or an event there. */
+/** On the cinema's programme, with their YouTube titles. The first is this week's pick: put news or an event there. Each needs a 640×360 still at public/films/<id>.jpg. */
 export const CINEMA_VIDEOS: { id: string; title: string }[] = [
   { id: "pf3rp9cPOhY", title: "慈濟志工關懷長者 梵唄勇健操兼顧身心" },
   { id: "s6yIRga9IDI", title: "慈濟冬令發放 溫暖團圓傳遞希望" },

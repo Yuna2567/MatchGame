@@ -812,14 +812,10 @@ body {
   }
 }
 
-/* 抽靜思語: the tube shakes before a slip comes out. */
-.words-shake { transform-origin: 50% 90%; animation: words-shake 0.16s ease-in-out infinite alternate; }
-@keyframes words-shake {
-  from { transform: rotate(-9deg); }
-  to { transform: rotate(9deg); }
-}
+/* 抽靜思語: the card picked lifts out of the row before it turns. */
+.words-card { transition: transform 0.35s ease-out, opacity 0.35s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .words-shake { animation: none; }
+  .words-card { transition: none; }
 }
 
 /* 長照據點的健康操: arms and legs held in a pose. */

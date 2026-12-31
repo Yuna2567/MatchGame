@@ -2,6 +2,7 @@
 
 // The open-air cinema, the 靜思語 stand, and the tour of the island for new players.
 
+import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { COLOR_MODES, type ColorMode } from "./icons";
@@ -9,6 +10,7 @@ import { Bag, Cinema, GivingBox, PlaceArt, VILLAGERS, WordBox } from "./islandAr
 import { EasySwitch } from "./EasyMode";
 import { FuCoin, GUIDE_LOOK, Sheet, Stamp, TitleRule, cardBox, noteBox, primaryBtn, secondaryBtn } from "./islandUi";
 import { FILM_POINTS, JINGSI_POINTS, takeFirst, type Daily } from "../lib/daily";
+import { useEasy } from "../lib/easy";
 import { sound } from "../lib/sound";
 import { CINEMA_VIDEOS } from "../lib/videos";
 import { JINGSI_WORDS } from "../lib/words";
@@ -17,6 +19,34 @@ import { JINGSI_WORDS } from "../lib/words";
 
 /** Seconds of a film before it counts as watched. */
 const FILM_SECONDS = 15;
+
+/** A film's still with a play mark on it; the picture is our own copy, so YouTube is not contacted before a film is chosen. */
+function Still({ id, big = false }: { id: string; big?: boolean }) {
+  return (
+    <span className={`relative block aspect-video overflow-hidden bg-(--tc-navy) ${big ? "rounded-[6px]" : "rounded-[14px]"}`}>
+      <Image src={`/films/${id}.jpg`} alt="" width={640} height={360} unoptimized className="h-full w-full object-cover" />
+      <span
+        className={`absolute flex items-center justify-center rounded-full bg-(--tc-blue) ${big ? "bottom-2.5 left-2.5 h-12 w-12" : "bottom-1.5 left-1.5 h-8 w-8"}`}
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 12 12" className={big ? "h-5 w-5" : "h-3.5 w-3.5"}>
+          <path d="M3.4 1.8v8.4L10.4 6z" fill="#ffffff" />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
+/** The channel writes titles in two halves with a space between: the name, then what it is about. */
+function FilmTitle({ title, big = false }: { title: string; big?: boolean }) {
+  const [name, ...rest] = title.split(" ");
+  return (
+    <>
+      <span className={`block leading-snug text-(--hd-navy) ${big ? "text-[18px]" : "text-[15.5px]"}`}>{name}</span>
+      {rest.length > 0 && <span className={`mt-0.5 block leading-snug text-(--hd-text)/80 ${big ? "text-[15px]" : "text-[13px]"}`}>{rest.join(" ")}</span>}
+    </>
+  );
+}
 
 export function CinemaSheet({ daily, onPoints, onClose }: { daily: Daily; onPoints: (n: number) => void; onClose: () => void }) {
   const [playing, setPlaying] = useState<number | null>(null);
@@ -35,6 +65,8 @@ export function CinemaSheet({ daily, onPoints, onClose }: { daily: Daily; onPoin
     }, FILM_SECONDS * 1000);
     return () => clearTimeout(id);
   }, [playing]);
+  const easy = useEasy();
+  const first = CINEMA_VIDEOS[0];
   const film = playing === null ? null : CINEMA_VIDEOS[playing];
   return (
     <Sheet title="露天電影院" onClose={onClose}>
@@ -69,32 +101,34 @@ export function CinemaSheet({ daily, onPoints, onClose }: { daily: Daily; onPoin
         </>
       ) : (
         <>
-          <div className={`mt-4 flex items-center gap-3 p-3 ${noteBox}`}>
-            <svg viewBox="-31 -50 62 62" className="h-24 shrink-0" aria-hidden="true">
-              <Cinema />
+          <p className="mt-3 text-[16px] leading-relaxed text-(--hd-navy)">
+            坐下來看一段慈濟的故事。
+            {!daily.film && <span className="block text-sm text-(--hd-coral-text)">今天看第一部，可以得到 {FILM_POINTS} 福氣點</span>}
+          </p>
+          {/* This week's pick, showing on the cloth under a string of bulbs. */}
+          <button type="button" data-primary="" onClick={() => setPlaying(0)} className={`hd-press mt-3 block w-full px-3 pt-1.5 pb-3 text-left ${noteBox}`}>
+            <svg viewBox="0 0 320 26" className="block w-full" aria-hidden="true">
+              <path d="M0 4Q160 32 320 4" fill="none" stroke="var(--isle-wood-dark)" strokeWidth="1.6" />
+              {[28, 72, 116, 160, 204, 248, 292].map((x, k) => (
+                <circle key={x} cx={x} cy={4 + 14 * (1 - ((x - 160) / 160) ** 2) + 3} r="4.6" fill={k % 2 ? "var(--tc-coral)" : "var(--tc-yellow)"} />
+              ))}
             </svg>
-            <p className="text-[16px] leading-relaxed text-(--hd-navy)">
-              坐下來看一段慈濟的故事。
-              {!daily.film && <span className="block text-sm text-(--hd-coral-text)">今天看第一部，可以得到 {FILM_POINTS} 福氣點</span>}
-            </p>
-          </div>
-          <ul className="mt-3 space-y-2">
-            {CINEMA_VIDEOS.map((v, i) => (
+            <span className="block rounded-[10px] bg-white p-2">
+              <Still id={first.id} big />
+            </span>
+            <span className="mt-2.5 block px-1">
+              <span className="block text-[13px] text-(--hd-coral-text)">本週推薦</span>
+              <FilmTitle title={first.title} big />
+            </span>
+          </button>
+          <h3 className="mt-5 text-[17px] text-(--hd-navy)">其他影片</h3>
+          <ul className={`mt-2 grid gap-x-3 gap-y-4 ${easy ? "grid-cols-1" : "grid-cols-2"}`}>
+            {CINEMA_VIDEOS.slice(1).map((v, i) => (
               <li key={v.id}>
-                <button
-                  type="button"
-                  {...(i === 0 ? { "data-primary": "" } : {})}
-                  onClick={() => setPlaying(i)}
-                  className={`hd-press flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left ${cardBox}`}
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-(--tc-blue)" aria-hidden="true">
-                    <svg viewBox="0 0 12 12" className="h-4 w-4">
-                      <path d="M3.4 1.8v8.4L10.4 6z" fill="#ffffff" />
-                    </svg>
-                  </span>
-                  <span className="min-w-0 flex-1 text-[15.5px] leading-snug text-(--hd-navy)">
-                    {i === 0 && <span className="mb-0.5 block text-xs text-(--hd-coral-text)">本週推薦</span>}
-                    {v.title}
+                <button type="button" onClick={() => setPlaying(i + 1)} className="hd-press block w-full text-left">
+                  <Still id={v.id} big={easy} />
+                  <span className="mt-1.5 block px-0.5">
+                    <FilmTitle title={v.title} big={easy} />
                   </span>
                 </button>
               </li>
@@ -111,20 +145,25 @@ export function CinemaSheet({ daily, onPoints, onClose }: { daily: Daily; onPoin
 
 export function WordsSheet({ daily, play, onPoints, onClose }: { daily: Daily; play: (s: () => void) => void; onPoints: (n: number) => void; onClose: () => void }) {
   const [drawn, setDrawn] = useState<number | null>(null);
-  const [shaking, setShaking] = useState(false);
+  /** The card just picked, while it lifts out of the row. */
+  const [picked, setPicked] = useState<number | null>(null);
   const [got, setGot] = useState(0);
+  const lastWord = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const draw = () => {
-    if (shaking) return;
-    setShaking(true);
+  const draw = (card: number) => {
+    if (picked !== null) return;
+    setPicked(card);
     setGot(0);
     play(sound.click);
     timer.current = setTimeout(() => {
       // Never the same one twice in a row.
       const n = JINGSI_WORDS.length;
-      setDrawn((last) => (last === null ? Math.floor(Math.random() * n) : (last + 1 + Math.floor(Math.random() * (n - 1))) % n));
-      setShaking(false);
+      const last = lastWord.current;
+      const next = last === null ? Math.floor(Math.random() * n) : (last + 1 + Math.floor(Math.random() * (n - 1))) % n;
+      lastWord.current = next;
+      setDrawn(next);
+      setPicked(null);
       const p = takeFirst("jingsi");
       setGot(p);
       if (p) onPoints(p);
@@ -134,13 +173,29 @@ export function WordsSheet({ daily, play, onPoints, onClose }: { daily: Daily; p
   return (
     <Sheet title="抽靜思語" onClose={onClose}>
       <div className={`mt-4 flex min-h-64 flex-col items-center justify-center px-5 py-5 text-center ${noteBox}`} aria-live="polite">
-        {drawn === null || shaking ? (
+        {drawn === null || picked !== null ? (
           <>
-            <svg viewBox="-30 -44 60 50" className={`h-36 ${shaking ? "words-shake" : ""}`} aria-hidden="true">
-              <WordBox />
-            </svg>
-            <p className="mt-3 text-[16px] text-(--hd-navy)">{shaking ? "搖一搖…" : "靜下心，抽一張靜思語"}</p>
-            {!shaking && !daily.jingsi && <p className="mt-1 text-sm text-(--hd-coral-text)">今天第一張，可以得到 {JINGSI_POINTS} 福氣點</p>}
+            <div className="flex w-full justify-center">
+              {[0, 1, 2, 3, 4].map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => draw(k)}
+                  aria-label={`第 ${k + 1} 張靜思語卡`}
+                  className="words-card relative -mx-1.5 flex aspect-[5/8] w-[23%] max-w-20 items-center justify-center rounded-[12px] border-[3px] border-white text-[17px] leading-tight text-white"
+                  style={{
+                    background: k % 2 ? "var(--tc-coral)" : "var(--tc-blue)",
+                    transform: picked === k ? "translateY(-14px) scale(1.12)" : `translateY(${Math.abs(k - 2) * 5}px) rotate(${(k - 2) * 6}deg)`,
+                    opacity: picked === null || picked === k ? 1 : 0.45,
+                    zIndex: picked === k ? 1 : 0,
+                  }}
+                >
+                  <span className="[writing-mode:vertical-rl] tracking-[0.12em]">靜思語</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-6 text-[16px] text-(--hd-navy)">{picked !== null ? "翻開這一張" : "靜下心，選一張卡片"}</p>
+            {picked === null && !daily.jingsi && <p className="mt-1 text-sm text-(--hd-coral-text)">今天第一張，可以得到 {JINGSI_POINTS} 福氣點</p>}
           </>
         ) : (
           <div key={drawn} className="ui-rise w-full rounded-[20px] bg-white px-5 py-6">
@@ -156,8 +211,8 @@ export function WordsSheet({ daily, play, onPoints, onClose }: { daily: Daily; p
           </div>
         )}
       </div>
-      <button data-primary onClick={draw} disabled={shaking} className={`mt-4 w-full ${primaryBtn}`}>
-        {drawn === null ? "抽一張" : "再抽一張"}
+      <button data-primary onClick={() => (drawn === null ? draw(2) : setDrawn(null))} disabled={picked !== null} className={`mt-4 w-full ${primaryBtn}`}>
+        {drawn === null ? "幫我選一張" : "再選一張"}
       </button>
     </Sheet>
   );
@@ -287,7 +342,7 @@ const TOUR: { title: string; body: string; art: ReactNode }[] = [
   },
   {
     title: "累了就休息一下",
-    body: "露天電影院可以看慈濟的影片，走到紅屋頂的小攤子可以抽一張靜思語。長照據點可以陪長輩動一動。",
+    body: "露天電影院可以看慈濟的影片，走到大書旁邊可以抽一張靜思語。長照據點可以陪長輩動一動。",
     art: scene(
       <>
         <g transform="translate(-34 4) scale(1.6)">

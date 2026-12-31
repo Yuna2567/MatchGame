@@ -177,7 +177,7 @@ function placeOthers(others: Shown[], me: { x: number; y: number } | undefined, 
   return others.map((o) => {
     const seen = toView(o, land);
     let { x, y } = seen;
-    for (let tries = 0; tries < 6 && [...placed, ...(meAt ? [meAt] : [])].some((p) => Math.hypot(p.x - x, p.y - y) < 12); tries++) {
+    for (let tries = 0; tries < 12 && [...placed, ...(meAt ? [meAt] : [])].some((p) => Math.hypot(p.x - x, p.y - y) < 12); tries++) {
       x = seen.x + (tries % 2 === 0 ? 1 : -1) * 14 * Math.ceil((tries + 1) / 2);
       y = seen.y + 3;
     }
@@ -386,15 +386,6 @@ export function FriendsBar({
               </p>
             </form>
           )}
-          {canType && others.length > 0 && (
-            <div className="mb-2 flex flex-wrap gap-1.5 px-0.5">
-              {others.map((o) => (
-                <button key={o.id} type="button" aria-pressed={quiet.includes(o.id)} onClick={() => onQuiet(o.id)} className="min-h-9 rounded-full bg-white px-3 text-xs text-(--hd-navy)">
-                  {quiet.includes(o.id) ? `再看「${o.nick}」說的話` : `不看「${o.nick}」說的話`}
-                </button>
-              ))}
-            </div>
-          )}
           <div className="max-h-[min(40dvh,300px)] space-y-2 overflow-y-auto overscroll-contain pr-0.5">
             {GREETING_GROUPS.map((group) => (
               <div key={group.name}>
@@ -416,6 +407,15 @@ export function FriendsBar({
                 </div>
               </div>
             ))}
+            {canType && others.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {others.map((o) => (
+                  <button key={o.id} type="button" aria-pressed={quiet.includes(o.id)} onClick={() => onQuiet(o.id)} className="min-h-9 rounded-full bg-white px-3 text-xs text-(--hd-navy)">
+                    {quiet.includes(o.id) ? `再看「${o.nick}」說的話` : `不看「${o.nick}」說的話`}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

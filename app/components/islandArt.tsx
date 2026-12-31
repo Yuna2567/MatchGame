@@ -2068,48 +2068,40 @@ export function Cinema() {
 
 /** Where to draw a 靜思語, in map units: on open grass below the round plaza (phone), or between 靜思堂 and 靜思精舍 (computer). */
 export const wordsAt = (land: boolean): Point => (land ? { x: 204, y: 266 } : { x: 274, y: 452 });
-/** A little roofed stall: slips hung along the front to choose from, and a tube of rolled ones on the counter. */
+/**
+ * 靜思語 to read: a big open book on a wooden table, with a box of cards to
+ * pick from and a small plant. Books and cards on purpose: nothing hung up or
+ * shaken out of a tube, which would look like drawing lots at a shrine.
+ */
 export function WordBox() {
-  const slips = [
-    [-15.5, "white"],
-    [-9.6, "pink"],
-    [9.6, "yellow"],
-    [15.5, "white"],
-  ] as const;
   return (
     <g data-kind="words" style={{ pointerEvents: "auto" }}>
-      <ellipse cx="0" cy="0.8" rx="26" ry="3.6" {...GROUND} />
-      {/* Back board and posts. */}
-      <path d="M-19 -9v-23h38v23z" {...F("beige-light")} />
-      <path d="M-21 0v-33h2.8v33zM18.2 0v-33h2.8v33z" {...F("wood-dark")} />
-      {/* Slips on a line, each with a few lines of writing. */}
-      <path d="M-19 -28.6h38" {...S("wood-dark", 0.8)} />
-      {slips.map(([x, c], i) => (
-        <g key={x} transform={`rotate(${i % 2 ? 3 : -3} ${x} -28.6)`}>
-          <path d={`M${x - 2.4} -28.6h4.8v13h-4.8z`} {...F(c)} />
-          <path d={`M${x - 0.9} -26v8M${x + 0.9} -26v6`} {...S("navy", 0.5, 0.7)} />
-          <path d={`M${x - 1} -29.4h2v1.8h-2z`} {...F("coral")} />
-        </g>
+      <ellipse cx="0" cy="0.8" rx="28" ry="3.6" {...GROUND} />
+      {/* The book, leaning back on its stand: blue cover, white pages, lines of writing. */}
+      <path d="M-18.4 -35.4Q-9 -38 0 -34.6Q9 -38 18.4 -35.4V-10.6H-18.4z" {...F("blue")} />
+      <path d="M-16.8 -34Q-8 -36.4 0 -33V-11.6Q-8 -14.6 -16.8 -12.4z" fill={WHITE} />
+      <path d="M16.8 -34Q8 -36.4 0 -33V-11.6Q8 -14.6 16.8 -12.4z" fill={WHITE} />
+      <path d="M0 -33Q3 -34.4 5 -34.7V-13.4Q3 -13 0 -11.6z" {...SHADE} />
+      <path d="M-13.4 -30.6v11.6M-10.2 -31v14.4M-7 -31v9.6" {...S("navy", 1.1, 0.75)} />
+      <path d="M8.6 -31v14.4M11.8 -30.8v9.4" {...S("navy", 1.1, 0.75)} />
+      <path d="M-3.8 -17.6C-6 -19.2 -4.9 -21 -3.8 -20C-2.7 -21 -1.6 -19.2 -3.8 -17.6z" {...F("coral")} />
+      {/* A ribbon marking the page. */}
+      <path d="M13.4 -35.2h2.4v9l-1.2 -1.4l-1.2 1.4z" {...F("yellow")} />
+      {/* Table. */}
+      <path d="M-21.6 1v-10h3.2v10zM18.4 1v-10h3.2v10z" {...F("trunk")} />
+      <path d="M-25 -11.6h50v3.4h-50z" {...F("wood")} />
+      <path d="M-25 -8.8h50v1.4h-50z" {...F("wood-dark")} />
+      {/* The box of cards. */}
+      {(["pink", "white", "yellow"] as const).map((c, k) => (
+        <rect key={c} x={11.6 + k * 3} y={-22.4 + (k % 2) * 1.4} width="6" height="8" rx="0.9" transform={`rotate(${k * 7 - 7} ${14.6 + k * 3} -12)`} {...F(c)} />
       ))}
-      {/* Rolled slips standing in a bamboo tube. */}
-      {[-3.6, -1.2, 1.2, 3.6].map((x, i) => (
-        <g key={x} transform={`rotate(${x * 3} ${x} -14)`}>
-          <path d={`M${x - 1.2} -14v-${10 + (i % 2) * 1.6}h2.4v${10 + (i % 2) * 1.6}z`} {...F("white")} />
-          <path d={`M${x - 1.2} -21h2.4v1.5h-2.4z`} {...F(i % 2 ? "blue" : "coral")} />
-        </g>
-      ))}
-      <path d="M-5.4 -10v-8h10.8v8z" {...F("bamboo")} />
-      <path d="M2.2 -10v-8h3.2v8z" {...SHADE} />
-      <path d="M-5.4 -18h10.8v1.3h-10.8z" {...F("bamboo-dark")} />
-      {/* Counter with a cloth. */}
-      <path d="M-22.6 0v-10h45.2v10z" {...F("wood")} />
-      <path d="M-24 -11.2h48v2.4h-48z" {...F("wood-dark")} />
-      <path d="M-9 -8.8h18v6.4l-9 2.2l-9 -2.2z" {...F("coral")} />
-      {/* Roof. */}
-      <path d="M-28 -31.4L-21 -41.4H21L28 -31.4z" {...F("coral")} />
-      <path d="M-17.4 -31.4l3.4 -10M-6 -31.4l1.4 -10M6 -31.4l-1.4 -10M17.4 -31.4l-3.4 -10" {...S("coral-dark", 0.9)} />
-      <path d="M-28 -31.6h56v2h-56z" {...F("coral-dark")} />
-      <rect x="-26" y="-42" width="52" height="46" fill="transparent" />
+      <path d="M10.6 -17h14v5.4h-14z" {...F("wood-dark")} />
+      <path d="M15.4 -15.8h4.4v2.6h-4.4z" {...F("beige-light")} />
+      {/* A small plant. */}
+      <path d="M-20.6 -16.4Q-26 -19 -25.4 -24Q-20.8 -22.4 -20.6 -16.4zM-20.6 -16.4Q-15.4 -18.6 -15.8 -23.4Q-20.2 -22 -20.6 -16.4z" {...F("tree-dark")} />
+      <path d="M-20.6 -16.4Q-23.4 -22 -20.6 -26.4Q-17.8 -22 -20.6 -16.4z" {...F("tree")} />
+      <path d="M-24 -17h6.8l-1 5.4h-4.8z" {...F("coral")} />
+      <rect x="-26" y="-38" width="52" height="42" fill="transparent" />
     </g>
   );
 }

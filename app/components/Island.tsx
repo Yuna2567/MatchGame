@@ -542,7 +542,7 @@ function Closet({
           {nameError ?? `最多 ${NAME_MAX} 個字。島上的朋友和排行榜都看得到，請用暱稱，不要放真實姓名或電話。`}
         </p>
       </div>
-      <div className="sticky -top-5 z-10 -mx-1 mt-3 bg-white pt-1 pb-1.5">
+      <div className="sticky top-[41px] z-9 -mx-1 mt-3 bg-white pt-1 pb-1.5">
       <div className="hd-note relative flex h-36 items-end justify-center overflow-hidden pb-2 min-[380px]:h-44">
         <Sparkle className="absolute top-4 left-5 h-3.5 w-3.5" />
         <Sparkle className="absolute top-9 left-10 h-2.5 w-2.5" />
@@ -2543,10 +2543,10 @@ export default function Island() {
             );
           })}
 
-          {/* The 靜思語 stall has a sign like the buildings, resting on its roof. */}
+          {/* The 靜思語 book has a sign like the buildings, just above it. */}
           <div
             className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-full justify-center"
-            style={overMap(seen(wordsAt(land)).x, seen(wordsAt(land)).y - 35)}
+            style={overMap(seen(wordsAt(land)).x, seen(wordsAt(land)).y - 41)}
           >
             <button
               type="button"

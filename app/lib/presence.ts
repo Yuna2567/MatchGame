@@ -48,7 +48,7 @@ export const goneAfter = (p: { slow?: boolean }) => (p.slow ? SLOW_GONE_MS : GON
  * How many people share one island. When it's full, newcomers get their own
  * copy (2 號島, 3 號島…) so nobody stands in a crowd. Raise for the real event.
  */
-export const ISLAND_CAP = 5;
+export const ISLAND_CAP = 10;
 /** The most other players drawn at once, to keep phones smooth. */
 export const MAX_SHOWN = ISLAND_CAP - 1;
 /** Farther than this (map units) and a player is drawn faint, without a name tag. */
