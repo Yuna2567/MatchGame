@@ -26,8 +26,8 @@ export interface TileDef {
 
 type IconProps = { className?: string };
 
-// "soft": palette picked to stay distinguishable under simulated protan /
-// deutan / tritan vision. "mono": a single dark color plus a text label on
+// "soft": palette measured to stay apart under simulated protan / deutan /
+// tritan vision (every pair of tiles ΔE 13 or more). "mono": a single dark color plus a text label on
 // each tile, so nothing depends on color at all.
 export type ColorMode = "normal" | "soft" | "mono";
 
@@ -148,21 +148,21 @@ const TONES: Record<Exclude<ColorMode, "mono">, Record<TileType, { m: Tones; a: 
     sunrise: { m: ["#b9cf63", "#9bb447", "#e3eeb3"], a: ["#ee8f8f", "#d9707a", "#f8cd5e"] },
   },
   soft: {
-    bamboo_tube: { m: ["#f2d33a", "#d4b21c", "#f9ea9a"], a: ["#d55e00", "#b04c00", "#f4b98a"] },
-    praying_hands: { m: ["#cc79a7", "#ad5b8a", "#ebc1d8"], a: ["#1f3f73", "#142c55", "#8aa3c9"] },
-    lotus_flower: { m: ["#56b4e9", "#3396cf", "#addbf5"], a: ["#f2d33a", "#d4b21c", "#f9ea9a"] },
-    coin: { m: ["#a8743a", "#8a5b26", "#d9b285"], a: ["#f2c94c", "#d4a92b", "#f9e39b"] },
-    lotus_leaf: { m: ["#109e73", "#007a58", "#c4e8db"], a: ["#109e73", "#007a58", "#7cc9ad"] },
-    buddha: { m: ["#d55e00", "#b04c00", "#f6c6a6"], a: ["#1f3f73", "#142c55", "#8aa3c9"] },
-    bamboo: { m: ["#0072b2", "#005a8c", "#8cc4e6"], a: ["#262626", "#111111", "#8a8a8a"] },
-    goat: { m: ["#e69f00", "#c48500", "#f8dc96"], a: ["#7b4fa0", "#613a85", "#c9b3de"] },
-    zongzi: { m: ["#1f3f73", "#142c55", "#8aa3c9"], a: ["#8aa3c9", "#6c88b3", "#cbd7ea"] },
-    ripple: { m: ["#9aa5b1", "#7a8591", "#d6dce2"], a: ["#d55e00", "#b04c00", "#f4b98a"] },
-    heart: { m: ["#7b4fa0", "#613a85", "#cdb9e0"], a: ["#cc79a7", "#ad5b8a", "#ebc1d8"] },
-    scroll: { m: ["#5f7a94", "#486178", "#bccbd9"], a: ["#109e73", "#007a58", "#7cc9ad"] },
-    gift: { m: ["#38c3d6", "#1ea4b8", "#a8e6ef"], a: ["#d55e00", "#b04c00", "#f2d33a"] },
-    book: { m: ["#3d3d3d", "#232323", "#ababab"], a: ["#e69f00", "#c48500", "#f9ea9a"] },
-    sunrise: { m: ["#cbc35a", "#aaa23e", "#ece7a8"], a: ["#d55e00", "#b04c00", "#f2d33a"] },
+    bamboo_tube: { m: ["#ffd738", "#ccac2d", "#fff0b3"], a: ["#d55e00", "#b04c00", "#f4b98a"] },
+    praying_hands: { m: ["#bb82a6", "#966885", "#e5d0dd"], a: ["#1f3f73", "#142c55", "#8aa3c9"] },
+    lotus_flower: { m: ["#68a7e7", "#5386b9", "#c6def6"], a: ["#f2d33a", "#d4b21c", "#f9ea9a"] },
+    coin: { m: ["#aa6238", "#884e2d", "#dfc3b3"], a: ["#f2c94c", "#d4a92b", "#f9e39b"] },
+    lotus_leaf: { m: ["#388e72", "#2d725b", "#b3d4c9"], a: ["#388e72", "#2d725b", "#7cc9ad"] },
+    buddha: { m: ["#883500", "#6d2a00", "#d2b29e"], a: ["#1f3f73", "#142c55", "#8aa3c9"] },
+    bamboo: { m: ["#0d3b69", "#0a2f54", "#a3b5c6"], a: ["#262626", "#111111", "#8a8a8a"] },
+    goat: { m: ["#e57806", "#b76005", "#f5cca0"], a: ["#7b4fa0", "#613a85", "#c9b3de"] },
+    zongzi: { m: ["#04032b", "#030222", "#a09fae"], a: ["#8aa3c9", "#6c88b3", "#cbd7ea"] },
+    ripple: { m: ["#a9b8a8", "#879386", "#dee4de"], a: ["#d55e00", "#b04c00", "#f4b98a"] },
+    heart: { m: ["#8265be", "#685198", "#d0c4e6"], a: ["#cc79a7", "#ad5b8a", "#ebc1d8"] },
+    scroll: { m: ["#56667c", "#455263", "#bfc5cd"], a: ["#109e73", "#007a58", "#7cc9ad"] },
+    gift: { m: ["#70dfff", "#5ab2cc", "#c9f3ff"], a: ["#d55e00", "#b04c00", "#f2d33a"] },
+    book: { m: ["#4d3a37", "#3e2e2c", "#bbb4b3"], a: ["#e69f00", "#c48500", "#f9ea9a"] },
+    sunrise: { m: ["#c0c177", "#9a9a5f", "#e7e7cb"], a: ["#d55e00", "#b04c00", "#f2d33a"] },
   },
 };
 

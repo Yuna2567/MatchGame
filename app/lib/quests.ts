@@ -315,7 +315,14 @@ export function readyToHand(q: ActiveQuest): boolean {
 
 /** Where to go next, for 「帶我去」: a spot to pick something up, a villager, the kite tree or the 環保站. */
 export type NextStep = { pick: string; at: Spot } | { meet: number } | "kite-tree" | "station";
-export function nextStep(q: ActiveQuest): NextStep {
+export function nextStep(q: ActiveQuest, from?: Spot): NextStep {
+  /** Of several to pick up, the closest one still there. */
+  const closest = (list: Spot[], name: string) => {
+    const left = list.map((at, i) => ({ at, i })).filter(({ i }) => !q.got.includes(`${name}${i}`));
+    const far = (a: Spot) => (from ? Math.hypot(a.x - from.x, a.y - from.y) : 0);
+    const { at, i } = left.reduce((a, b) => (far(b.at) < far(a.at) ? b : a), left[0] ?? { at: list[0], i: 0 });
+    return { pick: `${name}${i}`, at };
+  };
   if (q.id === "visit") return { meet: visitsLeft(q)[0] ?? questById(q.id).giver };
   if (readyToHand(q)) return q.id === "litter" ? "station" : { meet: questById(q.id).thanker };
   switch (q.id) {
@@ -325,13 +332,52 @@ export function nextStep(q: ActiveQuest): NextStep {
       return { pick: "cane", at: CANE_AT };
     case "kite":
       return q.got.includes("kite-down") ? { pick: "kite", at: KITE_DOWN } : "kite-tree";
+    case "water":
+      return closest(WATER_AT, "water");
+    default:
+      return closest(LITTER_AT, "litter");
+  }
+}
+
+export interface QuestStep {
+  text: string;
+  done: boolean;
+}
+/** The whole errand as a short list, in order; the first one not done is what to do now. */
+export function questSteps(q: ActiveQuest): QuestStep[] {
+  const got = (x: string) => q.got.includes(x);
+  switch (q.id) {
+    case "glasses":
+      return [{ text: "到長照據點下面的草地找眼鏡", done: got("glasses") }, { text: "拿給阿嬤", done: false }];
+    case "lunch":
+      return [{ text: "跟香積志工拿便當", done: true }, { text: "送給環保志工，人在環保站門口", done: false }];
+    case "kite":
+      return [
+        { text: `走到樹旁邊，搖 ${KITE_SHAKES} 下`, done: got("kite-down") },
+        { text: "撿起掉下來的風箏", done: got("kite") },
+        { text: "還給小朋友", done: false },
+      ];
+    case "cane":
+      return [{ text: "到上山路左邊的草地找拐杖", done: got("cane") }, { text: "拿給阿公", done: false }];
+    case "meal":
+      return [{ text: "跟長照志工拿午餐", done: true }, { text: "送給阿公，人在長照據點門口", done: false }];
+    case "visit":
+      return [
+        { text: "陪阿嬤聊聊", done: got("visit-grandma") },
+        { text: "陪阿公聊聊", done: got("visit-grandpa") },
+        { text: "回去跟青年志工說一聲", done: false },
+      ];
+    case "book":
+      return [{ text: "跟書軒志工拿書", done: true }, { text: "送給長照志工，人在長照據點旁邊", done: false }];
+    case "note":
+      return [{ text: "跟小朋友拿謝卡", done: true }, { text: "送給書軒志工，人在靜思書軒門口", done: false }];
     case "water": {
-      const i = WATER_AT.findIndex((_, n) => !q.got.includes(`water${n}`));
-      return { pick: `water${i}`, at: WATER_AT[i] };
+      const n = waterCount(q);
+      return [{ text: `幫廚房下面的菜園澆水 ${n}/${WATER_AT.length}`, done: n >= WATER_AT.length }, { text: "回去跟香積志工說一聲", done: false }];
     }
-    default: {
-      const i = Math.max(0, LITTER_AT.findIndex((_, n) => !q.got.includes(`litter${n}`)));
-      return { pick: `litter${i}`, at: LITTER_AT[i] };
+    case "litter": {
+      const n = litterCount(q);
+      return [{ text: `撿地上的垃圾 ${n}/${LITTER_GOAL}`, done: n >= LITTER_GOAL }, { text: "拿到環保站", done: false }];
     }
   }
 }

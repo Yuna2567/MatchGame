@@ -12,12 +12,12 @@ export default function ColorModeModal({
   onChange,
   onClose,
   preview,
+  inRound = false,
   title = "大字和色彩",
-  footer,
 }: {
   title?: string;
-  /** Extra rows at the end, e.g. starting the island over. */
-  footer?: ReactNode;
+  /** A round is on: 長輩模式 has its own rules and its own 排行榜, so it can't be switched half way. */
+  inRound?: boolean;
   /** Sample shown under each option; defaults to match-game tiles. */
   preview?: (mode: ColorMode) => ReactNode;
   mode: ColorMode;
@@ -34,7 +34,7 @@ export default function ColorModeModal({
         <h2 id="color-mode-title" className="hd-pill mb-5 ml-0.5 text-[22px]">
           {title}
         </h2>
-        <EasySwitch className="mb-3" />
+        <EasySwitch className="mb-3" locked={inRound} />
         <div className="space-y-3">
           {COLOR_MODES.map((option) => {
             const selected = option.id === mode;
@@ -75,7 +75,6 @@ export default function ColorModeModal({
         >
           完成
         </button>
-        {footer}
     </Dialog>
   );
 }

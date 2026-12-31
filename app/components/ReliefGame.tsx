@@ -346,6 +346,7 @@ export default function ReliefGame() {
   );
   const colorModeModal = showColorMode && (
     <ColorModeModal
+      inRound={screen !== "start"}
       mode={colorMode}
       onChange={changeColorMode}
       onClose={() => setShowColorMode(false)}

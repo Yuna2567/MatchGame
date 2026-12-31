@@ -325,6 +325,7 @@ export default function KitchenGame() {
 
   const colorModeModal = showColorMode && (
     <ColorModeModal
+      inRound={screen !== "start"}
       mode={colorMode}
       onChange={changeColorMode}
       onClose={() => setShowColorMode(false)}

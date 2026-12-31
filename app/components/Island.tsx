@@ -129,6 +129,7 @@ import {
 } from "../lib/island";
 import { readBest, syncBoard, syncGameBoard } from "../lib/board";
 import { BoardRows, scoreUnit, type BoardState } from "./GameBoard";
+import { QuestArrow, QuestMark, QuestSteps, QuestTrail, type QuestGoal } from "./QuestGuide";
 import { NAME_MAX, isGoodName, nameProblem, tidyName } from "../lib/names";
 import { randomNick } from "../lib/presence";
 import { COLOR_MODE_KEY, readColorMode, readPref, writePref } from "../lib/prefs";
@@ -150,6 +151,7 @@ import {
   parseActive,
   questById,
   questStep,
+  questSteps,
   readActiveText,
   readDone,
   readDoneToday,
@@ -1130,6 +1132,20 @@ const FISH_SPOTS: Point[] = [
   { x: 60, y: 60 },
 ];
 
+/** 重新開始, out in the open on every screen size; it always asks first. */
+function RestartButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="group pointer-events-auto flex h-10 shrink-0 items-center">
+      <span className="hd-chip flex h-8 items-center gap-1.5 px-3 text-[13px] whitespace-nowrap text-(--hd-navy) transition duration-150 group-active:translate-y-px lg:h-9 lg:text-[14px]">
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3.2 5.2A5.6 5.6 0 1 1 2.4 8.6M3 2.2v3.2h3.2" />
+        </svg>
+        重新開始
+      </span>
+    </button>
+  );
+}
+
 /** One lantern for each stamp the 通關賀卡 needs, for sheets; `fresh` ones pulse. */
 function LanternRow({ lit, fresh = [] }: { lit: number; fresh?: number[] }) {
   return (
@@ -2019,11 +2035,37 @@ export default function Island() {
   /** 「帶我去」: walks to the next step of the errand under way. */
   const leadOn = (q: ActiveQuest | null = quest) => {
     if (!q) return;
-    const step = nextStep(q);
+    const step = nextStep(q, posRef.current);
     if (step === "station") return goTo(RECYCLE_STOP);
     if (step === "kite-tree") return tapKiteTree();
     if ("meet" in step) return talkTo(step.meet);
     walkTo(step.at, { pick: step.pick });
+  };
+
+  /** Where the errand wants you now, for the marker, the trail and the arrow. */
+  const questGoal = (): QuestGoal | null => {
+    if (!quest) return null;
+    const step = nextStep(quest, posRef.current);
+    if (step === "station") return { at: DOORS[RECYCLE_STOP], up: 10 };
+    if (step === "kite-tree") return { at: beside(KITE_TREE, 0, 4), up: 52 };
+    if ("pick" in step) return { at: step.at, up: 16 };
+    const at = villagerAt.current[step.meet];
+    return at ? { at, up: MAP_CHAR_H * VILLAGERS[step.meet].scale + 6 } : null;
+  };
+  const questRoute = (to: Point): Point[] => {
+    const g = getGrid();
+    const from = posRef.current;
+    if (!g || Math.hypot(to.x - from.x, to.y - from.y) < 26) return [];
+    return [from, ...(findRoute(g, from, to, canStand) ?? [])];
+  };
+  /** The arrow's few words: who, or what, is over there. */
+  const questLabel = () => {
+    if (!quest) return "";
+    const step = nextStep(quest);
+    if (step === "station") return "環保站";
+    if (step === "kite-tree") return "風箏在這邊";
+    if ("meet" in step) return VILLAGERS[step.meet].name;
+    return { glasses: "找眼鏡", cane: "找拐杖", kite: "撿風箏", water: "澆水" }[quest.id as string] ?? "撿垃圾";
   };
 
   const tapKiteTree = () => {
@@ -2110,6 +2152,38 @@ export default function Island() {
     setHintGone(true);
   };
 
+  const giveUp = () => {
+    if (!quest) return;
+    setConfirm({
+      title: "先不做了嗎？",
+      body: `不做「${questById(quest.id).title}」了嗎？之後還可以再接。`,
+      yes: "先不做",
+      run: () => {
+        kiteShakes.current = 0;
+        setQuest(null);
+      },
+    });
+  };
+  /** The errand under way: whose it is, every step, and a button that walks there. */
+  const questCard = quest && (
+    <div className="hd-font hd-navy ui-rise rounded-[20px]! p-2.5 pl-3.5" role="status">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="mb-1 text-[13px] text-(--hd-mark)">{questById(quest.id).title}</p>
+          <QuestSteps steps={questSteps(quest)} only={easy} />
+        </div>
+        <div className="flex shrink-0 flex-col items-stretch gap-1.5">
+          <button type="button" onClick={() => leadOn()} className="hd-coral min-h-10 px-4 text-[15px] transition duration-150 active:opacity-80 lg:hover:opacity-90">
+            {canShake ? "搖一搖" : "帶我去"}
+          </button>
+          <button type="button" onClick={giveUp} className="min-h-8 rounded-full px-2 text-[13px] text-white/85 underline underline-offset-2 active:text-white" aria-label="放棄這個任務">
+            先不做
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   /** The first-visit how-to. On a phone it hangs under the top bar, clear of the buttons at the bottom. */
   const hintCard = showHint && (
     <div className="hd-font hd-note ui-rise flex w-full max-w-sm items-center gap-2 py-2.5 pr-1.5 pl-4 text-[14.5px] leading-snug text-(--hd-navy)" role="status">
@@ -2138,18 +2212,6 @@ export default function Island() {
   /** Speech bubbles stay this far (view units) from the map's left and right ends. */
   const bubbleEdge = (half: number) => (x: number) => Math.min(Math.max(x, half), view.w - half);
   const carrying = inHand(quest);
-  const giveUp = () => {
-    if (!quest) return;
-    setConfirm({
-      title: "先不做了嗎？",
-      body: `不做「${questById(quest.id).title}」了嗎？之後還可以再接。`,
-      yes: "先不做",
-      run: () => {
-        kiteShakes.current = 0;
-        setQuest(null);
-      },
-    });
-  };
   const offerQuest = offer ? questById(offer) : null;
   const thanksQuest = thanks ? questById(thanks.id) : null;
   const walking = walk !== null || keyWalking;
@@ -2285,7 +2347,7 @@ export default function Island() {
       style={{ "--isle-panel": panelOpen ? PANEL_OPEN : PANEL_SHUT } as CSSProperties}
     >
       {/* Top bar: progress at a glance. */}
-      <header className="hd-paper hd-bar-top sticky top-0 z-30 lg:hidden">
+      <header data-isle-top="" className="hd-paper hd-bar-top sticky top-0 z-30 lg:hidden">
         <div className="mx-auto flex max-w-md items-center justify-between gap-1.5 px-2.5 py-1 min-[360px]:px-3.5">
           <h1 className="hd-hand flex shrink-0 items-center gap-0.5 text-[23px] tracking-[0.06em] min-[360px]:text-[26px]" style={{ color: NAVY }}>
             慈濟島
@@ -2327,34 +2389,15 @@ export default function Island() {
             </span>
           </button>
         </div>
-        {quest && (
-          <div className="mx-auto flex max-w-md justify-center px-3 pt-0.5 pb-1">
-            <div className="hd-navy ui-rise flex h-8 max-w-full min-w-0 items-center gap-1.5 pr-1 pl-1.5 text-[13.5px]" role="status">
-              <span className="flex h-6 w-5 shrink-0 items-center justify-center" aria-hidden="true">
-                <Sparkle className="h-3.5 w-3.5" color="var(--hd-mark)" />
-              </span>
-              <span className="min-w-0 truncate">目前任務：{questStep(quest)}</span>
-              <button
-                type="button"
-                onClick={() => leadOn()}
-                className="hd-coral relative h-6 shrink-0 px-2.5 text-xs transition duration-150 after:absolute after:-inset-y-1.5 after:inset-x-0 active:opacity-80"
-              >
-                {canShake ? "搖一搖" : "帶我去"}
-              </button>
-              <button
-                type="button"
-                onClick={giveUp}
-                className="relative h-6 shrink-0 rounded-full bg-white px-2.5 text-xs text-(--hd-navy) transition duration-150 after:absolute after:-inset-y-1.5 after:inset-x-0 active:bg-white/80"
-                aria-label="放棄這個任務"
-              >
-                放棄
-              </button>
-            </div>
-          </div>
-        )}
+        {questCard && <div className="mx-auto max-w-md px-2.5 pt-0.5 pb-1.5 lg:hidden">{questCard}</div>}
         {/* Who else is here floats over the map, so the bar stays one row. */}
         <div className="pointer-events-none absolute inset-x-0 top-full mx-auto flex max-w-md flex-col items-start gap-1 px-2.5 pt-1">
-          <FriendsBar friends={friends} nick={nick} />
+          <div className="flex w-full items-center justify-between gap-2">
+            <div className="flex min-w-0">
+              <FriendsBar friends={friends} nick={nick} />
+            </div>
+            {!setup && <RestartButton onClick={askRestart} />}
+          </div>
           {hintCard}
         </div>
       </header>
@@ -2437,6 +2480,7 @@ export default function Island() {
               <GivingBox />
               {tagK > 0 && !anySheet && <RoleTag tag={GIVING_TAG} k={tagK} y={3} />}
             </g>
+            {quest && !anySheet && <QuestTrail goal={questGoal} route={questRoute} land={land} />}
             {/* After everything standing on the grass, so nobody is hidden behind it. */}
             <OtherPlayersLayer others={friends.others} me={where} land={land} tagK={tagK} />
             <Villagers where={villagerAt} hold={villagerHold} asking={asking} land={land} tagK={tagK} quiet={anySheet} />
@@ -2495,6 +2539,7 @@ export default function Island() {
                 </g>
               )}
             </g>
+            {quest && !anySheet && <QuestMark goal={questGoal} land={land} k={tagK} />}
             {ripples.map((r) => (
               <circle key={r.id} cx={seen(r).x} cy={seen(r).y} r="4" fill="none" stroke="#ffffff" strokeWidth={2} className="isle-ripple" />
             ))}
@@ -2653,6 +2698,7 @@ export default function Island() {
             </svg>
             福袋 {foundBags.length}/{BAG_COUNT}
           </span>
+          <RestartButton onClick={askRestart} />
           <button onClick={() => setMuted((m) => !m)} aria-label={muted ? "開啟音效" : "關閉音效"} className="hd-icon hd-press h-9 w-9">
             {muted ? <SpeakerOffIcon className="h-[18px] w-[18px]" /> : <SpeakerOnIcon className="h-[18px] w-[18px]" />}
           </button>
@@ -2774,20 +2820,7 @@ export default function Island() {
         <section className={`p-4 ${cardBox}`}>
           <SectionLabel>目前任務</SectionLabel>
           {quest ? (
-            <div className="hd-navy flex items-center gap-2 rounded-[18px]! py-2 pr-1.5 pl-3.5 text-[15px]" role="status">
-              <span className="min-w-0 flex-1 leading-snug">{questStep(quest)}</span>
-              <button type="button" onClick={() => leadOn()} className="hd-coral h-8 shrink-0 px-3 text-xs transition duration-150 hover:opacity-90">
-                {canShake ? "搖一搖" : "帶我去"}
-              </button>
-              <button
-                type="button"
-                onClick={giveUp}
-                className="h-8 shrink-0 rounded-full bg-white px-3 text-xs text-(--hd-navy) transition duration-150 hover:bg-white/85"
-                aria-label="放棄這個任務"
-              >
-                放棄
-              </button>
-            </div>
+            questCard
           ) : (
             <p className="text-sm leading-relaxed text-(--hd-navy)">島上的人頭上有<span className="hd-mark">小對話框</span>，就是需要幫忙，走近一點跟他說話。</p>
           )}
@@ -2839,6 +2872,10 @@ export default function Island() {
       )}
 
       {hintCard && <div className="pointer-events-none fixed inset-x-0 bottom-20 z-20 hidden justify-center px-3 lg:right-(--isle-panel) lg:flex">{hintCard}</div>}
+
+      {quest && !anySheet && <QuestArrow label={questLabel()} onGo={() => leadOn()} />}
+      {/* On a computer with the side panel folded, the errand stays on screen. */}
+      {questCard && !panelOpen && !anySheet && <div className="fixed top-24 left-5 z-20 hidden w-[330px] lg:block">{questCard}</div>}
 
       <ChatBox friends={friends} nick={nick} hidden={anySheet} easy={easy} />
 
@@ -3176,15 +3213,6 @@ export default function Island() {
             writePref(COLOR_MODE_KEY, mode);
           }}
           title="設定"
-          footer={
-            <div className="mt-6 border-t border-(--tc-text)/15 pt-4">
-              <p className="text-[17px] text-(--tc-blue)">從頭再玩一次</p>
-              <p className="mt-1 text-sm leading-relaxed text-(--tc-text)/75">印章、福袋、小任務、賀卡和福氣點都會清掉。</p>
-              <button type="button" onClick={askRestart} className={`mt-3 w-full ${secondaryBtn}`}>
-                重新開始
-              </button>
-            </div>
-          }
           onClose={() => setSheet(null)}
         />
       )}

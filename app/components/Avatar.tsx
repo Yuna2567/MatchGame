@@ -580,29 +580,24 @@ function OutfitBack({ id, top, vest, hemBand }: { id: OutfitId; top: string; ves
   return null;
 }
 
-/** The hair from behind: the crown combed down over the nape, and whatever is tied up. */
 /** Hair parted in the middle and drawn back to both sides, as 蜈蚣辮 needs. */
 const MIDDLE_PART = "M-10.7 1.8C-11.8 -8 -6.4 -12.8 0 -12.8S11.8 -8 10.7 1.8Q9.8 -2.8 6 -5Q2.2 -6.6 0 -8.8Q-2.2 -6.6 -6 -5Q-9.8 -2.8 -10.7 1.8Z";
 
-/** A plait: at each point [x, y, half-width] two strands cross in a V. */
-function Plait({ pts, color, dark, line }: { pts: [number, number, number][]; color: string; dark: string; line: string }) {
+/** A plait: plump rounded links in one smooth rope, each marked with a small V where the strands cross. */
+function Plait({ pts, color, line }: { pts: [number, number, number][]; color: string; line: string }) {
   return (
     <>
       {pts.map(([x, y, w], i) => (
-        <g key={i} transform={`translate(${n2(x)} ${n2(y)})`}>
-          <g transform={`translate(${n2(-w * 0.42)} 0) rotate(38)`}>
-            <F d={oval(0, 0, w * 0.82, 1.35)} c={color} />
-          </g>
-          <g transform={`translate(${n2(w * 0.42)} 0) rotate(-38)`}>
-            <F d={oval(0, 0, w * 0.82, 1.35)} c={dark} />
-          </g>
-          <S d={`M${n2(-w * 0.85)} -0.1L0 1.5L${n2(w * 0.85)} -0.1`} c={line} w={0.35} />
-        </g>
+        <F key={i} d={oval(x, y, w, 1.7)} c={color} />
+      ))}
+      {pts.map(([x, y, w], i) => (
+        <S key={i} d={`M${n2(x - w * 0.62)} ${n2(y - 0.75)}Q${n2(x - w * 0.3)} ${n2(y + 0.35)} ${n2(x)} ${n2(y + 0.6)}Q${n2(x + w * 0.3)} ${n2(y + 0.35)} ${n2(x + w * 0.62)} ${n2(y - 0.75)}`} c={line} w={0.45} />
       ))}
     </>
   );
 }
 
+/** The hair from behind: the crown combed down over the nape, and whatever is tied up. */
 function BackHair({ hair, color, skin, hat, hood, ownHood, top }: { hair: HairId; color: string; skin: string; hat: boolean; hood: boolean; ownHood: "bear" | "raincoat" | null; top: string }) {
   const dark = shade(color, 0.86);
   const nape = `${CROWN}Q10.8 7.4 7 9.4Q0 11 -7 9.4Q-10.8 7.4 -11 3Z`;
@@ -612,7 +607,10 @@ function BackHair({ hair, color, skin, hat, hood, ownHood, top }: { hair: HairId
   return (
     <>
       {boy ? (
-        <F d="M-10.4 2C-11.8 -8 -6.6 -12.6 0 -12.6S11.8 -8 10.4 2Q9.4 6.6 5.4 7.8Q0 8.8 -5.4 7.8Q-9.4 6.6 -10.4 2Z" c={hair === "buzz" ? mix(color, skin, 0.07) : color} />
+        <>
+          <F d={`${hat ? CAP_TOP : BOY_TOP[hair]}Q9.6 6 5.6 7.4Q0 8.4 -5.6 7.4Q-9.6 6 -10.4 1.2Z`} c={hair === "buzz" ? mix(color, skin, 0.07) : color} />
+          {hair !== "mushroom" && [-1, 1].map((k) => <F key={k} d={oval(k * 10.5, 2.4, 1.4, 1.9)} c={skin} />)}
+        </>
       ) : hair === "long" ? (
         <F d="M-11.2 0C-12.8 -8.6 -7 -12.9 0 -12.9S12.8 -8.6 11.2 0C12 8 12 13 13 18.4Q9.4 20.4 6 19.2Q0 21.2 -6 19.2Q-9.4 20.4 -13 18.4C-12 13 -12 8 -11.2 0Z" c={color} />
       ) : hair === "bob" ? (
@@ -643,7 +641,7 @@ function BackHair({ hair, color, skin, hat, hood, ownHood, top }: { hair: HairId
       {hair === "plaits" &&
         [-1, 1].map((k) => (
           <g key={k}>
-            <Plait pts={[0, 1, 2, 3, 4, 5].map((i) => [k * (7.8 - i * 0.12), 5.6 + i * 2.3, 2.9 - i * 0.18] as [number, number, number])} color={mix(color, "#ffffff", 0.1)} dark={color} line={dark} />
+            <Plait pts={[0, 1, 2, 3, 4, 5].map((i) => [k * (7.8 - i * 0.12), 5.6 + i * 2.3, 2.9 - i * 0.18] as [number, number, number])} color={mix(color, "#ffffff", 0.06)} line={mix(color, "#ffffff", 0.26)} />
             <Dot x={k * 7.8} y={4} r={1.7} c={CORAL} />
             <F d={`M${k * 7.1 - 1.3} 18.4h2.6L${k * 7.1} 22Z`} c={color} />
             <F d={box(k * 7.1 - 1.6, 17.8, 3.2, 1.5, 0.7)} c={CORAL} />
@@ -657,9 +655,8 @@ function BackHair({ hair, color, skin, hat, hood, ownHood, top }: { hair: HairId
                 const i = hat ? j + 4 : j;
                 return [k * (4.4 + Math.min(i, 5) * 0.5), -8.4 + i * 2.3, i < 6 ? 2.7 : 2.6 - (i - 6) * 0.16] as [number, number, number];
               })}
-              color={mix(color, "#ffffff", 0.1)}
-              dark={color}
-              line={dark}
+              color={mix(color, "#ffffff", 0.06)}
+              line={mix(color, "#ffffff", 0.26)}
             />
             <F d={box(k * 6.9 - 1.5, 16.2, 3, 1.4, 0.7)} c={SCRUNCHIE} />
             <F d={`M${k * 6.9 - 1.2} 17.6h2.4L${k * 6.9} 21Z`} c={color} />
@@ -746,7 +743,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
           {/* Hair behind the head: the darker nape tone. */}
           {boy && look.hair !== "buzz" && <F d={BOY_BACK} c={hairBack} />}
           {(look.hair === "ponytail" || look.hair === "bun" || look.hair === "twintails" || look.hair === "braids" || look.hair === "plaits") && !ownHood && (
-            <F d="M-10.8 1.4C-11.5 -6.6 -6.4 -11 0 -11S11.5 -6.6 10.8 1.4L10 5.6Q0 7 -10 5.6Z" c={hairBack} />
+            <F d="M-10.8 1.4C-11.5 -6.6 -6.4 -11 0 -11S11.5 -6.6 10.8 1.4Q9.6 4.6 7.6 6Q0 7 -7.6 6Q-9.6 4.6 -10.8 1.4Z" c={hairBack} />
           )}
           {look.hair === "long" && !ownHood && (
             // Falls past the shoulders and flicks out softly at the ends.
@@ -775,29 +772,6 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
               <S d="M10.4 -1.4Q12 -1.8 13.4 -1.2" c={shade(SCRUNCHIE, 0.82)} w={0.6} />
             </g>
           )}
-          {look.hair === "plaits" &&
-            !ownHood &&
-            !back &&
-            [-1, 1].map((s) => (
-              // 雙辮子: tied under the ears, behind the cheeks, over soft bangs.
-              <g key={s}>
-                <F d={`M${s * 10 - 1.3} 17.4h2.6L${s * 10.2} 21Z`} c={hair} />
-                <Plait pts={[0, 1, 2, 3, 4].map((i) => [s * (10.6 - i * 0.12), 6.6 + i * 2.3, 2.9 - i * 0.18] as [number, number, number])} color={hair} dark={hairShade} line={hairBack} />
-                <Dot x={s * 10.3} y={4.6} r={1.7} c={CORAL} />
-                <F d={box(s * 10 - 1.6, 16.8, 3.2, 1.5, 0.7)} c={CORAL} />
-              </g>
-            ))}
-          {look.hair === "braids" &&
-            !ownHood &&
-            !back &&
-            [-1, 1].map((s) => (
-              // 蜈蚣辮: the plaits come from behind the ears and lie on the shoulders.
-              <g key={s}>
-                <F d={`M${s * 8.6 - 1.1} 17.2h2.2L${s * 8.6} 20.6Z`} c={hair} />
-                <Plait pts={[0, 1, 2, 3, 4, 5].map((i) => [s * (9.4 - i * 0.16), 4.6 + i * 2.2, 2.5 - i * 0.14] as [number, number, number])} color={hair} dark={hairShade} line={hairBack} />
-                <F d={box(s * 8.6 - 1.5, 16.4, 3, 1.4, 0.7)} c={SCRUNCHIE} />
-              </g>
-            ))}
           {look.hair === "twintails" &&
             !ownHood &&
             [-1, 1].map((s) => (
@@ -1116,6 +1090,23 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
         {!hood && scarf}
         {hug && <HugArms sleeve={outfit.sleeve} skin={skin} long={long} elbow={dress} />}
 
+        {/* Plaits come from behind the ears, under the cheeks, and lie over the shoulders in front of the clothes. */}
+        {!back && !ownHood && (look.hair === "plaits" || look.hair === "braids") && (
+          <g transform={HEAD}>
+            {[-1, 1].map((s) => {
+              const tie = look.hair === "plaits" ? CORAL : SCRUNCHIE;
+              return (
+                <g key={s}>
+                  <F d={`M${s * 8.2 - 1.2} 17.2h2.4Q${s * 8.2 + 1.1} 19.4 ${s * 8.2} 20.8Q${s * 8.2 - 1.1} 19.4 ${s * 8.2 - 1.2} 17.2Z`} c={hair} />
+                  <Plait pts={[0, 1, 2, 3, 4, 5].map((i) => [s * (9.7 - i * 0.28), 4.8 + i * 2.2, 2.4 - i * 0.13] as [number, number, number])} color={hair} line={mix(hair, "#ffffff", 0.26)} />
+                  {look.hair === "plaits" && <Dot x={s * 10} y={4.4} r={1.6} c={CORAL} />}
+                  <F d={box(s * 8.2 - 1.5, 16.6, 3, 1.4, 0.7)} c={tie} />
+                </g>
+              );
+            })}
+          </g>
+        )}
+
         {/* Head: small ears, a big round face, then the hair on top. */}
         <g transform={HEAD}>
           {[-1, 1].map((s) => (
@@ -1194,7 +1185,7 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
             </>
           ) : (
             <>
-              <F d={look.hair === "ponytail" || look.hair === "bun" ? COMBED : look.hair === "braids" ? MIDDLE_PART : BANGS} c={hair} />
+              <F d={look.hair === "ponytail" || look.hair === "bun" || (look.hair === "braids" && (hat || hood)) ? COMBED : look.hair === "braids" ? MIDDLE_PART : BANGS} c={hair} />
               {look.hair === "braids" && !hat && !hood && (
                 <>
                   <S d="M0 -8.8V-12.7" c={partLine} w={0.45} />
@@ -1277,12 +1268,24 @@ export function Avatar({ look, walking = false, facing = 1, hug = false, back = 
           )}
           {has("chefhat") && (
             <>
-              {/* The kitchen's cloth wrap: snug over the hair, gathered and tied at the back. */}
-              <F d={dome(11, -3.6, 11.6, -15.6)} c={WHITE} />
-              <F d={domeShade(11, -3.6, 11.6, -15.6, 0.74, 2.4)} c="#e6e6e6" />
-              <S d="M-6.6 -11.6Q-2 -13.4 1.4 -8M-1 -14Q5 -12 6.4 -7.4" c={WHITE_SHADE} w={0.55} />
-              {wrap(11, -5, -2.4, 0.9, "#ececec")}
-              {back && <F d="M-0.6 -3Q-4.6 -5.6 -5 -2.4Q-4.4 0 -0.6 -1.6L-2.6 4H-0.4L0 -0.6L0.4 4H2.6L0.6 -1.6Q4.4 0 5 -2.4Q4.6 -5.6 0.6 -3Z" c={WHITE_SHADE} />}
+              {/* The kitchen's white head cloth: covers all the hair on top, comes down to the ears, tied at the nape. */}
+              {back ? (
+                <>
+                  <F d="M-11.5 1.2C-13.2 -10.4 -7 -14 0 -14S13.2 -10.4 11.5 1.2Q6 1.4 0 4.4Q-6 1.4 -11.5 1.2Z" c={WHITE} />
+                  <F d="M8 -10.6C11.4 -7.8 12.3 -3.6 11.5 1.2Q9.8 1.2 8.2 1.6C10 -2.6 9.8 -6.8 8 -10.6Z" c="#e6e6e6" />
+                  <S d="M-9.4 -1.6Q-4.6 -1.4 -1.6 0.6M9.4 -1.6Q4.6 -1.4 1.6 0.6M-6.8 -5.4Q-3 -3.8 -1 -0.8M6.8 -5.4Q3 -3.8 1 -0.8" c={WHITE_SHADE} w={0.5} />
+                  <F d="M-0.4 1L-3.8 7.2L-1.4 7.8L0.2 2.2L1.8 7.8L4.2 7.2L0.6 1Z" c="#e6e6e6" />
+                  <F d={oval(0, 1.4, 1.9, 1.5)} c={WHITE} />
+                </>
+              ) : (
+                <>
+                  <F d="M-11.6 1.4C-13.2 -10.4 -7 -14 0 -14S13.2 -10.4 11.6 1.4Q10.6 1.6 9.9 0.6Q8.4 -5 0 -5.2Q-8.4 -5 -9.9 0.6Q-10.6 1.6 -11.6 1.4Z" c={WHITE} />
+                  <F d="M8 -10.6C11.4 -7.8 12.4 -3.6 11.6 1.4Q10.6 1.6 9.9 0.6Q9.5 -1.2 8.6 -2.4C9.4 -5.2 9 -8 8 -10.6Z" c="#e6e6e6" />
+                  {/* The turned-up edge, and soft folds drawn back to the knot. */}
+                  <S d="M-10.7 -1.2Q-8.6 -6.8 0 -7Q8.6 -6.8 10.7 -1.2" c={WHITE_SHADE} w={0.5} />
+                  <S d="M-9.8 -4.6Q-8 -8.6 -4 -10.2M9.8 -4.6Q8 -8.6 4 -10.2" c={WHITE_SHADE} w={0.5} />
+                </>
+              )}
             </>
           )}
           {has("cap") && (
